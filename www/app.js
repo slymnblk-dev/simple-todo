@@ -440,30 +440,62 @@
         const bn = k === 3 ? bonusDone(state.days[key]) : 0;
         if (bn) { const badge = document.createElement('span'); badge.className = 'bb'; badge.setAttribute('aria-hidden', 'true'); badge.textContent = bn; b.appendChild(badge); }
         b.setAttribute('aria-label', `${key === todayKey ? 'Today' : fmt(date, { weekday: 'long', month: 'long', day: 'numeric' })}: ${k === 3 ? 'day won' + (bn ? `, ${bn} bonus` : '') : k + ' of 3'}`);
-        b.addEventListener('click', () => { selKey = key; renderGarden(); });
+        b.addEventListener('click', () => { selKey = key; openHistoryDay(key); });
       }
       grid.appendChild(b);
     }
     $('#monthStat').textContent = past ? `${won} OF ${past} WON` : 'NOTHING YET';
     const firstKey = Object.keys(state.days).sort()[0];
     const firstMonth = firstKey ? new Date(fromKey(firstKey).getFullYear(), fromKey(firstKey).getMonth(), 1) : first;
-    $('#monthPrev').disabled = first <= firstMonth;
+    const oldest = addDays(t, -(HISTORY_DAYS - 1)), oldestMonth = new Date(oldest.getFullYear(), oldest.getMonth(), 1);
+    $('#monthPrev').disabled = first <= (firstMonth > oldestMonth ? firstMonth : oldestMonth);
     $('#monthNext').disabled = y === t.getFullYear() && m === t.getMonth();
 
-    // selected day
-    const sd = fromKey(selKey), sday = state.days[selKey], sk = doneCount(sday);
-    $('#selTitle').textContent = selKey === todayKey ? 'Today' : selKey === keyOf(addDays(t, -1)) ? 'Yesterday' : fmt(sd, { weekday: 'short', month: 'short', day: 'numeric' });
-    const chip = $('#selChip');
-    const sb = sk === 3 ? bonusDone(sday) : 0;
-    chip.textContent = sk === 3 ? (sb ? `WON · +${sb} BONUS` : 'DAY WON') : `${sk} OF 3`;
-    chip.classList.toggle('won', sk === 3);
-    const ul = $('#selList'); ul.innerHTML = '';
-    const named = sday ? sday.items.filter((x) => x.t.trim()) : [];
-    if (!named.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = selKey === todayKey ? 'Nothing named yet today.' : 'Nothing planted that day.'; ul.appendChild(li); }
-    const addItem = (x, cls) => { const li = document.createElement('li'); li.className = (cls || '') + (x.d ? ' d' : ''); li.innerHTML = '<i></i><span></span>'; li.lastChild.textContent = x.t; ul.appendChild(li); };
-    named.forEach((x) => addItem(x));
-    const bonusNamed = sday && sday.bonus ? sday.bonus.filter((x) => x.t.trim()) : [];
-    bonusNamed.forEach((x, i) => addItem(x, 'bonus' + (i === 0 ? ' bonus-first' : '')));
+  }
+
+  /* ───────── History (Profile tab): the last 90 days, newest first ───────── */
+  const HISTORY_DAYS = 90;
+  function dayTitle(key) {
+    const t = fromKey(todayKey);
+    if (key === todayKey) return 'Today';
+    if (key === keyOf(addDays(t, -1))) return 'Yesterday';
+    return fmt(fromKey(key), { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+  function renderHistory() {
+    const list = $('#historyList'); list.innerHTML = '';
+    const t = fromKey(todayKey);
+    let shown = 0;
+    for (let k = 0; k < HISTORY_DAYS; k++) {
+      const key = keyOf(addDays(t, -k)), day = state.days[key];
+      const named = day ? day.items.filter((x) => x.t.trim()) : [];
+      const bonus = day && day.bonus ? day.bonus.filter((x) => x.t.trim()) : [];
+      if (!named.length && !bonus.length) continue;
+      shown++;
+      const n = doneCount(day), b = n === 3 ? bonusDone(day) : 0;
+      const li = document.createElement('li');
+      li.className = 'panel h-day'; li.id = 'h-' + key;
+      const chipText = n === 3 ? (b ? `WON · +${b} BONUS` : 'DAY WON') : key === todayKey ? `${n} OF 3 SO FAR` : n === 0 ? 'NOT DONE' : `${n} OF 3`;
+      li.innerHTML = `<div class="panel-head"><h2 class="h2"></h2><span class="chip mono${n === 3 ? ' won' : ''}"></span></div><ul class="sel-list"></ul>`;
+      $('h2', li).textContent = dayTitle(key);
+      $('.chip', li).textContent = chipText;
+      const ul = $('ul', li);
+      const add = (x, cls) => { const it = document.createElement('li'); it.className = (cls || '') + (x.d ? ' d' : ''); it.innerHTML = '<i></i><span></span>'; it.lastChild.textContent = x.t; ul.appendChild(it); };
+      named.forEach((x) => add(x));
+      bonus.forEach((x, i) => add(x, 'bonus' + (i === 0 ? ' bonus-first' : '')));
+      list.appendChild(li);
+    }
+    if (!shown) { const li = document.createElement('li'); li.className = 'panel h-empty'; li.textContent = 'Nothing here yet. Name today’s three and your history starts.'; list.appendChild(li); }
+  }
+  function openHistoryDay(key) {
+    const t = fromKey(todayKey);
+    if (fromKey(key) < addDays(t, -(HISTORY_DAYS - 1))) { toast('History keeps the last 90 days'); return; }
+    setTab('profile'); setProfileTab('history');
+    const el = document.getElementById('h-' + key);
+    if (!el) { toast('Nothing planted that day'); return; }
+    requestAnimationFrame(() => {
+      el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+      el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+    });
   }
 
   /* ───────── Profile ───────── */
@@ -502,11 +534,15 @@
   $('#nameInput').addEventListener('input', (e) => { state.name = e.target.value; save(); renderProfile(); });
   function setProfileTab(t) {
     $('#tabOverview').setAttribute('aria-selected', String(t === 'overview'));
+    $('#tabHistory').setAttribute('aria-selected', String(t === 'history'));
     $('#tabSettings').setAttribute('aria-selected', String(t === 'settings'));
     $('#overview').hidden = t !== 'overview';
+    $('#history').hidden = t !== 'history';
     $('#settings').hidden = t !== 'settings';
+    if (t === 'history') renderHistory();
   }
   $('#tabOverview').addEventListener('click', () => setProfileTab('overview'));
+  $('#tabHistory').addEventListener('click', () => setProfileTab('history'));
   $('#tabSettings').addEventListener('click', () => setProfileTab('settings'));
   $('#themes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.settings.theme = b.dataset.theme; save(); applyTheme(); });
   $$('.switch').forEach((sw) => sw.addEventListener('click', () => {

@@ -126,13 +126,7 @@
           <div class="month-week mono" aria-hidden="true" id="monthWeek"></div>
           <div class="month-grid" id="monthGrid"></div>
         </section>
-        <section class="panel" aria-live="polite">
-          <div class="panel-head">
-            <h2 class="h2" id="selTitle"></h2>
-            <span class="chip mono" id="selChip"></span>
-          </div>
-          <ul class="sel-list" id="selList"></ul>
-        </section>
+        <p class="hint">Tap a day to see it in Profile → History.</p>
       </section>
 
       <!-- ───────── PROFILE ───────── -->
@@ -147,7 +141,13 @@
 
         <div class="seg" role="tablist" aria-label="Profile sections">
           <button role="tab" id="tabOverview" aria-selected="true">Overview</button>
+          <button role="tab" id="tabHistory" aria-selected="false">History</button>
           <button role="tab" id="tabSettings" aria-selected="false">Settings</button>
+        </div>
+
+        <div id="history" hidden>
+          <ol class="h-list" id="historyList"></ol>
+          <p class="mono foot" id="historyFoot">SHOWING THE LAST 90 DAYS</p>
         </div>
 
         <div id="overview">
