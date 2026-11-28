@@ -213,7 +213,7 @@ svg { display: block; }
 
 /* ───────── Profile ───────── */
 .who { display: flex; align-items: center; gap: 14px; }
-.avatar { width: 60px; height: 60px; border-radius: 18px; background: var(--hero); color: var(--amber); display: grid; place-items: center; flex: none; font-family: var(--display); font-weight: 800; font-size: 24px; }
+.avatar { width: 60px; height: 60px; overflow: hidden; border-radius: 18px; background: var(--hero); color: var(--amber); display: grid; place-items: center; flex: none; font-family: var(--display); font-weight: 800; font-size: 24px; }
 :root[data-theme="dark"] .avatar { color: var(--on-hero); }
 .who-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .name-input { border: 0; border-bottom: 1.5px dashed var(--dash); background: transparent; padding: 0 0 2px; font-family: var(--display); font-weight: 800; font-size: 24px; letter-spacing: -.02em; width: 100%; outline: 0; }
@@ -234,7 +234,7 @@ svg { display: block; }
 .badge.got b { background: var(--amber); border: 0; }
 .badge.got svg { fill: #17261D; }
 .badge em { font-style: normal; font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin-top: -3px; }
-.avatar svg { width: 28px; height: 28px; fill: currentColor; }
+.avatar svg { width: 54px; height: 54px; }
 
 .group { margin: 4px 4px 0; color: var(--muted2); }
 .themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

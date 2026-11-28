@@ -470,11 +470,18 @@
   const LEAF = 'M8 13 C4 11 3 7 4 3 C8 4 11 7 8 13Z';
   const SUN = 'M8 4.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z';
   const FLAME = 'M8 1.5c1 2.5 4 4 4 7.5a4 4 0 0 1-8 0c0-1.6.8-2.7 1.8-3.6C6 7 7 7.5 7.5 6 7.8 4.6 7.6 3 8 1.5z';
+  const SUNNY = `<svg viewBox="0 0 48 48" aria-hidden="true">
+    <circle cx="24" cy="21" r="16" fill="#FFE3A3" opacity=".45"/>
+    <circle cx="24" cy="21" r="12" fill="#F2A93B" stroke="#C9781C" stroke-width="1.4"/>
+    <path d="M0 48 V42 C10 33 38 33 48 42 V48Z" fill="#4C9363"/>
+    <circle cx="20" cy="20" r="1.5" fill="#5A3A08"/><circle cx="28" cy="20" r="1.5" fill="#5A3A08"/>
+    <path d="M20.6 24.4 q3.4 3 6.8 0" fill="none" stroke="#5A3A08" stroke-width="1.5" stroke-linecap="round"/>
+    <circle cx="17.6" cy="23.4" r="1.6" fill="#F29A8E" opacity=".8"/><circle cx="30.4" cy="23.4" r="1.6" fill="#F29A8E" opacity=".8"/>
+  </svg>`;
   function renderProfile() {
     const name = state.name || '';
-    const initials = name.trim().split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase();
-    if (initials) $('#avatar').textContent = initials;
-    else $('#avatar').innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${LEAF}"/></svg>`;
+    const av = $('#avatar');
+    if (!av.firstElementChild) av.innerHTML = SUNNY;
     const ni = $('#nameInput'); if (document.activeElement !== ni) ni.value = name;
     const s = stats();
     $('#whoSub').textContent = `${s.total} ${s.total === 1 ? 'day' : 'days'} won`;
