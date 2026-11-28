@@ -477,8 +477,7 @@
     else $('#avatar').innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${LEAF}"/></svg>`;
     const ni = $('#nameInput'); if (document.activeElement !== ni) ni.value = name;
     const s = stats();
-    const first = Object.keys(state.days).sort()[0];
-    $('#whoSub').textContent = first ? `Growing since ${fmt(fromKey(first), { month: 'long', year: 'numeric' })} · ${s.total} days won` : 'Your garden starts today';
+    $('#whoSub').textContent = `${s.total} ${s.total === 1 ? 'day' : 'days'} won`;
     $('#weekCount').textContent = `${Math.min(s.week, 5)} / 5 DAYS`;
     $('#weekBars').innerHTML = [0, 1, 2, 3, 4].map((k) => `<i class="${k < s.week ? 'on' : ''}"></i>`).join('');
     $('#weekHint').textContent = s.week >= 5 ? 'Goal reached this week. Nice.' : `${5 - s.week} more ${5 - s.week === 1 ? 'day' : 'days'} won to hit your goal this week.`;
@@ -542,7 +541,7 @@
     tab = t;
     $$('#nav button').forEach((b) => (b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
     ['today', 'garden', 'profile'].forEach((v) => ($(`#view-${v}`).hidden = v !== t));
-    $('#topLabel').textContent = t === 'profile' ? 'PROFILE' : fmt(fromKey(todayKey), { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase().replace(',', ' ·');
+    $('#topLabel').textContent = t === 'profile' ? '' : fmt(fromKey(todayKey), { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase().replace(',', ' ·');
     if (t === 'garden') renderGarden();
     if (t === 'profile') renderProfile();
     if (t === 'today') renderToday();
