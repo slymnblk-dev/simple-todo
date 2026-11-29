@@ -696,9 +696,11 @@
     state.goals.items.forEach((g, i) => {
       const li = document.createElement('li');
       const p = Math.round(goalPct(g) * 100);
-      li.innerHTML = `<button class="g-card ${g.color || 'forest'}"><span class="mono"></span><b></b><span class="gcd-foot"><i class="gcd-bar"><i style="width:${p}%"></i></i><span>${p}%</span></span></button>`;
+      li.innerHTML = `<button class="g-card ${g.color || 'forest'}"><span class="mono"></span><b></b><span class="gcd-sub"></span><span class="gcd-foot"><i class="gcd-bar"><i style="width:${p}%"></i></i><span>${p}%</span></span></button>`;
       $('.mono', li).textContent = `GOAL ${i + 1} · ${goalMeta(g)}`;
       $('b', li).textContent = g.name;
+      const nx = g.type === 'checks' ? g.checks.find((c) => !c.d) : null;
+      $('.gcd-sub', li).textContent = g.type === 'checks' ? (nx ? `${goalProgressText(g)} · Next: ${nx.t}` : 'All checkpoints done') : goalProgressText(g);
       $('button', li).setAttribute('aria-label', `${g.name}, ${goalProgressText(g)}, ${p} percent. Edit`);
       $('button', li).addEventListener('click', () => openGoalSheet(i));
       ol.appendChild(li);
@@ -742,7 +744,8 @@
     $('#gsName').value = draft.name; $('#gsWhy').value = draft.why || '';
     $('#gsTarget').value = draft.target || ''; $('#gsUnit').value = draft.unit || '';
     $('#gsDeadline').value = draft.deadline || '';
-    $('#gsChecks').value = draft.checks.map((c) => c.t).join('\n');
+    $('#gsNewCheck').value = '';
+    renderSheetChecks();
     $('#gsError').hidden = true;
     syncSheet();
     const s = $('#goalSheet'); s.classList.remove('out'); s.hidden = false;
@@ -759,6 +762,31 @@
     $('#gsProgressLabel').textContent = `PROGRESS · ${draft.current} OF ${target}`;
     $('#gsBar').style.width = target ? `${Math.round((draft.current / target) * 100)}%` : '0';
   }
+  // Checkpoints in the sheet: a real list you can tick, rename and delete
+  function renderSheetChecks() {
+    const ol = $('#gsCheckList'); ol.innerHTML = '';
+    const done = draft.checks.filter((c) => c.d).length;
+    $('#gsChecksLabel').textContent = draft.checks.length ? `CHECKPOINTS · ${done} OF ${draft.checks.length} DONE` : 'CHECKPOINTS';
+    draft.checks.forEach((c, i) => {
+      const li = document.createElement('li');
+      li.className = 'g-check' + (c.d ? ' done' : '');
+      li.innerHTML = `<button type="button" class="gk-box" aria-pressed="${c.d}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg></button><label class="sr-only" for="gsc${i}">Checkpoint ${i + 1}</label><input class="gk-input" id="gsc${i}" maxlength="60" autocomplete="off"><button type="button" class="gk-del" aria-label="Delete checkpoint">×</button>`;
+      const inp = $('.gk-input', li); inp.value = c.t;
+      $('.gk-box', li).setAttribute('aria-label', (c.d ? 'Mark not done: ' : 'Mark done: ') + c.t);
+      inp.addEventListener('input', () => { c.t = inp.value; });
+      $('.gk-box', li).addEventListener('click', () => { c.d = !c.d; if (c.d) buzz(10); renderSheetChecks(); });
+      $('.gk-del', li).addEventListener('click', () => { draft.checks.splice(i, 1); renderSheetChecks(); });
+      ol.appendChild(li);
+    });
+  }
+  $('#gsAddCheck').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = $('#gsNewCheck').value.replace(/\s+/g, ' ').trim(); if (!v) return;
+    draft.checks.push({ t: v, d: false }); $('#gsNewCheck').value = '';
+    $('#gsError').hidden = true;
+    renderSheetChecks(); $('#gsNewCheck').focus();
+  });
+
   function closeGoalSheet() { const s = $('#goalSheet'); s.classList.add('out'); setTimeout(() => (s.hidden = true), 240); }
   $('#gsType').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { draft.type = b.dataset.type; syncSheet(); } });
   $('#gsColors').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { draft.color = b.dataset.color; syncSheet(); } });
@@ -779,10 +807,10 @@
       if (!(t > 0)) return err('Set a target number, like 24.');
       draft.target = t; draft.unit = $('#gsUnit').value.trim(); draft.current = Math.min(draft.current || 0, t);
     } else {
-      const lines = $('#gsChecks').value.split('\n').map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
-      if (!lines.length) return err('Add at least one checkpoint.');
-      const old = draft.checks || [];
-      draft.checks = lines.map((t) => ({ t, d: !!(old.find((c) => c.t === t) || {}).d }));
+      const pending = $('#gsNewCheck').value.replace(/\s+/g, ' ').trim();
+      if (pending) { draft.checks.push({ t: pending, d: false }); $('#gsNewCheck').value = ''; }
+      draft.checks = draft.checks.map((c) => ({ t: c.t.replace(/\s+/g, ' ').trim(), d: !!c.d })).filter((c) => c.t);
+      if (!draft.checks.length) { renderSheetChecks(); return err('Add at least one checkpoint.'); }
     }
     if (editing >= 0) state.goals.items[editing] = draft;
     else { if (state.goals.items.length >= MAX_GOALS) return err('You already have 3 goals.'); draft.id = Date.now(); state.goals.items.push(draft); selGoal = state.goals.items.length - 1; }

@@ -354,8 +354,13 @@
           </div>
         </div>
         <div id="gsChecksGroup" class="field">
-          <label for="gsChecks" class="mono">CHECKPOINTS · ONE PER LINE</label>
-          <textarea id="gsChecks" rows="4" placeholder="Run 10 km without stopping&#10;Long run of 14 km&#10;Long run of 18 km"></textarea>
+          <span class="mono" id="gsChecksLabel">CHECKPOINTS</span>
+          <ol class="g-checks" id="gsCheckList"></ol>
+          <form class="g-addcheck" id="gsAddCheck">
+            <label class="sr-only" for="gsNewCheck">New checkpoint</label>
+            <input id="gsNewCheck" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="+ Add a checkpoint">
+            <button type="submit">Add</button>
+          </form>
         </div>
         <div class="field">
           <label for="gsDeadline" class="mono">BY (OPTIONAL)</label>

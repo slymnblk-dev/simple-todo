@@ -468,3 +468,10 @@ svg { display: block; }
 .gs-delete { height: 52px; padding: 0 18px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent); color: var(--danger); font-weight: 600; font-size: 15px; }
 .gs-save { flex: 1; height: 52px; border-radius: 16px; background: var(--inv); color: var(--on-inv); font-weight: 700; font-size: 16px; }
 #goalViewRow .mini-seg { flex: none; }
+.gk-input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 6px 0; font-size: 15px; color: var(--ink); outline: 0; }
+.gk-input:focus { border-bottom: 1.5px solid var(--forest); }
+.g-check.done .gk-input { color: var(--muted); text-decoration: line-through; }
+#gsCheckList:empty { display: none; }
+.g-card .gcd-sub { font-size: 13.5px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.field .gk-input { min-height: 0; padding: 6px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 15px; }
+.field .gk-input:focus { box-shadow: inset 0 -1.5px 0 var(--forest); }
