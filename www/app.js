@@ -8,7 +8,7 @@
 
   const PH = ['The one that moves the needle', 'The one you keep putting off', 'The one just for you'];
   const STATUS = ['Three to reach the sun.', 'First leaf. Keep going.', 'One more to reach the sun.', 'Sunlit. Day won.'];
-  const DEFAULTS = { theme: 'auto', sound: true, haptics: true, carry: true, morning: false, time: '08:00', evening: false, bonus: false };
+  const DEFAULTS = { theme: 'auto', sound: true, haptics: true, carry: true, morning: false, time: '08:00', evening: false, bonus: false, goals: false, goalsView: 'trail' };
 
   /* ───────── Storage ───────── */
   function load() {
@@ -528,6 +528,8 @@
     $('#badges').innerHTML = badges.map(([n, got, icon, prog]) => `<div class="badge${got ? ' got' : ''}"><b><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${icon}"/></svg></b>${n}${got ? '' : (prog ? `<em>${prog}</em>` : '') + '<span class="sr-only"> (locked)</span>'}</div>`).join('');
     $$('.switch').forEach((sw) => sw.setAttribute('aria-checked', String(!!state.settings[sw.dataset.key])));
     $('#times').hidden = !state.settings.morning;
+    $('#goalViewRow').hidden = !state.settings.goals;
+    $$('#goalViews button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.view === (state.settings.goalsView || 'trail'))));
     $$('#times button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.time === state.settings.time)));
     applyTheme();
   }
@@ -551,6 +553,7 @@
     if (k === 'sound' && state.settings.sound) tone(587.33, 0, 0.8, 0.08);
     if (k === 'carry') renderCarry();
     if (k === 'bonus') renderToday();
+    if (k === 'goals') { updateGoalsNav(); toast(state.settings.goals ? 'Goals tab added' : 'Goals tab hidden · your goals are kept'); }
     if (k === 'morning' || k === 'evening') syncReminders(true);
   }));
   $('#times').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.settings.time = b.dataset.time; save(); renderProfile(); syncReminders(true); });
@@ -578,14 +581,234 @@
     renderToday({ celebrate: true }); chimeWin(); buzz(14);
   });
 
+  /* ───────── Goals (optional tab): up to 3 active goals ───────── */
+  const MAX_GOALS = 3;
+  state.goals = state.goals || { items: [], achieved: [] };
+  state.goals.items ||= []; state.goals.achieved ||= [];
+  let selGoal = 0;
+  const goalPct = (g) => {
+    if (g.type === 'checks') { const n = g.checks.length; return n ? g.checks.filter((c) => c.d).length / n : 0; }
+    return g.target > 0 ? Math.min(1, (g.current || 0) / g.target) : 0;
+  };
+  const goalProgressText = (g) => g.type === 'checks'
+    ? `${g.checks.filter((c) => c.d).length} of ${g.checks.length} checkpoints`
+    : `${g.current || 0} of ${g.target}${g.unit ? ' ' + g.unit : ''}`;
+  function goalMeta(g) {
+    if (!g.deadline) return 'NO DEADLINE';
+    const d = fromKey(g.deadline), left = Math.round((d - fromKey(todayKey)) / 864e5);
+    const when = fmt(d, { month: 'short', day: 'numeric' }).toUpperCase();
+    return left > 0 ? `BY ${when} · ${left} ${left === 1 ? 'DAY' : 'DAYS'} LEFT` : left === 0 ? `DUE TODAY` : `WAS DUE ${when}`;
+  }
+  function updateGoalsNav() {
+    const on = !!state.settings.goals;
+    $('#nav button[data-tab="goals"]').hidden = !on;
+    if (!on && tab === 'goals') setTab('today');
+  }
+
+  function renderGoals() {
+    const items = state.goals.items, view = state.settings.goalsView || 'trail';
+    if (selGoal >= items.length) selGoal = Math.max(0, items.length - 1);
+    $('#goalAdd').disabled = items.length >= MAX_GOALS;
+    $('#goalAdd').setAttribute('aria-label', items.length >= MAX_GOALS ? 'Add a goal (3 of 3 used)' : 'Add a goal');
+    $('#goalsEmpty').hidden = items.length > 0;
+    $('#goalsTrail').hidden = !items.length || view !== 'trail';
+    $('#goalsCards').hidden = !items.length || view !== 'cards';
+    if (items.length && view === 'trail') renderTrail();
+    if (items.length && view === 'cards') renderGoalCards();
+    const ach = state.goals.achieved;
+    $('#goalsAchieved').hidden = !ach.length;
+    $('#achievedCount').textContent = `${ach.length}`;
+    $('#achievedList').innerHTML = '';
+    ach.slice().reverse().forEach((g) => {
+      const li = document.createElement('li');
+      li.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6 4l11 4-11 4Z" fill="#E5533D"/></svg><span></span><em></em>';
+      li.children[1].textContent = g.name;
+      li.children[2].textContent = fmt(new Date(g.achievedAt), { month: 'short', day: 'numeric', year: 'numeric' });
+      $('#achievedList').appendChild(li);
+    });
+  }
+
+  function renderTrail() {
+    const items = state.goals.items, g = items[selGoal], p = goalPct(g);
+    const chips = $('#goalChips'); chips.innerHTML = ''; chips.style.setProperty('--n', items.length);
+    items.forEach((x, i) => {
+      const b = document.createElement('button');
+      b.className = 'g-chip'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(i === selGoal));
+      b.textContent = x.name;
+      b.addEventListener('click', () => { selGoal = i; renderGoals(); });
+      chips.appendChild(b);
+    });
+    const path = $('#trailPath'), len = path.getTotalLength();
+    $('#trailDone').style.strokeDasharray = `${p} 1`;
+    const pt = path.getPointAtLength(len * p), w = $('#trailWalker');
+    w.setAttribute('cx', pt.x.toFixed(1)); w.setAttribute('cy', pt.y.toFixed(1));
+    const marks = g.type === 'checks' ? g.checks.map((c, i) => (i + 1) / (g.checks.length + 0)) : [0.25, 0.5, 0.75];
+    const dots = $('#trailDots'); dots.innerHTML = '';
+    marks.forEach((m) => {
+      if (m >= 0.999) return; // the summit flag marks 100%
+      const q = path.getPointAtLength(len * m);
+      dots.insertAdjacentHTML('beforeend', `<circle class="trail-dot${p >= m ? ' on' : ''}" cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="6"/>`);
+    });
+    $('#trailSvg').setAttribute('aria-label', `${g.name}: ${Math.round(p * 100)} percent of the way to the summit`);
+    $('#trailMeta').textContent = goalMeta(g);
+    $('#trailPct').textContent = `${Math.round(p * 100)}%`;
+    $('#trailName').textContent = g.name;
+    $('#gDetailTitle').textContent = g.type === 'checks' ? 'Checkpoints' : 'Progress';
+    const box = $('#gDetail'); box.innerHTML = '';
+    if (g.why) { const pw = document.createElement('p'); pw.className = 'g-why'; pw.textContent = g.why; box.appendChild(pw); }
+    if (g.type === 'checks') {
+      const ol = document.createElement('ol'); ol.className = 'g-checks';
+      const next = g.checks.findIndex((c) => !c.d);
+      g.checks.forEach((c, i) => {
+        const li = document.createElement('li');
+        li.className = 'g-check' + (c.d ? ' done' : '') + (i === next ? ' next' : '');
+        li.innerHTML = `<button class="gk-box" aria-pressed="${c.d}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg></button><span class="gk-text"></span>${i === next ? '<span class="gk-next">NEXT</span>' : ''}<button class="gk-del" aria-label="Delete checkpoint">×</button>`;
+        $('.gk-text', li).textContent = c.t;
+        $('.gk-box', li).setAttribute('aria-label', (c.d ? 'Mark not done: ' : 'Mark done: ') + c.t);
+        $('.gk-box', li).addEventListener('click', () => { c.d = !c.d; save(); if (c.d) { tone(659.25, 0, 0.9, 0.08); buzz(12); } renderGoals(); checkGoalDone(g); });
+        $('.gk-del', li).addEventListener('click', () => { g.checks.splice(i, 1); save(); renderGoals(); checkGoalDone(g); });
+        ol.appendChild(li);
+      });
+      box.appendChild(ol);
+      const add = document.createElement('form'); add.className = 'g-addcheck';
+      add.innerHTML = '<label class="sr-only" for="newCheck">New checkpoint</label><input id="newCheck" maxlength="60" placeholder="Add a checkpoint" autocomplete="off"><button type="submit">Add</button>';
+      add.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const v = $('#newCheck').value.replace(/\s+/g, ' ').trim(); if (!v) return;
+        g.checks.push({ t: v, d: false }); save(); renderGoals();
+        setTimeout(() => $('#newCheck')?.focus(), 0);
+      });
+      box.appendChild(add);
+    } else {
+      const c = document.createElement('div'); c.className = 'g-count';
+      c.innerHTML = `<span class="g-count-n"></span><div class="g-counter"><button class="gc-btn" aria-label="Decrease progress">−</button><i class="gc-bar"><b style="width:${Math.round(p * 100)}%"></b></i><button class="gc-btn dark" aria-label="Increase progress">+</button></div>`;
+      $('.g-count-n', c).innerHTML = `${g.current || 0}<small> / ${g.target}${g.unit ? ' ' + escapeHtml(g.unit) : ''}</small>`;
+      const [minus, plus] = $$('.gc-btn', c);
+      minus.addEventListener('click', () => { g.current = Math.max(0, (g.current || 0) - 1); save(); renderGoals(); });
+      plus.addEventListener('click', () => { g.current = Math.min(g.target, (g.current || 0) + 1); save(); tone(659.25, 0, 0.9, 0.08); buzz(12); renderGoals(); checkGoalDone(g); });
+      box.appendChild(c);
+    }
+  }
+  const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+  function renderGoalCards() {
+    const ol = $('#goalsCards'); ol.innerHTML = '';
+    state.goals.items.forEach((g, i) => {
+      const li = document.createElement('li');
+      const p = Math.round(goalPct(g) * 100);
+      li.innerHTML = `<button class="g-card ${g.color || 'forest'}"><span class="mono"></span><b></b><span class="gcd-foot"><i class="gcd-bar"><i style="width:${p}%"></i></i><span>${p}%</span></span></button>`;
+      $('.mono', li).textContent = `GOAL ${i + 1} · ${goalMeta(g)}`;
+      $('b', li).textContent = g.name;
+      $('button', li).setAttribute('aria-label', `${g.name}, ${goalProgressText(g)}, ${p} percent. Edit`);
+      $('button', li).addEventListener('click', () => openGoalSheet(i));
+      ol.appendChild(li);
+    });
+  }
+
+  /* goal reached */
+  let pendingGoal = null;
+  function checkGoalDone(g) {
+    if (goalPct(g) < 1 || pendingGoal) return;
+    if (g.type === 'checks' && !g.checks.length) return;
+    pendingGoal = g;
+    setTimeout(() => {
+      $('#goalWinSub').textContent = `“${g.name}” is done. It moves to Achieved and frees a slot for your next goal.`;
+      const w = $('#goalWin'); w.classList.remove('out'); w.hidden = false;
+      chimeWin(); buzz([16, 60, 30]);
+      setTimeout(() => $('#goalWinBtn').focus(), 300);
+    }, reduced ? 50 : 500);
+  }
+  $('#goalWinBtn').addEventListener('click', () => {
+    const g = pendingGoal, w = $('#goalWin');
+    w.classList.add('out');
+    setTimeout(() => {
+      w.hidden = true;
+      const i = state.goals.items.indexOf(g);
+      if (i >= 0) { state.goals.items.splice(i, 1); state.goals.achieved.push(Object.assign({}, g, { achievedAt: Date.now() })); save(); }
+      pendingGoal = null; renderGoals(); toast('Moved to Achieved');
+    }, 330);
+  });
+
+  /* add / edit sheet */
+  let editing = -1, draft = null;
+  function openGoalSheet(i) {
+    editing = i;
+    const g = i >= 0 ? state.goals.items[i] : null;
+    draft = g ? JSON.parse(JSON.stringify(g)) : { name: '', why: '', type: 'number', target: '', unit: '', current: 0, deadline: '', color: ['forest', 'amber', 'clay'][state.goals.items.length % 3], checks: [] };
+    draft.checks ||= []; draft.current ||= 0;
+    $('#gsTitle').textContent = g ? 'Edit goal' : 'New goal';
+    $('#gsSave').textContent = g ? 'Save changes' : 'Add goal';
+    $('#gsDelete').hidden = !g; $('#gsDelete').textContent = 'Delete'; delArmed = 0;
+    $('#gsName').value = draft.name; $('#gsWhy').value = draft.why || '';
+    $('#gsTarget').value = draft.target || ''; $('#gsUnit').value = draft.unit || '';
+    $('#gsDeadline').value = draft.deadline || '';
+    $('#gsChecks').value = draft.checks.map((c) => c.t).join('\n');
+    $('#gsError').hidden = true;
+    syncSheet();
+    const s = $('#goalSheet'); s.classList.remove('out'); s.hidden = false;
+    setTimeout(() => $('#gsName').focus(), 350);
+  }
+  function syncSheet() {
+    $$('#gsType button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.type === draft.type)));
+    $$('#gsColors button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.color === draft.color)));
+    const num = draft.type === 'number';
+    $('#gsNumGroup').hidden = !num; $('#gsChecksGroup').hidden = num;
+    const target = parseInt($('#gsTarget').value, 10) || 0;
+    $('#gsProgressGroup').hidden = !num || editing < 0 || !target;
+    draft.current = Math.min(draft.current || 0, target || 0);
+    $('#gsProgressLabel').textContent = `PROGRESS · ${draft.current} OF ${target}`;
+    $('#gsBar').style.width = target ? `${Math.round((draft.current / target) * 100)}%` : '0';
+  }
+  function closeGoalSheet() { const s = $('#goalSheet'); s.classList.add('out'); setTimeout(() => (s.hidden = true), 240); }
+  $('#gsType').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { draft.type = b.dataset.type; syncSheet(); } });
+  $('#gsColors').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { draft.color = b.dataset.color; syncSheet(); } });
+  $('#gsTarget').addEventListener('input', syncSheet);
+  $('#gsMinus').addEventListener('click', () => { draft.current = Math.max(0, (draft.current || 0) - 1); syncSheet(); });
+  $('#gsPlus').addEventListener('click', () => { draft.current = (draft.current || 0) + 1; syncSheet(); });
+  $('#gsClose').addEventListener('click', closeGoalSheet);
+  $('#goalSheet').addEventListener('click', (e) => { if (e.target.id === 'goalSheet') closeGoalSheet(); });
+  $('#gsSave').addEventListener('click', () => {
+    const err = (m) => { const el = $('#gsError'); el.textContent = m; el.hidden = false; };
+    const name = $('#gsName').value.replace(/\s+/g, ' ').trim();
+    if (!name) return err('Give your goal a name.');
+    draft.name = name;
+    draft.why = $('#gsWhy').value.trim();
+    draft.deadline = $('#gsDeadline').value || '';
+    if (draft.type === 'number') {
+      const t = parseInt($('#gsTarget').value, 10);
+      if (!(t > 0)) return err('Set a target number, like 24.');
+      draft.target = t; draft.unit = $('#gsUnit').value.trim(); draft.current = Math.min(draft.current || 0, t);
+    } else {
+      const lines = $('#gsChecks').value.split('\n').map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+      if (!lines.length) return err('Add at least one checkpoint.');
+      const old = draft.checks || [];
+      draft.checks = lines.map((t) => ({ t, d: !!(old.find((c) => c.t === t) || {}).d }));
+    }
+    if (editing >= 0) state.goals.items[editing] = draft;
+    else { if (state.goals.items.length >= MAX_GOALS) return err('You already have 3 goals.'); draft.id = Date.now(); state.goals.items.push(draft); selGoal = state.goals.items.length - 1; }
+    save(); closeGoalSheet(); renderGoals(); toast(editing >= 0 ? 'Goal saved' : 'Goal added');
+    const g = draft; setTimeout(() => checkGoalDone(g), 300);
+  });
+  let delArmed = 0;
+  $('#gsDelete').addEventListener('click', (e) => {
+    const b = e.currentTarget;
+    if (Date.now() - delArmed > 3000) { delArmed = Date.now(); b.textContent = 'Tap again'; setTimeout(() => (b.textContent = 'Delete'), 3000); return; }
+    state.goals.items.splice(editing, 1); save(); closeGoalSheet(); renderGoals(); toast('Goal deleted');
+  });
+  $('#goalAdd').addEventListener('click', () => openGoalSheet(-1));
+  $('#goalAddEmpty').addEventListener('click', () => openGoalSheet(-1));
+  $('#goalEdit').addEventListener('click', () => openGoalSheet(selGoal));
+  $('#goalViews').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.settings.goalsView = b.dataset.view; save(); renderProfile(); });
+
   /* ───────── Navigation ───────── */
   let tab = 'today';
   function setTab(t) {
     tab = t;
     $$('#nav button').forEach((b) => (b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
-    ['today', 'garden', 'profile'].forEach((v) => ($(`#view-${v}`).hidden = v !== t));
+    ['today', 'goals', 'garden', 'profile'].forEach((v) => ($(`#view-${v}`).hidden = v !== t));
     $('#topLabel').textContent = t === 'profile' ? '' : fmt(fromKey(todayKey), { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase().replace(',', ' ·');
     if (t === 'garden') renderGarden();
+    if (t === 'goals') renderGoals();
     if (t === 'profile') renderProfile();
     if (t === 'today') renderToday();
     $('#main').scrollTop = 0;
@@ -594,7 +817,7 @@
 
   // Android back button: close the win screen, otherwise go back to Today
   window.Capacitor?.Plugins?.App?.addListener?.('backButton', () => {
-    if (!$('#win').hidden) closeWin(); else if (tab !== 'today') setTab('today'); else window.Capacitor.Plugins.App.exitApp?.();
+    if (!$('#goalSheet').hidden) closeGoalSheet(); else if (!$('#win').hidden) closeWin(); else if (tab !== 'today') setTab('today'); else window.Capacitor.Plugins.App.exitApp?.();
   });
 
   /* ───────── Day rollover ───────── */
@@ -615,6 +838,16 @@
     const m = location.search.match(/demo=(\d)/), n = m ? +m[1] : 1;
     state.days[todayKey] = { items: ['Send five outreach emails', 'Finish a focused work session', 'Get outside for a walk'].map((x, j) => ({ t: x, d: j < n })) };
     state.name = 'Alex Rivera';
+    if (/[?&]goals/.test(location.search)) {
+      state.settings.goals = true;
+      if (/view=cards/.test(location.search)) state.settings.goalsView = 'cards';
+      const t0 = fromKey(todayKey), dk = (n) => keyOf(addDays(t0, n));
+      state.goals = { items: [
+        { id: 1, name: 'Run a half marathon', why: 'To prove I can stick with something hard.', type: 'checks', checks: [{ t: 'Run 10 km without stopping', d: true }, { t: 'Long run of 14 km', d: true }, { t: 'Long run of 18 km', d: false }], deadline: dk(134), color: 'forest' },
+        { id: 2, name: 'Read 24 books this year', why: 'I think better when I read every day.', type: 'number', target: 24, current: 17, unit: 'books', deadline: dk(33), color: 'amber' },
+        { id: 3, name: 'Launch the side project', why: '', type: 'number', target: 10, current: 3, unit: 'milestones', deadline: dk(92), color: 'clay' }
+      ], achieved: [{ id: 0, name: 'Learn to bake sourdough', type: 'number', target: 5, current: 5, achievedAt: Date.now() - 20 * 864e5 }] };
+    }
     const bm = location.search.match(/bonus=(\d)/);
     if (bm) {
       state.settings.bonus = true;
@@ -628,7 +861,8 @@
   /* ───────── Boot ───────── */
   applyTheme();
   buildPris();
-  setTab(/[?&]tab=(garden|profile)/.test(location.search) ? location.search.match(/tab=(\w+)/)[1] : 'today');
+  updateGoalsNav();
+  setTab(/[?&]tab=(garden|profile|goals)/.test(location.search) ? location.search.match(/tab=(\w+)/)[1] : 'today');
   if (/[?&]settings/.test(location.search)) setProfileTab('settings');
   if (/[?&]win/.test(location.search)) setTimeout(showWin, 300);
   syncReminders(false);

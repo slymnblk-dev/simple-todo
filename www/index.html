@@ -129,6 +129,55 @@
         <p class="hint">Tap a day to see it in Profile → History.</p>
       </section>
 
+      <!-- ───────── GOALS ───────── -->
+      <section class="view" id="view-goals" aria-label="Goals" hidden>
+        <div class="row-head goals-head">
+          <h1 class="h1 big">Goals</h1>
+          <button class="g-add" id="goalAdd" aria-label="Add a goal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
+
+        <section class="panel goals-empty" id="goalsEmpty" hidden>
+          <svg viewBox="0 0 120 80" aria-hidden="true"><path class="mtn1" d="M0 80 L40 30 L60 50 L95 12 L120 45 L120 80Z"/><path class="mtn2" d="M0 80 L25 58 L48 72 L80 44 L120 72 L120 80Z"/><path d="M95 12 V2" class="flag-pole"/><path d="M95 2 L104 5 L95 8Z" class="flag"/></svg>
+          <h2 class="h2">Set your first goal</h2>
+          <p>Up to three bigger goals: a race, a book count, a project. Track them next to your daily three.</p>
+          <button class="btn primary" id="goalAddEmpty">Add a goal</button>
+        </section>
+
+        <div id="goalsTrail" class="goals-block" hidden>
+          <div class="g-chips" role="tablist" aria-label="Your goals" id="goalChips"></div>
+          <section class="trail-card" aria-label="Progress trail">
+            <svg class="trail-svg" viewBox="0 0 350 280" preserveAspectRatio="xMidYMax slice" role="img" id="trailSvg">
+              <circle class="t-sun" cx="300" cy="40" r="18"/>
+              <path class="mtn1" d="M-10 280 L110 120 L170 180 L290 40 L380 170 L380 280Z"/>
+              <path class="mtn2" d="M-10 280 L60 200 L130 250 L230 150 L380 260 L380 280Z"/>
+              <path id="trailPath" class="trail-rest" d="M40 250 C90 240 70 210 120 200 C170 190 140 160 190 150 C230 142 220 118 238 108 C256 98 262 76 290 58"/>
+              <path id="trailDone" class="trail-done" pathLength="1" d="M40 250 C90 240 70 210 120 200 C170 190 140 160 190 150 C230 142 220 118 238 108 C256 98 262 76 290 58"/>
+              <g id="trailDots"></g>
+              <circle id="trailWalker" class="trail-walker" r="9" cx="40" cy="250"/>
+              <path d="M290 58 V30" class="flag-pole"/>
+              <path d="M290 30 L308 36 L290 42Z" class="flag"/>
+            </svg>
+            <div class="trail-text">
+              <span class="mono" id="trailMeta"></span>
+              <span class="trail-pct" id="trailPct"></span>
+              <span class="trail-name" id="trailName"></span>
+            </div>
+          </section>
+          <div class="row-head">
+            <h2 class="h2" id="gDetailTitle">Checkpoints</h2>
+            <button class="text-link" id="goalEdit">Edit goal</button>
+          </div>
+          <div id="gDetail"></div>
+        </div>
+
+        <ol class="g-cards" id="goalsCards" hidden></ol>
+
+        <section class="panel achieved" id="goalsAchieved" hidden>
+          <div class="panel-head"><h2 class="h2">Achieved</h2><span class="mono muted2" id="achievedCount"></span></div>
+          <ul class="ach-list" id="achievedList"></ul>
+        </section>
+      </section>
+
       <!-- ───────── PROFILE ───────── -->
       <section class="view" id="view-profile" aria-label="Profile" hidden>
         <div class="who">
@@ -197,6 +246,21 @@
             </div>
           </section>
 
+          <p class="group mono">GOALS</p>
+          <section class="panel list">
+            <div class="set-row">
+              <div><span class="set-name">Goals tab</span><span class="set-sub">Track up to three bigger goals in their own tab.</span></div>
+              <button class="switch" role="switch" data-key="goals" aria-label="Goals tab"><span></span></button>
+            </div>
+            <div class="set-row" id="goalViewRow">
+              <div><span class="set-name">Goals view</span><span class="set-sub">Trail or cards. Your goals stay the same.</span></div>
+              <div class="mini-seg" role="radiogroup" aria-label="Goals view" id="goalViews">
+                <button role="radio" data-view="trail">Trail</button>
+                <button role="radio" data-view="cards">Cards</button>
+              </div>
+            </div>
+          </section>
+
           <p class="group mono">DAILY GOAL</p>
           <section class="panel list">
             <div class="set-row">
@@ -241,6 +305,10 @@
         <span class="orb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V10 M12 14c-3 0-6-2-6-6 4 0 6 2 6 6z M12 11c0-4 3-6 6-6 0 4-3 6-6 6z"/></svg></span>
         <span class="nav-label" aria-hidden="true">Today</span>
       </button>
+      <button data-tab="goals" aria-label="Goals" hidden>
+        <span class="orb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4 M5 4h12l-2.5 4 2.5 4H5"/></svg></span>
+        <span class="nav-label" aria-hidden="true">Goals</span>
+      </button>
       <button data-tab="garden" aria-label="Garden">
         <span class="orb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18 M7 20v-5 M12 20V9 M17 20v-7"/></svg></span>
         <span class="nav-label" aria-hidden="true">Garden</span>
@@ -250,6 +318,75 @@
         <span class="nav-label" aria-hidden="true">Profile</span>
       </button>
     </nav>
+
+    <div class="sheet-wrap" id="goalSheet" hidden>
+      <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="gsTitle">
+        <div class="sheet-grip" aria-hidden="true"></div>
+        <div class="sheet-head">
+          <h2 class="sheet-title" id="gsTitle">New goal</h2>
+          <button class="sheet-x" id="gsClose" aria-label="Close">×</button>
+        </div>
+        <div class="field">
+          <label for="gsName" class="mono">GOAL</label>
+          <input id="gsName" maxlength="60" autocomplete="off" placeholder="Run a half marathon">
+        </div>
+        <div class="field">
+          <label for="gsWhy" class="mono">WHY IT MATTERS (OPTIONAL)</label>
+          <input id="gsWhy" maxlength="90" autocomplete="off" placeholder="What will it change for you?">
+        </div>
+        <div class="field">
+          <span class="mono">TRACK BY</span>
+          <div class="mini-seg wide" role="radiogroup" aria-label="Track by" id="gsType">
+            <button role="radio" data-type="number">A number</button>
+            <button role="radio" data-type="checks">Checkpoints</button>
+          </div>
+        </div>
+        <div id="gsNumGroup" class="field-row">
+          <div class="field"><label for="gsTarget" class="mono">TARGET</label><input id="gsTarget" type="number" inputmode="numeric" min="1" max="100000" placeholder="24"></div>
+          <div class="field"><label for="gsUnit" class="mono">UNIT</label><input id="gsUnit" maxlength="16" autocomplete="off" placeholder="books"></div>
+        </div>
+        <div id="gsProgressGroup" class="field">
+          <span class="mono" id="gsProgressLabel">PROGRESS</span>
+          <div class="g-counter">
+            <button class="gc-btn" id="gsMinus" aria-label="Decrease progress">−</button>
+            <i class="gc-bar"><b id="gsBar"></b></i>
+            <button class="gc-btn dark" id="gsPlus" aria-label="Increase progress">+</button>
+          </div>
+        </div>
+        <div id="gsChecksGroup" class="field">
+          <label for="gsChecks" class="mono">CHECKPOINTS · ONE PER LINE</label>
+          <textarea id="gsChecks" rows="4" placeholder="Run 10 km without stopping&#10;Long run of 14 km&#10;Long run of 18 km"></textarea>
+        </div>
+        <div class="field">
+          <label for="gsDeadline" class="mono">BY (OPTIONAL)</label>
+          <input id="gsDeadline" type="date">
+        </div>
+        <div class="g-colors" role="radiogroup" aria-label="Colour" id="gsColors">
+          <span class="mono">COLOUR</span>
+          <button role="radio" data-color="forest" aria-label="Forest"></button>
+          <button role="radio" data-color="amber" aria-label="Amber"></button>
+          <button role="radio" data-color="clay" aria-label="Clay"></button>
+        </div>
+        <p class="gs-error" id="gsError" role="alert" hidden></p>
+        <div class="gs-actions">
+          <button class="gs-delete" id="gsDelete">Delete</button>
+          <button class="gs-save" id="gsSave">Add goal</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="win" id="goalWin" role="dialog" aria-modal="true" aria-labelledby="goalWinTitle" hidden>
+      <svg class="rise win-sun" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="46" fill="#E9A23B" opacity=".12"/>
+        <circle cx="50" cy="50" r="36" fill="#E9A23B" opacity=".22"/>
+        <path d="M30 70 V26" stroke="#F3F5EF" stroke-width="3" stroke-linecap="round"/>
+        <path d="M30 26 L62 36 L30 46Z" fill="#E5533D"/>
+      </svg>
+      <p class="rise mono win-date">GOAL REACHED</p>
+      <h2 class="rise win-title" id="goalWinTitle">You did it.</h2>
+      <p class="rise win-sub" id="goalWinSub"></p>
+      <button class="rise win-btn" id="goalWinBtn">Move to Achieved</button>
+    </div>
 
     <div class="win" id="win" role="dialog" aria-modal="true" aria-labelledby="winTitle" hidden>
       <svg class="rise win-sun" viewBox="0 0 100 100" aria-hidden="true">
