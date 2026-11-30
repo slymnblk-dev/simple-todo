@@ -155,7 +155,7 @@
         <div id="goalsTrail" class="goals-block" hidden>
           <div class="g-chips" role="tablist" aria-label="Your goals" id="goalChips"></div>
           <section class="trail-card" aria-label="Progress trail">
-            <svg class="trail-svg" viewBox="0 0 350 280" preserveAspectRatio="xMidYMax slice" role="img" id="trailSvg">
+            <svg class="trail-svg" viewBox="0 0 350 280" preserveAspectRatio="xMidYMid meet" role="img" id="trailSvg">
               <g class="night-only" aria-hidden="true">
                 <circle cx="40" cy="40" r="1.3"/><circle cx="130" cy="22" r="1.1"/><circle cx="200" cy="60" r="1.5"/><circle cx="90" cy="80" r="1"/><circle cx="330" cy="90" r="1.2"/><circle cx="170" cy="100" r="1"/>
                 <circle cx="250" cy="38" r="22" class="moon-glow"/>
@@ -361,10 +361,6 @@
           <input id="gsName" maxlength="60" autocomplete="off" placeholder="Run a half marathon">
         </div>
         <div class="field">
-          <label for="gsShort" class="mono">SHORT NAME (OPTIONAL)</label>
-          <input id="gsShort" maxlength="14" autocomplete="off" placeholder="Marathon">
-        </div>
-        <div class="field">
           <label for="gsWhy" class="mono">WHY IT MATTERS (OPTIONAL)</label>
           <input id="gsWhy" maxlength="90" autocomplete="off" placeholder="What will it change for you?">
         </div>
@@ -380,23 +376,7 @@
           <div class="field"><label for="gsTarget" class="mono">TARGET</label><input id="gsTarget" type="number" inputmode="numeric" min="1" max="100000" placeholder="24"></div>
           <div class="field"><label for="gsUnit" class="mono">UNIT</label><input id="gsUnit" maxlength="16" autocomplete="off" placeholder="books"></div>
         </div>
-        <div id="gsProgressGroup" class="field">
-          <span class="mono" id="gsProgressLabel">PROGRESS</span>
-          <div class="g-counter">
-            <button class="gc-btn" id="gsMinus" aria-label="Decrease progress">−</button>
-            <i class="gc-bar"><b id="gsBar"></b></i>
-            <button class="gc-btn dark" id="gsPlus" aria-label="Increase progress">+</button>
-          </div>
-        </div>
-        <div id="gsChecksGroup" class="field">
-          <span class="mono" id="gsChecksLabel">CHECKPOINTS</span>
-          <ol class="g-checks" id="gsCheckList"></ol>
-          <form class="g-addcheck" id="gsAddCheck">
-            <label class="sr-only" for="gsNewCheck">New checkpoint</label>
-            <input id="gsNewCheck" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="+ Add a checkpoint">
-            <button type="submit">Add</button>
-          </form>
-        </div>
+        <p class="g-note-muted gs-checks-hint" id="gsChecksGroup">You’ll add checkpoints on the goal itself, after saving.</p>
         <div class="field" id="gsDeadlineField">
           <span class="mono" id="gsDeadlineLabel">BY (OPTIONAL)</span>
           <div class="g-date">
@@ -404,10 +384,10 @@
             <input id="gsDeadline" type="date" tabindex="-1" aria-hidden="true">
           </div>
           <div class="g-date-quick" id="gsDateQuick">
-            <button type="button" data-q="month">In a month</button>
+            <button type="button" data-q="month">1 month</button>
             <button type="button" data-q="3months">3 months</button>
-            <button type="button" data-q="year">End of year</button>
-            <button type="button" data-q="none">No deadline</button>
+            <button type="button" data-q="year">Year end</button>
+            <button type="button" data-q="none">None</button>
           </div>
         </div>
         <div class="g-colors" role="radiogroup" aria-label="Colour" id="gsColors">

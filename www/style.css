@@ -377,7 +377,7 @@ svg { display: block; }
 .g-chip { height: 40px; padding: 0 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--muted2); font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .g-chip[aria-selected="true"] { background: var(--inv); color: var(--on-inv); border-color: transparent; font-weight: 700; }
 
-.trail-card { position: relative; height: 280px; border-radius: 26px; overflow: hidden; background: var(--trail-sky); border: 1px solid var(--line); }
+.trail-card { position: relative; aspect-ratio: 350 / 280; border-radius: 26px; overflow: hidden; background: var(--trail-sky); border: 1px solid var(--line); }
 .trail-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .t-sun { fill: var(--amber); opacity: .9; }
 .trail-rest { fill: none; stroke: var(--trail-rest); stroke-width: 3; stroke-dasharray: 2 6; stroke-linecap: round; }
@@ -471,7 +471,6 @@ svg { display: block; }
 .gk-input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 6px 0; font-size: 15px; color: var(--ink); outline: 0; }
 .gk-input:focus { border-bottom: 1.5px solid var(--forest); }
 .g-check.done .gk-input { color: var(--muted); text-decoration: line-through; }
-#gsCheckList:empty { display: none; }
 .g-card .gcd-sub { font-size: 13.5px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .field .gk-input { min-height: 0; padding: 6px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 15px; }
 .field .gk-input:focus { box-shadow: inset 0 -1.5px 0 var(--forest); }
@@ -486,7 +485,7 @@ svg { display: block; }
 .gch-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gch-pct { font-family: var(--mono); font-size: 10.5px; opacity: .75; padding-left: 14px; }
 .trail-card { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.trail-why { margin-top: 6px; font-size: 13px; font-style: italic; color: var(--muted2); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.trail-why { margin-top: 6px; font-size: 13px; font-style: italic; color: var(--muted2); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 .trail-text .mono.overdue { color: var(--danger); font-weight: 600; }
 /* night sky (dark theme only) */
 .night-only { display: none; }
@@ -563,3 +562,15 @@ svg { display: block; }
 .g-hint h2 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 20px; }
 .g-hint p { margin: 0 0 4px; font-size: 14px; opacity: .85; }
 .g-hint-x { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border-radius: 10px; font-size: 20px; color: inherit; opacity: .7; }
+
+/* Simplified drawer + checkpoints on the goal itself */
+.gs-checks-hint { margin: -2px 0 0; font-size: 13.5px; }
+.g-chip .gch-name span { min-width: 0; }
+.g-check .gk-handle { margin-left: -8px; margin-right: -6px; width: 22px; opacity: .55; }
+.g-check .gk-text { cursor: text; padding: 6px 0; border-radius: 6px; }
+.g-check .gk-text:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
+.g-check > .gk-input { flex: 1; min-width: 0; border: 0; border-bottom: 1.5px solid var(--forest); background: transparent; padding: 6px 0; font: inherit; font-size: 15px; color: var(--ink); outline: 0; }
+.g-first { margin: 0; }
+.gcd-detail { margin-top: 10px; padding: 14px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; animation: fade .3s both; }
+.gcd-main[aria-expanded="true"] .gcd-foot { opacity: 1; }
+.g-date-quick { flex-wrap: nowrap; } .g-date-quick button { flex: 1; padding: 0 6px; white-space: nowrap; }
