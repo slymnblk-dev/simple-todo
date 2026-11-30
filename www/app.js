@@ -512,6 +512,7 @@
   </svg>`;
   function renderProfile() {
     const name = state.name || '';
+    if (typeof renderGoalsHint === 'function') renderGoalsHint();
     const av = $('#avatar');
     if (!av.firstElementChild) av.innerHTML = SUNNY;
     const ni = $('#nameInput'); if (document.activeElement !== ni) ni.value = name;
@@ -584,48 +585,64 @@
   /* ───────── Goals (optional tab): up to 3 active goals ───────── */
   const MAX_GOALS = 3;
   state.goals = state.goals || { items: [], achieved: [] };
-  state.goals.items ||= []; state.goals.achieved ||= [];
-  let selGoal = 0;
+  state.goals.items ||= []; state.goals.achieved ||= []; // "achieved" is shown as Completed
+  state.ui = state.ui || {};
+  let selGoal = 0, goalsPage = 'list';
   const goalPct = (g) => {
-    if (g.type === 'checks') { const n = g.checks.length; return n ? g.checks.filter((c) => c.d).length / n : 0; }
+    if (g.type === 'checks') { const n = (g.checks || []).length; return n ? g.checks.filter((c) => c.d).length / n : 0; }
     return g.target > 0 ? Math.min(1, (g.current || 0) / g.target) : 0;
   };
   const goalProgressText = (g) => g.type === 'checks'
     ? `${g.checks.filter((c) => c.d).length} of ${g.checks.length} checkpoints`
     : `${g.current || 0} of ${g.target}${g.unit ? ' ' + g.unit : ''}`;
-  function goalMeta(g) {
-    if (!g.deadline) return 'NO DEADLINE';
+  const shortName = (g) => (g.short && g.short.trim()) || g.name.split(/\s+/).slice(0, 2).join(' ');
+  const COLOR_DOT = { forest: '#4C9363', amber: '#E9A23B', clay: '#A8653F' };
+  const pl = (n, w) => `${n} ${n === 1 ? w : w + (w === w.toUpperCase() ? 'S' : 's')}`;
+  function deadlineInfo(g) {
+    if (!g.deadline) return { text: 'NO DEADLINE', overdue: false };
     const d = fromKey(g.deadline), left = Math.round((d - fromKey(todayKey)) / 864e5);
     const when = fmt(d, { month: 'short', day: 'numeric' }).toUpperCase();
-    return left > 0 ? `BY ${when} · ${left} ${left === 1 ? 'DAY' : 'DAYS'} LEFT` : left === 0 ? `DUE TODAY` : `WAS DUE ${when}`;
+    if (left < 0) return { text: `OVERDUE · ${pl(-left, 'DAY')}`, overdue: true, daysOver: -left };
+    return { text: left === 0 ? 'DUE TODAY' : `BY ${when} · ${pl(left, 'DAY')} LEFT`, overdue: false };
   }
+  const goalMeta = (g) => deadlineInfo(g).text;
   function updateGoalsNav() {
     const on = !!state.settings.goals;
     $('#nav button[data-tab="goals"]').hidden = !on;
     if (!on && tab === 'goals') setTab('today');
   }
 
+  /* Any progress change goes through here, so the celebration only fires on a real move to 100%. */
+  function changeGoal(g, fn, opts = {}) {
+    const before = goalPct(g);
+    fn(); save();
+    if (opts.feedback) { tone(659.25, 0, 0.9, 0.08); buzz(12); }
+    renderGoals();
+    checkGoalDone(g, before);
+  }
+
   function renderGoals() {
-    const items = state.goals.items, view = state.settings.goalsView || 'trail';
+    const items = state.goals.items, ach = state.goals.achieved, view = state.settings.goalsView || 'trail';
+    const onCompleted = goalsPage === 'completed';
+    $('#goalsCompleted').hidden = !onCompleted;
+    $('#goalsHead').hidden = onCompleted;
+    if (onCompleted) {
+      ['#goalsEmpty', '#goalsTrail', '#goalsCards', '#goalsCompletedLink'].forEach((s) => ($(s).hidden = true));
+      renderCompleted();
+      return;
+    }
     if (selGoal >= items.length) selGoal = Math.max(0, items.length - 1);
-    $('#goalAdd').disabled = items.length >= MAX_GOALS;
-    $('#goalAdd').setAttribute('aria-label', items.length >= MAX_GOALS ? 'Add a goal (3 of 3 used)' : 'Add a goal');
+    const full = items.length >= MAX_GOALS;
+    $('#goalAdd').classList.toggle('full', full);
+    $('#goalAdd').setAttribute('aria-label', full ? 'Add a goal (3 of 3 used)' : 'Add a goal');
+    $('#goalCount').textContent = items.length ? `${items.length} / ${MAX_GOALS}` : '';
     $('#goalsEmpty').hidden = items.length > 0;
     $('#goalsTrail').hidden = !items.length || view !== 'trail';
     $('#goalsCards').hidden = !items.length || view !== 'cards';
     if (items.length && view === 'trail') renderTrail();
     if (items.length && view === 'cards') renderGoalCards();
-    const ach = state.goals.achieved;
-    $('#goalsAchieved').hidden = !ach.length;
-    $('#achievedCount').textContent = `${ach.length}`;
-    $('#achievedList').innerHTML = '';
-    ach.slice().reverse().forEach((g) => {
-      const li = document.createElement('li');
-      li.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6 4l11 4-11 4Z" fill="#E5533D"/></svg><span></span><em></em>';
-      li.children[1].textContent = g.name;
-      li.children[2].textContent = fmt(new Date(g.achievedAt), { month: 'short', day: 'numeric', year: 'numeric' });
-      $('#achievedList').appendChild(li);
-    });
+    $('#goalsCompletedLink').hidden = !ach.length;
+    $('#completedCount').textContent = pl(ach.length, 'goal');
   }
 
   function renderTrail() {
@@ -634,7 +651,11 @@
     items.forEach((x, i) => {
       const b = document.createElement('button');
       b.className = 'g-chip'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(i === selGoal));
-      b.textContent = x.name;
+      b.innerHTML = '<span class="gch-name"><i></i><span></span></span><span class="gch-pct"></span>';
+      $('i', b).style.background = COLOR_DOT[x.color] || COLOR_DOT.forest;
+      $('.gch-name span', b).textContent = shortName(x);
+      $('.gch-pct', b).textContent = `${Math.round(goalPct(x) * 100)}%`;
+      b.setAttribute('aria-label', `${x.name}, ${Math.round(goalPct(x) * 100)} percent`);
       b.addEventListener('click', () => { selGoal = i; renderGoals(); });
       chips.appendChild(b);
     });
@@ -642,20 +663,25 @@
     $('#trailDone').style.strokeDasharray = `${p} 1`;
     const pt = path.getPointAtLength(len * p), w = $('#trailWalker');
     w.setAttribute('cx', pt.x.toFixed(1)); w.setAttribute('cy', pt.y.toFixed(1));
-    const marks = g.type === 'checks' ? g.checks.map((c, i) => (i + 1) / (g.checks.length + 0)) : [0.25, 0.5, 0.75];
+    const marks = g.type === 'checks' ? g.checks.map((c, i) => (i + 1) / g.checks.length) : [0.25, 0.5, 0.75];
     const dots = $('#trailDots'); dots.innerHTML = '';
     marks.forEach((m) => {
       if (m >= 0.999) return; // the summit flag marks 100%
       const q = path.getPointAtLength(len * m);
       dots.insertAdjacentHTML('beforeend', `<circle class="trail-dot${p >= m ? ' on' : ''}" cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="6"/>`);
     });
+    const info = deadlineInfo(g);
     $('#trailSvg').setAttribute('aria-label', `${g.name}: ${Math.round(p * 100)} percent of the way to the summit`);
-    $('#trailMeta').textContent = goalMeta(g);
+    $('#trailMeta').textContent = info.text;
+    $('#trailMeta').classList.toggle('overdue', info.overdue);
     $('#trailPct').textContent = `${Math.round(p * 100)}%`;
     $('#trailName').textContent = g.name;
+    $('#trailWhy').hidden = !g.why;
+    $('#trailWhy').textContent = g.why ? `“${g.why}”` : '';
+    $('#trailOverdue').hidden = !info.overdue;
+    $('#trailOverdueText').textContent = info.overdue ? `This goal is ${pl(info.daysOver, 'day')} past its deadline.` : '';
     $('#gDetailTitle').textContent = g.type === 'checks' ? 'Checkpoints' : 'Progress';
     const box = $('#gDetail'); box.innerHTML = '';
-    if (g.why) { const pw = document.createElement('p'); pw.className = 'g-why'; pw.textContent = g.why; box.appendChild(pw); }
     if (g.type === 'checks') {
       const ol = document.createElement('ol'); ol.className = 'g-checks';
       const next = g.checks.findIndex((c) => !c.d);
@@ -665,8 +691,8 @@
         li.innerHTML = `<button class="gk-box" aria-pressed="${c.d}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg></button><span class="gk-text"></span>${i === next ? '<span class="gk-next">NEXT</span>' : ''}<button class="gk-del" aria-label="Delete checkpoint">×</button>`;
         $('.gk-text', li).textContent = c.t;
         $('.gk-box', li).setAttribute('aria-label', (c.d ? 'Mark not done: ' : 'Mark done: ') + c.t);
-        $('.gk-box', li).addEventListener('click', () => { c.d = !c.d; save(); if (c.d) { tone(659.25, 0, 0.9, 0.08); buzz(12); } renderGoals(); checkGoalDone(g); });
-        $('.gk-del', li).addEventListener('click', () => { g.checks.splice(i, 1); save(); renderGoals(); checkGoalDone(g); });
+        $('.gk-box', li).addEventListener('click', () => changeGoal(g, () => { c.d = !c.d; }, { feedback: !c.d }));
+        $('.gk-del', li).addEventListener('click', () => changeGoal(g, () => { g.checks.splice(i, 1); }));
         ol.appendChild(li);
       });
       box.appendChild(ol);
@@ -675,7 +701,7 @@
       add.addEventListener('submit', (e) => {
         e.preventDefault();
         const v = $('#newCheck').value.replace(/\s+/g, ' ').trim(); if (!v) return;
-        g.checks.push({ t: v, d: false }); save(); renderGoals();
+        changeGoal(g, () => { g.checks.push({ t: v, d: false }); });
         setTimeout(() => $('#newCheck')?.focus(), 0);
       });
       box.appendChild(add);
@@ -684,37 +710,109 @@
       c.innerHTML = `<span class="g-count-n"></span><div class="g-counter"><button class="gc-btn" aria-label="Decrease progress">−</button><i class="gc-bar"><b style="width:${Math.round(p * 100)}%"></b></i><button class="gc-btn dark" aria-label="Increase progress">+</button></div>`;
       $('.g-count-n', c).innerHTML = `${g.current || 0}<small> / ${g.target}${g.unit ? ' ' + escapeHtml(g.unit) : ''}</small>`;
       const [minus, plus] = $$('.gc-btn', c);
-      minus.addEventListener('click', () => { g.current = Math.max(0, (g.current || 0) - 1); save(); renderGoals(); });
-      plus.addEventListener('click', () => { g.current = Math.min(g.target, (g.current || 0) + 1); save(); tone(659.25, 0, 0.9, 0.08); buzz(12); renderGoals(); checkGoalDone(g); });
+      minus.addEventListener('click', () => changeGoal(g, () => { g.current = Math.max(0, (g.current || 0) - 1); }));
+      plus.addEventListener('click', () => changeGoal(g, () => { g.current = Math.min(g.target, (g.current || 0) + 1); }, { feedback: true }));
       box.appendChild(c);
     }
   }
   const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
+  // Swipe left/right on the trail card to switch goals
+  (() => {
+    let x0 = null;
+    const card = $('.trail-card');
+    card.addEventListener('pointerdown', (e) => { x0 = e.clientX; });
+    card.addEventListener('pointerup', (e) => {
+      if (x0 === null) return;
+      const dx = e.clientX - x0, n = state.goals.items.length; x0 = null;
+      if (Math.abs(dx) < 50 || n < 2) return;
+      selGoal = (selGoal + (dx < 0 ? 1 : -1) + n) % n; buzz(6); renderGoals();
+    });
+    card.addEventListener('pointercancel', () => { x0 = null; });
+  })();
+
+  // Overdue actions (trail bar and cards)
+  function overdueAction(i, kind) {
+    if (kind === 'remove') { state.goals.items[i].deadline = ''; save(); renderGoals(); toast('Deadline removed'); }
+    else openGoalSheet(i, { focusDate: true });
+  }
+  $('#trailOverdue').addEventListener('click', (e) => { const b = e.target.closest('[data-od]'); if (b) overdueAction(selGoal, b.dataset.od); });
+
   function renderGoalCards() {
     const ol = $('#goalsCards'); ol.innerHTML = '';
     state.goals.items.forEach((g, i) => {
       const li = document.createElement('li');
-      const p = Math.round(goalPct(g) * 100);
-      li.innerHTML = `<button class="g-card ${g.color || 'forest'}"><span class="mono"></span><b></b><span class="gcd-sub"></span><span class="gcd-foot"><i class="gcd-bar"><i style="width:${p}%"></i></i><span>${p}%</span></span></button>`;
-      $('.mono', li).textContent = `GOAL ${i + 1} · ${goalMeta(g)}`;
-      $('b', li).textContent = g.name;
+      const p = Math.round(goalPct(g) * 100), info = deadlineInfo(g);
       const nx = g.type === 'checks' ? g.checks.find((c) => !c.d) : null;
-      $('.gcd-sub', li).textContent = g.type === 'checks' ? (nx ? `${goalProgressText(g)} · Next: ${nx.t}` : 'All checkpoints done') : goalProgressText(g);
-      $('button', li).setAttribute('aria-label', `${g.name}, ${goalProgressText(g)}, ${p} percent. Edit`);
-      $('button', li).addEventListener('click', () => openGoalSheet(i));
+      li.innerHTML = `<div class="g-card ${g.color || 'forest'}${info.overdue ? ' overdue' : ''}">
+          <button class="gcd-main"><span class="mono"></span><b></b><span class="gcd-sub"></span><span class="gcd-foot"><i class="gcd-bar"><i style="width:${p}%"></i></i><span>${p}%</span></span></button>
+          <div class="gcd-actions"></div>
+        </div>`;
+      $('.mono', li).textContent = `GOAL ${i + 1} · ${info.text}`;
+      $('b', li).textContent = g.name;
+      $('.gcd-sub', li).textContent = g.type === 'checks' ? (nx ? goalProgressText(g) : 'All checkpoints done') : goalProgressText(g);
+      const main = $('.gcd-main', li);
+      main.setAttribute('aria-label', `${g.name}, ${goalProgressText(g)}, ${p} percent. Edit`);
+      main.addEventListener('click', () => openGoalSheet(i));
+      const acts = $('.gcd-actions', li);
+      const addBtn = (cls, text, fn) => { const b = document.createElement('button'); b.className = cls; b.textContent = text; b.addEventListener('click', fn); acts.appendChild(b); };
+      if (g.type === 'checks' && nx) addBtn('gcd-quick', `✓ Next: ${nx.t}`, () => changeGoal(g, () => { nx.d = true; }, { feedback: true }));
+      if (g.type !== 'checks' && (g.current || 0) < g.target) addBtn('gcd-quick', `+1${g.unit ? ' ' + g.unit.replace(/s$/, '') : ''}`, () => changeGoal(g, () => { g.current = Math.min(g.target, (g.current || 0) + 1); }, { feedback: true }));
+      if (info.overdue) {
+        addBtn('gcd-od', 'Extend deadline', () => overdueAction(i, 'extend'));
+        addBtn('gcd-od ghost', 'Remove date', () => overdueAction(i, 'remove'));
+      }
+      acts.hidden = !acts.children.length;
       ol.appendChild(li);
     });
   }
 
-  /* goal reached */
+  /* ───── Completed page ───── */
+  let delCompletedArmed = { id: null, at: 0 };
+  function renderCompleted() {
+    const ol = $('#completedList'); ol.innerHTML = '';
+    const list = state.goals.achieved.slice().reverse();
+    if (!list.length) { const li = document.createElement('li'); li.className = 'panel c-empty'; li.textContent = 'No completed goals yet.'; ol.appendChild(li); return; }
+    list.forEach((g) => {
+      const li = document.createElement('li'); li.className = 'panel c-card';
+      const reached = fmt(new Date(g.achievedAt), { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase();
+      const days = g.createdAt ? Math.max(1, Math.round((g.achievedAt - g.createdAt) / 864e5)) : null;
+      li.innerHTML = `<div class="c-head"><span class="c-flag" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 21V4" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M6 4l11 4-11 4Z" fill="#E5533D"/></svg></span><b></b></div><span class="mono c-meta"></span><p class="c-why" hidden></p><div class="c-actions"><button class="c-reopen">Reopen</button><button class="c-delete">Delete</button></div>`;
+      $('b', li).textContent = g.name;
+      $('.c-meta', li).textContent = `REACHED ${reached} · ${goalProgressText(g).toUpperCase()}${days ? ` · ${pl(days, 'DAY')}` : ''}`;
+      if (g.why) { $('.c-why', li).hidden = false; $('.c-why', li).textContent = `“${g.why}”`; }
+      $('.c-reopen', li).addEventListener('click', () => reopenGoal(g));
+      const del = $('.c-delete', li);
+      del.addEventListener('click', () => {
+        if (delCompletedArmed.id !== g.achievedAt || Date.now() - delCompletedArmed.at > 3000) {
+          delCompletedArmed = { id: g.achievedAt, at: Date.now() }; del.textContent = 'Tap again';
+          setTimeout(() => { if (del.isConnected) del.textContent = 'Delete'; }, 3000); return;
+        }
+        state.goals.achieved.splice(state.goals.achieved.indexOf(g), 1); save(); renderGoals(); toast('Completed goal deleted');
+      });
+      ol.appendChild(li);
+    });
+  }
+  function reopenGoal(g) {
+    if (state.goals.items.length >= MAX_GOALS) { toast('3 of 3 goals. Finish or delete one to reopen this.'); return; }
+    state.goals.achieved.splice(state.goals.achieved.indexOf(g), 1);
+    const back = Object.assign({}, g); delete back.achievedAt;
+    state.goals.items.push(back); selGoal = state.goals.items.length - 1;
+    save(); goalsPage = 'list'; renderGoals();
+    toast('Reopened · add a new checkpoint or raise the target');
+    setTimeout(() => openGoalSheet(selGoal), 250);
+  }
+  $('#goalsCompletedLink').addEventListener('click', () => { goalsPage = 'completed'; renderGoals(); $('#main').scrollTop = 0; });
+  $('#completedBack').addEventListener('click', () => { goalsPage = 'list'; renderGoals(); });
+
+  /* ───── Goal reached ───── */
   let pendingGoal = null;
-  function checkGoalDone(g) {
-    if (goalPct(g) < 1 || pendingGoal) return;
+  function checkGoalDone(g, before = 0) {
+    if (before >= 1 || goalPct(g) < 1 || pendingGoal) return;
     if (g.type === 'checks' && !g.checks.length) return;
     pendingGoal = g;
     setTimeout(() => {
-      $('#goalWinSub').textContent = `“${g.name}” is done. It moves to Achieved and frees a slot for your next goal.`;
+      $('#goalWinSub').textContent = `“${g.name}” is done. It moves to Completed and frees a slot for your next goal.`;
       const w = $('#goalWin'); w.classList.remove('out'); w.hidden = false;
       chimeWin(); buzz([16, 60, 30]);
       setTimeout(() => $('#goalWinBtn').focus(), 300);
@@ -727,29 +825,33 @@
       w.hidden = true;
       const i = state.goals.items.indexOf(g);
       if (i >= 0) { state.goals.items.splice(i, 1); state.goals.achieved.push(Object.assign({}, g, { achievedAt: Date.now() })); save(); }
-      pendingGoal = null; renderGoals(); toast('Moved to Achieved');
+      pendingGoal = null; renderGoals(); toast('Moved to Completed');
     }, 330);
   });
 
-  /* add / edit sheet */
-  let editing = -1, draft = null;
-  function openGoalSheet(i) {
+  /* ───── Add / edit sheet ───── */
+  let editing = -1, draft = null, origType = null;
+  function openGoalSheet(i, opts = {}) {
     editing = i;
     const g = i >= 0 ? state.goals.items[i] : null;
-    draft = g ? JSON.parse(JSON.stringify(g)) : { name: '', why: '', type: 'number', target: '', unit: '', current: 0, deadline: '', color: ['forest', 'amber', 'clay'][state.goals.items.length % 3], checks: [] };
+    draft = g ? JSON.parse(JSON.stringify(g)) : { name: '', short: '', why: '', type: 'number', target: '', unit: '', current: 0, deadline: '', color: ['forest', 'amber', 'clay'][state.goals.items.length % 3], checks: [] };
     draft.checks ||= []; draft.current ||= 0;
+    origType = g ? g.type : null;
     $('#gsTitle').textContent = g ? 'Edit goal' : 'New goal';
     $('#gsSave').textContent = g ? 'Save changes' : 'Add goal';
     $('#gsDelete').hidden = !g; $('#gsDelete').textContent = 'Delete'; delArmed = 0;
-    $('#gsName').value = draft.name; $('#gsWhy').value = draft.why || '';
+    $('#gsName').value = draft.name; $('#gsShort').value = draft.short || ''; $('#gsWhy').value = draft.why || '';
     $('#gsTarget').value = draft.target || ''; $('#gsUnit').value = draft.unit || '';
-    $('#gsDeadline').value = draft.deadline || '';
     $('#gsNewCheck').value = '';
-    renderSheetChecks();
+    renderSheetChecks(); renderDate();
     $('#gsError').hidden = true;
     syncSheet();
     const s = $('#goalSheet'); s.classList.remove('out'); s.hidden = false;
-    setTimeout(() => $('#gsName').focus(), 350);
+    $('.sheet', s).scrollTop = 0;
+    setTimeout(() => {
+      if (opts.focusDate) { $('#gsDeadlineField').scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' }); $('#gsDateBtn').focus({ preventScroll: true }); $('#gsDeadlineField').classList.add('flash'); }
+      else $('#gsName').focus();
+    }, 350);
   }
   function syncSheet() {
     $$('#gsType button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.type === draft.type)));
@@ -761,23 +863,89 @@
     draft.current = Math.min(draft.current || 0, target || 0);
     $('#gsProgressLabel').textContent = `PROGRESS · ${draft.current} OF ${target}`;
     $('#gsBar').style.width = target ? `${Math.round((draft.current / target) * 100)}%` : '0';
+    // Explain what happens to the other data when switching "Track by" on an existing goal
+    const note = $('#gsTypeNote');
+    const switched = editing >= 0 && origType && origType !== draft.type;
+    note.hidden = !switched;
+    if (switched) {
+      const n = draft.checks.filter((c) => c.t.trim()).length;
+      note.textContent = num
+        ? `Progress will be tracked by a number now. Your ${pl(n, 'checkpoint')} ${n === 1 ? 'is' : 'are'} kept and come${n === 1 ? 's' : ''} back if you switch again.`
+        : `Progress will be tracked by checkpoints now. Your number (${draft.current || 0} of ${draft.target || 0}) is kept and comes back if you switch again.`;
+    }
   }
-  // Checkpoints in the sheet: a real list you can tick, rename and delete
-  function renderSheetChecks() {
+
+  // Deadline: a styled button over the native date picker, plus quick picks
+  function renderDate() {
+    const b = $('#gsDateBtn');
+    if (!draft.deadline) { b.innerHTML = '<span>No deadline</span><span class="mono">TAP TO SET</span>'; b.classList.remove('set'); }
+    else {
+      const d = fromKey(draft.deadline), left = Math.round((d - fromKey(todayKey)) / 864e5);
+      b.innerHTML = '<span></span><span class="mono"></span>';
+      b.firstChild.textContent = fmt(d, { month: 'short', day: 'numeric', year: 'numeric' });
+      b.lastChild.textContent = left < 0 ? `${pl(-left, 'DAY')} AGO` : left === 0 ? 'TODAY' : pl(left, 'DAY');
+      b.classList.add('set');
+    }
+    $('#gsDeadline').value = draft.deadline || '';
+    $$('#gsDateQuick button').forEach((q) => q.setAttribute('aria-pressed', String(q.dataset.q === 'none' && !draft.deadline)));
+  }
+  $('#gsDateBtn').addEventListener('click', () => {
+    const inp = $('#gsDeadline');
+    try { if (inp.showPicker) { inp.showPicker(); return; } } catch (e) {}
+    inp.focus(); inp.click();
+  });
+  $('#gsDeadline').addEventListener('change', (e) => { draft.deadline = e.target.value || ''; renderDate(); });
+  $('#gsDateQuick').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const t = fromKey(todayKey);
+    if (b.dataset.q === 'none') draft.deadline = '';
+    else if (b.dataset.q === 'year') draft.deadline = keyOf(new Date(t.getFullYear(), 11, 31));
+    else { const d = new Date(t); d.setMonth(d.getMonth() + (b.dataset.q === 'month' ? 1 : 3)); draft.deadline = keyOf(d); }
+    renderDate();
+  });
+
+  // Checkpoints in the sheet: tick, rename, delete and reorder (drag the handle, or arrow keys on it)
+  function renderSheetChecks(focusHandle = -1) {
     const ol = $('#gsCheckList'); ol.innerHTML = '';
     const done = draft.checks.filter((c) => c.d).length;
     $('#gsChecksLabel').textContent = draft.checks.length ? `CHECKPOINTS · ${done} OF ${draft.checks.length} DONE` : 'CHECKPOINTS';
     draft.checks.forEach((c, i) => {
       const li = document.createElement('li');
-      li.className = 'g-check' + (c.d ? ' done' : '');
-      li.innerHTML = `<button type="button" class="gk-box" aria-pressed="${c.d}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg></button><label class="sr-only" for="gsc${i}">Checkpoint ${i + 1}</label><input class="gk-input" id="gsc${i}" maxlength="60" autocomplete="off"><button type="button" class="gk-del" aria-label="Delete checkpoint">×</button>`;
+      li.className = 'g-check' + (c.d ? ' done' : ''); li.dataset.i = i;
+      li.innerHTML = `<button type="button" class="gk-handle" aria-label="Move checkpoint ${i + 1}. Use arrow up or down">⋮⋮</button><button type="button" class="gk-box" aria-pressed="${c.d}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg></button><label class="sr-only" for="gsc${i}">Checkpoint ${i + 1}</label><input class="gk-input" id="gsc${i}" maxlength="60" autocomplete="off"><button type="button" class="gk-del" aria-label="Delete checkpoint">×</button>`;
       const inp = $('.gk-input', li); inp.value = c.t;
       $('.gk-box', li).setAttribute('aria-label', (c.d ? 'Mark not done: ' : 'Mark done: ') + c.t);
       inp.addEventListener('input', () => { c.t = inp.value; });
       $('.gk-box', li).addEventListener('click', () => { c.d = !c.d; if (c.d) buzz(10); renderSheetChecks(); });
       $('.gk-del', li).addEventListener('click', () => { draft.checks.splice(i, 1); renderSheetChecks(); });
+      const h = $('.gk-handle', li);
+      h.addEventListener('keydown', (e) => {
+        const j = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : -1;
+        if (j < 0 || j >= draft.checks.length) return;
+        e.preventDefault();
+        [draft.checks[i], draft.checks[j]] = [draft.checks[j], draft.checks[i]];
+        renderSheetChecks(j);
+      });
+      h.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        li.classList.add('dragging');
+        const move = (ev) => {
+          const mid = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+          let prev, next;
+          while ((prev = li.previousElementSibling) && ev.clientY < mid(prev)) ol.insertBefore(li, prev);
+          while ((next = li.nextElementSibling) && ev.clientY > mid(next)) ol.insertBefore(next, li);
+        };
+        const end = () => {
+          removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+          const order = $$('li', ol).map((x) => +x.dataset.i);
+          draft.checks = order.map((k) => draft.checks[k]);
+          buzz(8); renderSheetChecks();
+        };
+        addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+      });
       ol.appendChild(li);
     });
+    if (focusHandle >= 0) $$('.gk-handle', ol)[focusHandle]?.focus();
   }
   $('#gsAddCheck').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -787,7 +955,7 @@
     renderSheetChecks(); $('#gsNewCheck').focus();
   });
 
-  function closeGoalSheet() { const s = $('#goalSheet'); s.classList.add('out'); setTimeout(() => (s.hidden = true), 240); }
+  function closeGoalSheet() { const s = $('#goalSheet'); s.classList.add('out'); $('#gsDeadlineField').classList.remove('flash'); setTimeout(() => (s.hidden = true), 240); }
   $('#gsType').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { draft.type = b.dataset.type; syncSheet(); } });
   $('#gsColors').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { draft.color = b.dataset.color; syncSheet(); } });
   $('#gsTarget').addEventListener('input', syncSheet);
@@ -796,12 +964,12 @@
   $('#gsClose').addEventListener('click', closeGoalSheet);
   $('#goalSheet').addEventListener('click', (e) => { if (e.target.id === 'goalSheet') closeGoalSheet(); });
   $('#gsSave').addEventListener('click', () => {
-    const err = (m) => { const el = $('#gsError'); el.textContent = m; el.hidden = false; };
+    const err = (m) => { const el = $('#gsError'); el.textContent = m; el.hidden = false; el.scrollIntoView({ block: 'nearest' }); };
     const name = $('#gsName').value.replace(/\s+/g, ' ').trim();
     if (!name) return err('Give your goal a name.');
     draft.name = name;
+    draft.short = $('#gsShort').value.replace(/\s+/g, ' ').trim();
     draft.why = $('#gsWhy').value.trim();
-    draft.deadline = $('#gsDeadline').value || '';
     if (draft.type === 'number') {
       const t = parseInt($('#gsTarget').value, 10);
       if (!(t > 0)) return err('Set a target number, like 24.');
@@ -812,10 +980,11 @@
       draft.checks = draft.checks.map((c) => ({ t: c.t.replace(/\s+/g, ' ').trim(), d: !!c.d })).filter((c) => c.t);
       if (!draft.checks.length) { renderSheetChecks(); return err('Add at least one checkpoint.'); }
     }
+    const before = editing >= 0 ? goalPct(state.goals.items[editing]) : 0;
     if (editing >= 0) state.goals.items[editing] = draft;
-    else { if (state.goals.items.length >= MAX_GOALS) return err('You already have 3 goals.'); draft.id = Date.now(); state.goals.items.push(draft); selGoal = state.goals.items.length - 1; }
+    else { if (state.goals.items.length >= MAX_GOALS) return err('You already have 3 goals.'); draft.id = Date.now(); draft.createdAt = Date.now(); state.goals.items.push(draft); selGoal = state.goals.items.length - 1; }
     save(); closeGoalSheet(); renderGoals(); toast(editing >= 0 ? 'Goal saved' : 'Goal added');
-    const g = draft; setTimeout(() => checkGoalDone(g), 300);
+    const g = draft; setTimeout(() => checkGoalDone(g, before), 300);
   });
   let delArmed = 0;
   $('#gsDelete').addEventListener('click', (e) => {
@@ -823,10 +992,21 @@
     if (Date.now() - delArmed > 3000) { delArmed = Date.now(); b.textContent = 'Tap again'; setTimeout(() => (b.textContent = 'Delete'), 3000); return; }
     state.goals.items.splice(editing, 1); save(); closeGoalSheet(); renderGoals(); toast('Goal deleted');
   });
-  $('#goalAdd').addEventListener('click', () => openGoalSheet(-1));
+  $('#goalAdd').addEventListener('click', () => {
+    if (state.goals.items.length >= MAX_GOALS) { toast('3 of 3 goals. Finish or delete one to add another.'); buzz(8); return; }
+    openGoalSheet(-1);
+  });
   $('#goalAddEmpty').addEventListener('click', () => openGoalSheet(-1));
   $('#goalEdit').addEventListener('click', () => openGoalSheet(selGoal));
   $('#goalViews').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.settings.goalsView = b.dataset.view; save(); renderProfile(); });
+
+  // One-time hint in Profile → Overview so people can find Goals
+  function renderGoalsHint() { $('#goalsHint').hidden = !!state.settings.goals || !!state.ui.goalsHintDismissed; }
+  $('#goalsHintX').addEventListener('click', () => { state.ui.goalsHintDismissed = true; save(); renderGoalsHint(); });
+  $('#goalsHintOn').addEventListener('click', () => {
+    state.settings.goals = true; state.ui.goalsHintDismissed = true; save();
+    updateGoalsNav(); renderGoalsHint(); setTab('goals'); toast('Goals tab added');
+  });
 
   /* ───────── Navigation ───────── */
   let tab = 'today';
@@ -871,10 +1051,10 @@
       if (/view=cards/.test(location.search)) state.settings.goalsView = 'cards';
       const t0 = fromKey(todayKey), dk = (n) => keyOf(addDays(t0, n));
       state.goals = { items: [
-        { id: 1, name: 'Run a half marathon', why: 'To prove I can stick with something hard.', type: 'checks', checks: [{ t: 'Run 10 km without stopping', d: true }, { t: 'Long run of 14 km', d: true }, { t: 'Long run of 18 km', d: false }], deadline: dk(134), color: 'forest' },
+        { id: 1, name: 'Run a half marathon', short: 'Marathon', why: 'To prove I can stick with something hard.', type: 'checks', checks: [{ t: 'Run 10 km without stopping', d: true }, { t: 'Long run of 14 km', d: true }, { t: 'Long run of 18 km', d: false }], deadline: dk(134), color: 'forest' },
         { id: 2, name: 'Read 24 books this year', why: 'I think better when I read every day.', type: 'number', target: 24, current: 17, unit: 'books', deadline: dk(33), color: 'amber' },
-        { id: 3, name: 'Launch the side project', why: '', type: 'number', target: 10, current: 3, unit: 'milestones', deadline: dk(92), color: 'clay' }
-      ], achieved: [{ id: 0, name: 'Learn to bake sourdough', type: 'number', target: 5, current: 5, achievedAt: Date.now() - 20 * 864e5 }] };
+        { id: 3, name: 'Launch the side project', why: '', type: 'number', target: 10, current: 3, unit: 'milestones', deadline: /overdue/.test(location.search) ? dk(-4) : dk(92), color: 'clay' }
+      ], achieved: [{ id: 0, name: 'Learn to bake sourdough', type: 'number', target: 5, current: 5, unit: 'loaves', why: 'Fresh bread on Sundays.', createdAt: Date.now() - 61 * 864e5, achievedAt: Date.now() - 20 * 864e5 }] };
     }
     const bm = location.search.match(/bonus=(\d)/);
     if (bm) {

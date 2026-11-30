@@ -131,9 +131,18 @@
 
       <!-- ───────── GOALS ───────── -->
       <section class="view" id="view-goals" aria-label="Goals" hidden>
-        <div class="row-head goals-head">
-          <h1 class="h1 big">Goals</h1>
+        <div class="row-head goals-head" id="goalsHead">
+          <h1 class="h1 big">Goals <span class="mono muted2 g-count-tag" id="goalCount"></span></h1>
           <button class="g-add" id="goalAdd" aria-label="Add a goal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
+
+        <div id="goalsCompleted" class="goals-block" hidden>
+          <div class="g-back-row">
+            <button class="g-back" id="completedBack" aria-label="Back to goals"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <h1 class="h1 big">Completed</h1>
+          </div>
+          <p class="g-note-muted">Goals you finished. Reopen one if a new milestone comes up.</p>
+          <ol class="c-list" id="completedList"></ol>
         </div>
 
         <section class="panel goals-empty" id="goalsEmpty" hidden>
@@ -147,7 +156,12 @@
           <div class="g-chips" role="tablist" aria-label="Your goals" id="goalChips"></div>
           <section class="trail-card" aria-label="Progress trail">
             <svg class="trail-svg" viewBox="0 0 350 280" preserveAspectRatio="xMidYMax slice" role="img" id="trailSvg">
-              <circle class="t-sun" cx="300" cy="40" r="18"/>
+              <g class="night-only" aria-hidden="true">
+                <circle cx="40" cy="40" r="1.3"/><circle cx="130" cy="22" r="1.1"/><circle cx="200" cy="60" r="1.5"/><circle cx="90" cy="80" r="1"/><circle cx="330" cy="90" r="1.2"/><circle cx="170" cy="100" r="1"/>
+                <circle cx="250" cy="38" r="22" class="moon-glow"/>
+                <circle cx="250" cy="38" r="12" class="moon"/><circle cx="256" cy="33" r="10.5" class="moon-cut"/>
+              </g>
+              <circle class="t-sun day-only" cx="300" cy="40" r="18"/>
               <path class="mtn1" d="M-10 280 L110 120 L170 180 L290 40 L380 170 L380 280Z"/>
               <path class="mtn2" d="M-10 280 L60 200 L130 250 L230 150 L380 260 L380 280Z"/>
               <path id="trailPath" class="trail-rest" d="M40 250 C90 240 70 210 120 200 C170 190 140 160 190 150 C230 142 220 118 238 108 C256 98 262 76 290 58"/>
@@ -161,8 +175,16 @@
               <span class="mono" id="trailMeta"></span>
               <span class="trail-pct" id="trailPct"></span>
               <span class="trail-name" id="trailName"></span>
+              <span class="trail-why" id="trailWhy" hidden></span>
             </div>
           </section>
+          <div class="g-overdue-bar" id="trailOverdue" hidden>
+            <span class="mono" id="trailOverdueText"></span>
+            <div class="g-od-actions">
+              <button class="od-extend" data-od="extend">Extend deadline</button>
+              <button class="od-remove" data-od="remove">Remove date</button>
+            </div>
+          </div>
           <div class="row-head">
             <h2 class="h2" id="gDetailTitle">Checkpoints</h2>
             <button class="text-link" id="goalEdit">Edit goal</button>
@@ -172,10 +194,11 @@
 
         <ol class="g-cards" id="goalsCards" hidden></ol>
 
-        <section class="panel achieved" id="goalsAchieved" hidden>
-          <div class="panel-head"><h2 class="h2">Achieved</h2><span class="mono muted2" id="achievedCount"></span></div>
-          <ul class="ach-list" id="achievedList"></ul>
-        </section>
+        <button class="panel g-completed-link" id="goalsCompletedLink" hidden>
+          <span class="gcl-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 21V4" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M6 4l11 4-11 4Z" fill="#E5533D"/></svg></span>
+          <span class="gcl-text"><b>Completed</b><span id="completedCount"></span></span>
+          <svg class="gcl-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
       </section>
 
       <!-- ───────── PROFILE ───────── -->
@@ -200,6 +223,13 @@
         </div>
 
         <div id="overview">
+          <section class="g-hint" id="goalsHint" hidden>
+            <button class="g-hint-x" id="goalsHintX" aria-label="Dismiss">×</button>
+            <span class="mono">NEW</span>
+            <h2 class="h2">Set bigger goals</h2>
+            <p>Track up to three goals, like a race or a book count, next to your daily three.</p>
+            <button class="btn primary" id="goalsHintOn">Turn on Goals</button>
+          </section>
           <section class="panel">
             <div class="panel-head">
               <h2 class="h2">Weekly goal</h2>
@@ -331,6 +361,10 @@
           <input id="gsName" maxlength="60" autocomplete="off" placeholder="Run a half marathon">
         </div>
         <div class="field">
+          <label for="gsShort" class="mono">SHORT NAME (OPTIONAL)</label>
+          <input id="gsShort" maxlength="14" autocomplete="off" placeholder="Marathon">
+        </div>
+        <div class="field">
           <label for="gsWhy" class="mono">WHY IT MATTERS (OPTIONAL)</label>
           <input id="gsWhy" maxlength="90" autocomplete="off" placeholder="What will it change for you?">
         </div>
@@ -340,6 +374,7 @@
             <button role="radio" data-type="number">A number</button>
             <button role="radio" data-type="checks">Checkpoints</button>
           </div>
+          <p class="g-note" id="gsTypeNote" hidden></p>
         </div>
         <div id="gsNumGroup" class="field-row">
           <div class="field"><label for="gsTarget" class="mono">TARGET</label><input id="gsTarget" type="number" inputmode="numeric" min="1" max="100000" placeholder="24"></div>
@@ -362,9 +397,18 @@
             <button type="submit">Add</button>
           </form>
         </div>
-        <div class="field">
-          <label for="gsDeadline" class="mono">BY (OPTIONAL)</label>
-          <input id="gsDeadline" type="date">
+        <div class="field" id="gsDeadlineField">
+          <span class="mono" id="gsDeadlineLabel">BY (OPTIONAL)</span>
+          <div class="g-date">
+            <button type="button" class="g-date-btn" id="gsDateBtn" aria-describedby="gsDeadlineLabel"></button>
+            <input id="gsDeadline" type="date" tabindex="-1" aria-hidden="true">
+          </div>
+          <div class="g-date-quick" id="gsDateQuick">
+            <button type="button" data-q="month">In a month</button>
+            <button type="button" data-q="3months">3 months</button>
+            <button type="button" data-q="year">End of year</button>
+            <button type="button" data-q="none">No deadline</button>
+          </div>
         </div>
         <div class="g-colors" role="radiogroup" aria-label="Colour" id="gsColors">
           <span class="mono">COLOUR</span>
@@ -390,7 +434,7 @@
       <p class="rise mono win-date">GOAL REACHED</p>
       <h2 class="rise win-title" id="goalWinTitle">You did it.</h2>
       <p class="rise win-sub" id="goalWinSub"></p>
-      <button class="rise win-btn" id="goalWinBtn">Move to Achieved</button>
+      <button class="rise win-btn" id="goalWinBtn">Move to Completed</button>
     </div>
 
     <div class="win" id="win" role="dialog" aria-modal="true" aria-labelledby="winTitle" hidden>
