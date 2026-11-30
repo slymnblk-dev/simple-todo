@@ -574,3 +574,12 @@ svg { display: block; }
 .gcd-detail { margin-top: 10px; padding: 14px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; animation: fade .3s both; }
 .gcd-main[aria-expanded="true"] .gcd-foot { opacity: 1; }
 .g-date-quick { flex-wrap: nowrap; } .g-date-quick button { flex: 1; padding: 0 6px; white-space: nowrap; }
+
+/* Checkpoint section tools: + add, ✎ edit goal */
+.gd-tools { display: flex; gap: 6px; align-self: center; }
+.gd-btn { width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--forest); display: grid; place-items: center; }
+.gd-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.gd-btn.gd-add { background: var(--inv); color: var(--on-inv); border-color: transparent; }
+.gd-btn:active { transform: scale(.94); }
+.gcd-detail .row-head { align-items: center; }
+#goalsTrail .row-head { align-items: center; }

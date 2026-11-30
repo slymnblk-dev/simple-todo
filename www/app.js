@@ -680,6 +680,7 @@
     $('#trailOverdue').hidden = !info.overdue;
     $('#trailOverdueText').textContent = info.overdue ? `This goal is ${pl(info.daysOver, 'day')} past its deadline.` : '';
     $('#gDetailTitle').textContent = g.type === 'checks' ? 'Checkpoints' : 'Progress';
+    $('#goalAddCheck').hidden = g.type !== 'checks';
     renderGoalDetail(g, $('#gDetail'));
   }
 
@@ -764,6 +765,9 @@
     const add = document.createElement('form'); add.className = 'g-addcheck';
     add.innerHTML = '<input class="gac-input" maxlength="60" placeholder="Add a checkpoint" autocomplete="off" enterkeyhint="done" aria-label="New checkpoint"><button type="submit">Add</button>';
     const ai = $('input', add);
+    add.hidden = !!g.checks.length && focus?.kind !== 'add';
+    ai.addEventListener('keydown', (e) => { if (e.key === 'Escape' && g.checks.length) { ai.value = ''; add.hidden = true; } });
+    ai.addEventListener('blur', () => setTimeout(() => { if (!ai.value.trim() && g.checks.length && add.isConnected && !add.contains(document.activeElement)) add.hidden = true; }, 150));
     add.addEventListener('submit', (e) => {
       e.preventDefault();
       const v = ai.value.replace(/\s+/g, ' ').trim(); if (!v) return;
@@ -773,6 +777,10 @@
     box.appendChild(add);
     if (focus?.kind === 'add') setTimeout(() => ai.focus({ preventScroll: false }), 0);
     if (focus?.kind === 'handle') $$('.gk-handle', ol)[focus.i]?.focus();
+  }
+  function openAddCheck(box) {
+    const f = $('.g-addcheck', box); if (!f) return;
+    f.hidden = false; $('input', f).focus();
   }
   const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
@@ -827,8 +835,10 @@
       acts.hidden = !acts.children.length;
       if (openCard === i) {
         const d = document.createElement('div'); d.className = 'gcd-detail';
-        d.innerHTML = `<div class="row-head"><h2 class="h2">${g.type === 'checks' ? 'Checkpoints' : 'Progress'}</h2><button class="text-link">Edit goal</button></div><div class="gcd-detail-body"></div>`;
-        $('.text-link', d).addEventListener('click', () => openGoalSheet(i));
+        d.innerHTML = `<div class="row-head"><h2 class="h2">${g.type === 'checks' ? 'Checkpoints' : 'Progress'}</h2><div class="gd-tools"><button class="gd-btn gd-add" aria-label="Add a checkpoint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14 M5 12h14"/></svg></button><button class="gd-btn gd-edit" aria-label="Edit goal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z M13.5 6.5l4 4"/></svg></button></div></div><div class="gcd-detail-body"></div>`;
+        $('.gd-edit', d).addEventListener('click', () => openGoalSheet(i));
+        $('.gd-add', d).hidden = g.type !== 'checks';
+        $('.gd-add', d).addEventListener('click', () => openAddCheck($('.gcd-detail-body', d)));
         renderGoalDetail(g, $('.gcd-detail-body', d));
         li.appendChild(d);
       }
@@ -1007,6 +1017,7 @@
   });
   $('#goalAddEmpty').addEventListener('click', () => openGoalSheet(-1));
   $('#goalEdit').addEventListener('click', () => openGoalSheet(selGoal));
+  $('#goalAddCheck').addEventListener('click', () => openAddCheck($('#gDetail')));
   $('#goalViews').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.settings.goalsView = b.dataset.view; save(); renderProfile(); });
 
   // One-time hint in Profile → Overview so people can find Goals
