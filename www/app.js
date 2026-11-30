@@ -709,7 +709,7 @@
       const txt = $('.gk-text', li); txt.textContent = c.t; txt.setAttribute('aria-label', `Rename: ${c.t}`);
       $('.gk-box', li).setAttribute('aria-label', (c.d ? 'Mark not done: ' : 'Mark done: ') + c.t);
       $('.gk-box', li).addEventListener('click', () => changeGoal(g, () => { c.d = !c.d; }, { feedback: !c.d }));
-      $('.gk-del', li).addEventListener('click', () => changeGoal(g, () => { g.checks.splice(i, 1); }));
+      $('.gk-del', li).addEventListener('click', () => confirmDelete('Delete checkpoint?', `“${c.t}” will be removed from this goal.`, () => { changeGoal(g, () => { g.checks.splice(g.checks.indexOf(c), 1); }); toast('Checkpoint deleted'); }));
       // rename in place
       const startRename = () => {
         const inp = document.createElement('input');
@@ -846,8 +846,25 @@
     });
   }
 
+  /* ───── Confirm before deleting ───── */
+  let cfAction = null, cfReturn = null;
+  function confirmDelete(title, text, onYes) {
+    cfAction = onYes; cfReturn = document.activeElement;
+    $('#cfTitle').textContent = title; $('#cfText').textContent = text;
+    const w = $('#confirm'); w.classList.remove('out'); w.hidden = false;
+    setTimeout(() => $('#cfCancel').focus(), 50);
+  }
+  function closeConfirm(run) {
+    const w = $('#confirm'), fn = cfAction; cfAction = null;
+    w.classList.add('out'); setTimeout(() => (w.hidden = true), 180);
+    if (run && fn) fn(); else cfReturn?.focus?.();
+  }
+  $('#cfCancel').addEventListener('click', () => closeConfirm(false));
+  $('#cfOk').addEventListener('click', () => closeConfirm(true));
+  $('#confirm').addEventListener('click', (e) => { if (e.target.id === 'confirm') closeConfirm(false); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#confirm').hidden) closeConfirm(false); });
+
   /* ───── Completed page ───── */
-  let delCompletedArmed = { id: null, at: 0 };
   function renderCompleted() {
     const ol = $('#completedList'); ol.innerHTML = '';
     const list = state.goals.achieved.slice().reverse();
@@ -862,13 +879,9 @@
       if (g.why) { $('.c-why', li).hidden = false; $('.c-why', li).textContent = `“${g.why}”`; }
       $('.c-reopen', li).addEventListener('click', () => reopenGoal(g));
       const del = $('.c-delete', li);
-      del.addEventListener('click', () => {
-        if (delCompletedArmed.id !== g.achievedAt || Date.now() - delCompletedArmed.at > 3000) {
-          delCompletedArmed = { id: g.achievedAt, at: Date.now() }; del.textContent = 'Tap again';
-          setTimeout(() => { if (del.isConnected) del.textContent = 'Delete'; }, 3000); return;
-        }
+      del.addEventListener('click', () => confirmDelete('Delete this goal?', `“${g.name}” will be removed from Completed. This can’t be undone.`, () => {
         state.goals.achieved.splice(state.goals.achieved.indexOf(g), 1); save(); renderGoals(); toast('Completed goal deleted');
-      });
+      }));
       ol.appendChild(li);
     });
   }
@@ -918,7 +931,7 @@
     origType = g ? g.type : null;
     $('#gsTitle').textContent = g ? 'Edit goal' : 'New goal';
     $('#gsSave').textContent = g ? 'Save changes' : 'Add goal';
-    $('#gsDelete').hidden = !g; $('#gsDelete').textContent = 'Delete'; delArmed = 0;
+    $('#gsDelete').hidden = !g;
     $('#gsName').value = draft.name; $('#gsWhy').value = draft.why || '';
     $('#gsTarget').value = draft.target || ''; $('#gsUnit').value = draft.unit || '';
     renderDate();
@@ -1005,12 +1018,9 @@
     save(); closeGoalSheet(); renderGoals(); toast(editing >= 0 ? 'Goal saved' : 'Goal added');
     const g = draft; setTimeout(() => checkGoalDone(g, before), 300);
   });
-  let delArmed = 0;
-  $('#gsDelete').addEventListener('click', (e) => {
-    const b = e.currentTarget;
-    if (Date.now() - delArmed > 3000) { delArmed = Date.now(); b.textContent = 'Tap again'; setTimeout(() => (b.textContent = 'Delete'), 3000); return; }
+  $('#gsDelete').addEventListener('click', () => confirmDelete('Delete this goal?', `“${state.goals.items[editing].name}” and its progress will be deleted. This can’t be undone.`, () => {
     state.goals.items.splice(editing, 1); save(); closeGoalSheet(); renderGoals(); toast('Goal deleted');
-  });
+  }));
   $('#goalAdd').addEventListener('click', () => {
     if (state.goals.items.length >= MAX_GOALS) { toast('3 of 3 goals. Finish or delete one to add another.'); buzz(8); return; }
     openGoalSheet(-1);
@@ -1045,7 +1055,7 @@
 
   // Android back button: close the win screen, otherwise go back to Today
   window.Capacitor?.Plugins?.App?.addListener?.('backButton', () => {
-    if (!$('#goalSheet').hidden) closeGoalSheet(); else if (!$('#win').hidden) closeWin(); else if (tab !== 'today') setTab('today'); else window.Capacitor.Plugins.App.exitApp?.();
+    if (!$('#confirm').hidden) closeConfirm(false); else if (!$('#goalSheet').hidden) closeGoalSheet(); else if (!$('#win').hidden) closeWin(); else if (tab !== 'today') setTab('today'); else window.Capacitor.Plugins.App.exitApp?.();
   });
 
   /* ───────── Day rollover ───────── */

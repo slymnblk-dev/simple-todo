@@ -158,8 +158,7 @@
             <svg class="trail-svg" viewBox="0 0 350 280" preserveAspectRatio="xMidYMid meet" role="img" id="trailSvg">
               <g class="night-only" aria-hidden="true">
                 <circle cx="40" cy="40" r="1.3"/><circle cx="130" cy="22" r="1.1"/><circle cx="200" cy="60" r="1.5"/><circle cx="90" cy="80" r="1"/><circle cx="330" cy="90" r="1.2"/><circle cx="170" cy="100" r="1"/>
-                <circle cx="250" cy="38" r="22" class="moon-glow"/>
-                <circle cx="250" cy="38" r="12" class="moon"/><circle cx="256" cy="33" r="10.5" class="moon-cut"/>
+                <path class="moon" d="M254 26 A12 12 0 1 0 262 46 A10 10 0 0 1 254 26 Z"/>
               </g>
               <circle class="t-sun day-only" cx="300" cy="40" r="18"/>
               <path class="mtn1" d="M-10 280 L110 120 L170 180 L290 40 L380 170 L380 280Z"/>
@@ -348,6 +347,17 @@
         <span class="nav-label" aria-hidden="true">Profile</span>
       </button>
     </nav>
+
+    <div class="confirm-wrap" id="confirm" hidden>
+      <section class="confirm" role="alertdialog" aria-modal="true" aria-labelledby="cfTitle" aria-describedby="cfText">
+        <h2 class="sheet-title" id="cfTitle">Delete?</h2>
+        <p id="cfText"></p>
+        <div class="cf-actions">
+          <button class="cf-cancel" id="cfCancel">Cancel</button>
+          <button class="cf-ok" id="cfOk">Delete</button>
+        </div>
+      </section>
+    </div>
 
     <div class="sheet-wrap" id="goalSheet" hidden>
       <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="gsTitle">

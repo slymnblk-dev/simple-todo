@@ -492,9 +492,7 @@ svg { display: block; }
 :root[data-theme="dark"] .night-only { display: inline; }
 :root[data-theme="dark"] .day-only { display: none; }
 .night-only circle { fill: #F3F5EF; opacity: .75; }
-.night-only .moon-glow { fill: #F0B14A; opacity: .16; }
 .night-only .moon { fill: #F3E6C2; opacity: 1; }
-.night-only .moon-cut { fill: #1D3B29; opacity: 1; }
 /* overdue */
 .g-overdue-bar { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 18px; border: 1.5px solid color-mix(in srgb, var(--danger) 55%, transparent); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); }
 .g-overdue-bar .mono { color: var(--danger); font-size: 12px; letter-spacing: .02em; }
@@ -583,3 +581,15 @@ svg { display: block; }
 .gd-btn:active { transform: scale(.94); }
 .gcd-detail .row-head { align-items: center; }
 #goalsTrail .row-head { align-items: center; }
+
+/* Delete confirmation */
+.confirm-wrap { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; padding: 24px; background: rgba(8, 14, 10, .5); animation: fade .2s both; }
+.confirm-wrap.out { animation: fadeOut .18s forwards; }
+.confirm { width: 100%; max-width: 340px; box-sizing: border-box; background: var(--sheet-bg); border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 24px 48px -16px rgba(0,0,0,.45); animation: pop .25s cubic-bezier(.2,.9,.2,1) both; }
+@keyframes pop { from { transform: scale(.94); opacity: 0; } }
+.confirm .sheet-title { font-size: 21px; }
+.confirm p { margin: 0 0 8px; font-size: 14.5px; line-height: 1.45; color: var(--muted2); }
+.cf-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cf-cancel { height: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--field-bg); color: var(--ink); font-weight: 600; font-size: 15px; }
+.cf-ok { height: 48px; border-radius: 14px; background: var(--danger); color: #FFF; font-weight: 700; font-size: 15px; }
+:root[data-theme="dark"] .cf-ok { color: #2A0F08; }
