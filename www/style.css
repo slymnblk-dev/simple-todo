@@ -593,3 +593,42 @@ svg { display: block; }
 .cf-cancel { height: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--field-bg); color: var(--ink); font-weight: 600; font-size: 15px; }
 .cf-ok { height: 48px; border-radius: 14px; background: var(--danger); color: #FFF; font-weight: 700; font-size: 15px; }
 :root[data-theme="dark"] .cf-ok { color: #2A0F08; }
+
+/* ───────── Goal milestones ───────── */
+#gDetail { display: flex; flex-direction: column; gap: 10px; }
+.ms-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 2px 20px; scroll-padding: 0 20px; }
+.ms-tabs::-webkit-scrollbar { display: none; }
+.gcd-detail .ms-tabs { margin: 0 -14px; padding: 2px 14px; }
+.ms-tab { flex: none; height: 40px; max-width: 190px; display: flex; align-items: center; gap: 7px; padding: 0 12px 0 10px; border-radius: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--muted2); font-size: 13.5px; font-weight: 500; }
+.ms-tab[aria-selected="true"] { background: var(--inv); color: var(--on-inv); border-color: transparent; font-weight: 700; }
+.ms-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-ring { width: 18px; height: 18px; flex: none; display: grid; place-items: center; }
+.ms-ring svg { width: 18px; height: 18px; }
+.ms-ring circle { fill: none; stroke: var(--line); stroke-width: 2.5; }
+.ms-ring circle.on { stroke: var(--amber); stroke-linecap: round; }
+.ms-tab[aria-selected="true"] .ms-ring circle:not(.on) { stroke: color-mix(in srgb, var(--on-inv) 25%, transparent); }
+.ms-ring.done { border-radius: 50%; background: var(--forest); }
+.ms-ring.done svg { width: 12px; height: 12px; fill: none; stroke: var(--on-forest); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.ms-add { flex: none; height: 40px; min-width: 40px; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 10px; border-radius: 13px; border: 1.5px dashed var(--dash); color: var(--muted2); font-size: 13.5px; font-weight: 600; }
+.ms-add svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.ms-tabs.single { margin-bottom: -4px; }
+.ms-tabs.single .ms-add { height: 34px; border-radius: 11px; font-size: 13px; }
+.gd-head { align-items: center; }
+.gd-head .h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gd-count { font-family: var(--mono); font-size: 11px; font-weight: 500; color: var(--muted2); letter-spacing: .05em; }
+/* camps on the trail */
+.trail-camp { cursor: pointer; outline: none; }
+.trail-camp .tc-hit { fill: transparent; }
+.trail-camp .tc-glow { fill: var(--amber); opacity: 0; }
+.trail-camp .tc-dot { fill: var(--surface); stroke: var(--forest); stroke-width: 2.5; }
+.trail-camp.done .tc-dot { fill: var(--forest); stroke: var(--surface); }
+.trail-camp.now .tc-dot { stroke: var(--amber); stroke-width: 3; }
+.trail-camp.sel .tc-glow { opacity: .28; }
+.trail-camp:focus-visible .tc-dot { stroke: var(--ink); }
+.tc-check { fill: none; stroke: var(--on-forest); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tc-label { font-family: var(--mono); font-size: 10px; letter-spacing: .05em; font-weight: 500; fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+/* dialog: name input + extra action */
+.cf-input { min-height: 48px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--field-bg); font-size: 16px; color: var(--ink); outline: 0; width: 100%; box-sizing: border-box; font-family: inherit; margin: 4px 0 8px; }
+.cf-input:focus { border-color: var(--forest); box-shadow: 0 0 0 1px var(--forest); }
+.cf-ok.safe { background: var(--inv); color: var(--on-inv); }
+.cf-extra { margin-top: 4px; height: 40px; border-radius: 12px; color: var(--danger); font-weight: 600; font-size: 14px; }

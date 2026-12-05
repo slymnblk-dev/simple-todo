@@ -184,10 +184,6 @@
               <button class="od-remove" data-od="remove">Remove date</button>
             </div>
           </div>
-          <div class="row-head">
-            <h2 class="h2" id="gDetailTitle">Checkpoints</h2>
-            <div class="gd-tools"><button class="gd-btn gd-add" id="goalAddCheck" aria-label="Add a checkpoint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14 M5 12h14"/></svg></button><button class="gd-btn gd-edit" id="goalEdit" aria-label="Edit goal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z M13.5 6.5l4 4"/></svg></button></div>
-          </div>
           <div id="gDetail"></div>
         </div>
 
@@ -352,10 +348,12 @@
       <section class="confirm" role="alertdialog" aria-modal="true" aria-labelledby="cfTitle" aria-describedby="cfText">
         <h2 class="sheet-title" id="cfTitle">Delete?</h2>
         <p id="cfText"></p>
+        <input id="cfInput" class="cf-input" maxlength="40" autocomplete="off" enterkeyhint="done" aria-labelledby="cfTitle" hidden>
         <div class="cf-actions">
           <button class="cf-cancel" id="cfCancel">Cancel</button>
           <button class="cf-ok" id="cfOk">Delete</button>
         </div>
+        <button class="cf-extra" id="cfExtra" hidden></button>
       </section>
     </div>
 
@@ -378,7 +376,7 @@
           <span class="mono">TRACK BY</span>
           <div class="mini-seg wide" role="radiogroup" aria-label="Track by" id="gsType">
             <button role="radio" data-type="number">A number</button>
-            <button role="radio" data-type="checks">Checkpoints</button>
+            <button role="radio" data-type="checks">Tasks</button>
           </div>
           <p class="g-note" id="gsTypeNote" hidden></p>
         </div>
@@ -386,7 +384,7 @@
           <div class="field"><label for="gsTarget" class="mono">TARGET</label><input id="gsTarget" type="number" inputmode="numeric" min="1" max="100000" placeholder="24"></div>
           <div class="field"><label for="gsUnit" class="mono">UNIT</label><input id="gsUnit" maxlength="16" autocomplete="off" placeholder="books"></div>
         </div>
-        <p class="g-note-muted gs-checks-hint" id="gsChecksGroup">You’ll add checkpoints on the goal itself, after saving.</p>
+        <p class="g-note-muted gs-checks-hint" id="gsChecksGroup">You’ll add milestones and tasks on the goal itself, after saving.</p>
         <div class="field" id="gsDeadlineField">
           <span class="mono" id="gsDeadlineLabel">BY (OPTIONAL)</span>
           <div class="g-date">

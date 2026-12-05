@@ -588,15 +588,34 @@
   state.goals.items ||= []; state.goals.achieved ||= []; // "achieved" is shown as Completed
   state.ui = state.ui || {};
   let selGoal = 0, goalsPage = 'list';
+  const pl = (n, w) => `${n} ${n === 1 ? w : w + (w === w.toUpperCase() ? 'S' : 's')}`;
+  /* Task goals are split into milestones: g.milestones = [{ id, name, tasks: [{ t, d }] }].
+     Older saves had one flat g.checks list; it becomes a single "Steps" milestone. */
+  const newMs = (name, tasks = []) => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, tasks });
+  function migrateGoal(g) {
+    if (g.checks || (g.type === 'checks' && !g.milestones)) {
+      if (!g.milestones) g.milestones = [newMs('Steps', g.checks || [])];
+      delete g.checks;
+    }
+    return g;
+  }
+  state.goals.items.forEach(migrateGoal); state.goals.achieved.forEach(migrateGoal);
+  const tasksOf = (g) => (g.milestones || []).flatMap((m) => m.tasks);
+  const msDone = (m) => m.tasks.length > 0 && m.tasks.every((t) => t.d);
+  const msIndexNow = (g) => { const i = g.milestones.findIndex((m) => !msDone(m)); return i < 0 ? g.milestones.length - 1 : i; };
+  const gk = (g) => g.id ?? g.name;
+  const selMs = {}; // selected milestone per goal (not saved)
+  const msSel = (g) => { let i = selMs[gk(g)]; if (i == null || i >= g.milestones.length) i = selMs[gk(g)] = msIndexNow(g); return i; };
   const goalPct = (g) => {
-    if (g.type === 'checks') { const n = (g.checks || []).length; return n ? g.checks.filter((c) => c.d).length / n : 0; }
+    if (g.type === 'checks') { const ts = tasksOf(g); return ts.length ? ts.filter((c) => c.d).length / ts.length : 0; }
     return g.target > 0 ? Math.min(1, (g.current || 0) / g.target) : 0;
   };
-  const goalProgressText = (g) => g.type === 'checks'
-    ? (g.checks.length ? `${g.checks.filter((c) => c.d).length} of ${g.checks.length} checkpoints` : 'No checkpoints yet')
-    : `${g.current || 0} of ${g.target}${g.unit ? ' ' + g.unit : ''}`;
+  const goalProgressText = (g) => {
+    if (g.type !== 'checks') return `${g.current || 0} of ${g.target}${g.unit ? ' ' + g.unit : ''}`;
+    const ts = tasksOf(g);
+    return ts.length ? `${ts.filter((c) => c.d).length} of ${pl(ts.length, 'task')}` : 'No tasks yet';
+  };
   const COLOR_DOT = { forest: '#4C9363', amber: '#E9A23B', clay: '#A8653F' };
-  const pl = (n, w) => `${n} ${n === 1 ? w : w + (w === w.toUpperCase() ? 'S' : 's')}`;
   function deadlineInfo(g) {
     if (!g.deadline) return { text: 'NO DEADLINE', overdue: false };
     const d = fromKey(g.deadline), left = Math.round((d - fromKey(todayKey)) / 864e5);
@@ -613,9 +632,13 @@
 
   /* Any progress change goes through here, so the celebration only fires on a real move to 100%. */
   function changeGoal(g, fn, opts = {}) {
-    const before = goalPct(g);
+    const before = goalPct(g), m = opts.ms, wasDone = m ? msDone(m) : true;
     fn(); save();
-    if (opts.feedback) { tone(659.25, 0, 0.9, 0.08); buzz(12); }
+    if (m && !wasDone && msDone(m) && goalPct(g) < 1 && g.milestones.length > 1) {
+      const k = msIndexNow(g); selMs[gk(g)] = k;
+      tone(659.25, 0, 0.5, 0.08); tone(880, 0.12, 0.8, 0.07); buzz([12, 50, 20]);
+      toast(`${m.name} reached · on to ${g.milestones[k].name}`);
+    } else if (opts.feedback) { tone(659.25, 0, 0.9, 0.08); buzz(12); }
     renderGoals();
     checkGoalDone(g, before);
   }
@@ -630,6 +653,7 @@
       renderCompleted();
       return;
     }
+    items.forEach(migrateGoal);
     if (selGoal >= items.length) selGoal = Math.max(0, items.length - 1);
     const full = items.length >= MAX_GOALS;
     $('#goalAdd').classList.toggle('full', full);
@@ -662,8 +686,23 @@
     $('#trailDone').style.strokeDasharray = `${p} 1`;
     const pt = path.getPointAtLength(len * p), w = $('#trailWalker');
     w.setAttribute('cx', pt.x.toFixed(1)); w.setAttribute('cy', pt.y.toFixed(1));
-    const marks = g.type === 'checks' ? g.checks.map((c, i) => (i + 1) / g.checks.length) : [0.25, 0.5, 0.75];
     const dots = $('#trailDots'); dots.innerHTML = '';
+    const ms = g.type === 'checks' ? g.milestones : [];
+    if (ms.length > 1) {
+      // One camp at the end of each milestone (the last one is the summit flag)
+      const all = tasksOf(g).length, sel = msSel(g), now = msIndexNow(g);
+      let acc = 0;
+      ms.forEach((m, k) => {
+        acc += m.tasks.length;
+        if (k === ms.length - 1) return;
+        const f = Math.min(0.94, Math.max(0.06, all ? acc / all : (k + 1) / ms.length));
+        const q = path.getPointAtLength(len * f), x = q.x.toFixed(1), y = q.y.toFixed(1);
+        const cls = msDone(m) ? 'done' : k === now ? 'now' : 'todo';
+        const name = m.name.length > 14 ? m.name.slice(0, 13) + '…' : m.name;
+        dots.insertAdjacentHTML('beforeend', `<g class="trail-camp ${cls}${k === sel ? ' sel' : ''}" data-k="${k}" role="button" tabindex="0" aria-label="Milestone ${k + 1}: ${escapeHtml(m.name)}"><circle class="tc-hit" cx="${x}" cy="${y}" r="18"/><circle class="tc-glow" cx="${x}" cy="${y}" r="15"/><circle class="tc-dot" cx="${x}" cy="${y}" r="8.5"/>${cls === 'done' ? `<path class="tc-check" d="M${q.x - 3.8} ${q.y + 0.2} l2.8 2.8 l5 -5.6"/>` : ''}${k === sel ? `<text class="tc-label" x="${x}" y="${(q.y + 26).toFixed(1)}" text-anchor="middle">${escapeHtml(name.toUpperCase())}</text>` : ''}</g>`);
+      });
+    }
+    const marks = ms.length > 1 || g.type !== 'checks' ? (ms.length > 1 ? [] : [0.25, 0.5, 0.75]) : (() => { const ts = tasksOf(g); return ts.map((c, i) => (i + 1) / ts.length); })();
     marks.forEach((m) => {
       if (m >= 0.999) return; // the summit flag marks 100%
       const q = path.getPointAtLength(len * m);
@@ -679,18 +718,76 @@
     $('#trailWhy').textContent = g.why ? `“${g.why}”` : '';
     $('#trailOverdue').hidden = !info.overdue;
     $('#trailOverdueText').textContent = info.overdue ? `This goal is ${pl(info.daysOver, 'day')} past its deadline.` : '';
-    $('#gDetailTitle').textContent = g.type === 'checks' ? 'Checkpoints' : 'Progress';
-    $('#goalAddCheck').hidden = g.type !== 'checks';
-    renderGoalDetail(g, $('#gDetail'));
+    renderGoalDetail(g, $('#gDetail'), selGoal);
   }
+  // Tap a camp on the trail to open that milestone
+  const pickCamp = (el) => { const g = state.goals.items[selGoal]; selMs[gk(g)] = +el.dataset.k; buzz(6); renderGoals(); };
+  $('#trailDots').addEventListener('click', (e) => { const c = e.target.closest('.trail-camp'); if (c) pickCamp(c); });
+  $('#trailDots').addEventListener('keydown', (e) => { const c = e.target.closest('.trail-camp'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pickCamp(c); } });
 
-  /* Checkpoints / counter for one goal: used under the trail and inside an opened card.
-     Checkpoints: tick, tap text to rename, × to delete, drag ⋮⋮ (or arrow keys on it) to reorder, add at the end. */
+  /* The section under the trail (and inside an opened card):
+     milestone tabs → header (name, + task, ✎ goal) → tasks, or the counter for number goals.
+     Tasks: tick, tap text to rename, × to delete, drag ⋮⋮ (or arrow keys on it) to reorder. */
   let detailFocus = null; // { kind: 'add' } | { kind: 'handle', i }
-  function renderGoalDetail(g, box) {
+  const PLUS_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14 M5 12h14"/></svg>';
+  const EDIT_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z M13.5 6.5l4 4"/></svg>';
+  function msRing(m) {
+    if (msDone(m)) return '<span class="ms-ring done" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l2.9 2.8L12.5 5"/></svg></span>';
+    const p = m.tasks.length ? m.tasks.filter((t) => t.d).length / m.tasks.length : 0, c = 2 * Math.PI * 7;
+    return `<span class="ms-ring" aria-hidden="true"><svg viewBox="0 0 18 18"><circle cx="9" cy="9" r="7"/><circle class="on" cx="9" cy="9" r="7" stroke-dasharray="${(c * p).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 9 9)"/></svg></span>`;
+  }
+  function addMilestone(g) {
+    openDialog({ title: 'New milestone', input: { value: '', placeholder: 'Like “Long runs”' }, ok: 'Add', danger: false }, (v) => {
+      g.milestones.push(newMs(v)); selMs[gk(g)] = g.milestones.length - 1;
+      save(); detailFocus = { kind: 'add' }; renderGoals(); toast('Milestone added');
+    });
+  }
+  function milestoneMenu(g, k) {
+    const m = g.milestones[k], many = g.milestones.length > 1;
+    openDialog({
+      title: 'Milestone', input: { value: m.name, placeholder: 'Milestone name' }, ok: 'Save', danger: false,
+      extra: many ? { text: 'Delete milestone', fn: () => confirmDelete('Delete milestone?', `“${m.name}”${m.tasks.length ? ` and its ${pl(m.tasks.length, 'task')}` : ''} will be deleted.`, () => {
+        changeGoal(g, () => { g.milestones.splice(g.milestones.indexOf(m), 1); selMs[gk(g)] = Math.max(0, k - 1); });
+        toast('Milestone deleted');
+      }) } : null,
+    }, (v) => { m.name = v; save(); renderGoals(); });
+  }
+  function renderGoalDetail(g, box, gi) {
     box.innerHTML = '';
     const focus = detailFocus; detailFocus = null;
-    if (g.type !== 'checks') {
+    const isTasks = g.type === 'checks';
+    let mi = 0, m = null, list = [], multi = false;
+    if (isTasks) { migrateGoal(g); mi = msSel(g); m = g.milestones[mi]; list = m.tasks; multi = g.milestones.length > 1; }
+    // Milestone tabs
+    if (isTasks) {
+      const tabs = document.createElement('div'); tabs.className = 'ms-tabs' + (multi ? '' : ' single');
+      tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Milestones');
+      if (multi) g.milestones.forEach((x, k) => {
+        const b = document.createElement('button');
+        b.className = 'ms-tab' + (msDone(x) ? ' done' : ''); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(k === mi));
+        b.innerHTML = msRing(x) + '<span class="ms-name"></span>';
+        $('.ms-name', b).textContent = x.name;
+        b.setAttribute('aria-label', `${x.name}, ${x.tasks.filter((t) => t.d).length} of ${pl(x.tasks.length, 'task')} done${k === mi ? '. Tap to rename or delete' : ''}`);
+        b.addEventListener('click', () => { if (k === mi) milestoneMenu(g, k); else { selMs[gk(g)] = k; renderGoals(); } });
+        tabs.appendChild(b);
+      });
+      const add = document.createElement('button');
+      add.className = 'ms-add'; add.setAttribute('aria-label', 'Add a milestone');
+      add.innerHTML = multi ? PLUS_SVG : PLUS_SVG + '<span>Milestone</span>';
+      add.addEventListener('click', () => addMilestone(g));
+      tabs.appendChild(add);
+      box.appendChild(tabs);
+      if (multi) requestAnimationFrame(() => { const on = $('.ms-tab[aria-selected="true"]', tabs); if (!on) return; const l = on.offsetLeft - tabs.offsetLeft, r = l + on.offsetWidth + 60; if (r > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = r - tabs.clientWidth; else if (l < tabs.scrollLeft) tabs.scrollLeft = Math.max(0, l - 20); });
+    }
+    // Header
+    const head = document.createElement('div'); head.className = 'row-head gd-head';
+    const done = list.filter((c) => c.d).length;
+    head.innerHTML = `<h2 class="h2"><span class="gd-title"></span>${isTasks && list.length ? ` <span class="mono gd-count">· ${done} OF ${list.length}</span>` : ''}</h2><div class="gd-tools">${isTasks ? `<button class="gd-btn gd-add" aria-label="Add a task">${PLUS_SVG}</button>` : ''}<button class="gd-btn gd-edit" aria-label="Edit goal">${EDIT_SVG}</button></div>`;
+    $('.gd-title', head).textContent = isTasks ? (multi ? m.name : 'Tasks') : 'Progress';
+    $('.gd-edit', head).addEventListener('click', () => openGoalSheet(gi));
+    $('.gd-add', head)?.addEventListener('click', () => openAddCheck(box));
+    box.appendChild(head);
+    if (!isTasks) {
       const p = goalPct(g), c = document.createElement('div'); c.className = 'g-count';
       c.innerHTML = `<span class="g-count-n"></span><div class="g-counter"><button class="gc-btn" aria-label="Decrease progress">−</button><i class="gc-bar"><b style="width:${Math.round(p * 100)}%"></b></i><button class="gc-btn dark" aria-label="Increase progress">+</button></div>`;
       $('.g-count-n', c).innerHTML = `${g.current || 0}<small> / ${g.target}${g.unit ? ' ' + escapeHtml(g.unit) : ''}</small>`;
@@ -701,23 +798,23 @@
       return;
     }
     const ol = document.createElement('ol'); ol.className = 'g-checks';
-    const next = g.checks.findIndex((c) => !c.d), many = g.checks.length > 1;
-    g.checks.forEach((c, i) => {
+    const next = list.findIndex((c) => !c.d), many = list.length > 1;
+    list.forEach((c, i) => {
       const li = document.createElement('li');
       li.className = 'g-check' + (c.d ? ' done' : '') + (i === next ? ' next' : ''); li.dataset.i = i;
-      li.innerHTML = `${many ? '<button class="gk-handle" aria-label="Move checkpoint. Use arrow up or down">⋮⋮</button>' : ''}<button class="gk-box" aria-pressed="${c.d}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg></button><span class="gk-text" role="button" tabindex="0"></span>${i === next ? '<span class="gk-next">NEXT</span>' : ''}<button class="gk-del" aria-label="Delete checkpoint">×</button>`;
+      li.innerHTML = `${many ? '<button class="gk-handle" aria-label="Move task. Use arrow up or down">⋮⋮</button>' : ''}<button class="gk-box" aria-pressed="${c.d}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg></button><span class="gk-text" role="button" tabindex="0"></span>${i === next ? '<span class="gk-next">NEXT</span>' : ''}<button class="gk-del" aria-label="Delete task">×</button>`;
       const txt = $('.gk-text', li); txt.textContent = c.t; txt.setAttribute('aria-label', `Rename: ${c.t}`);
       $('.gk-box', li).setAttribute('aria-label', (c.d ? 'Mark not done: ' : 'Mark done: ') + c.t);
-      $('.gk-box', li).addEventListener('click', () => changeGoal(g, () => { c.d = !c.d; }, { feedback: !c.d }));
-      $('.gk-del', li).addEventListener('click', () => confirmDelete('Delete checkpoint?', `“${c.t}” will be removed from this goal.`, () => { changeGoal(g, () => { g.checks.splice(g.checks.indexOf(c), 1); }); toast('Checkpoint deleted'); }));
+      $('.gk-box', li).addEventListener('click', () => changeGoal(g, () => { c.d = !c.d; }, { feedback: !c.d, ms: m }));
+      $('.gk-del', li).addEventListener('click', () => confirmDelete('Delete task?', `“${c.t}” will be removed from ${multi ? m.name : 'this goal'}.`, () => { changeGoal(g, () => { list.splice(list.indexOf(c), 1); }); toast('Task deleted'); }));
       // rename in place
       const startRename = () => {
         const inp = document.createElement('input');
-        inp.className = 'gk-input'; inp.maxLength = 60; inp.value = c.t; inp.setAttribute('aria-label', 'Checkpoint name');
+        inp.className = 'gk-input'; inp.maxLength = 60; inp.value = c.t; inp.setAttribute('aria-label', 'Task name');
         txt.replaceWith(inp); inp.focus(); inp.select();
-        let done = false;
+        let fin = false;
         const finish = (keep) => {
-          if (done) return; done = true;
+          if (fin) return; fin = true;
           const v = inp.value.replace(/\s+/g, ' ').trim();
           if (keep && v && v !== c.t) { c.t = v; save(); }
           renderGoals();
@@ -727,14 +824,14 @@
       };
       txt.addEventListener('click', startRename);
       txt.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); startRename(); } });
-      // reorder
+      // reorder within this milestone
       const h = $('.gk-handle', li);
       if (h) {
         h.addEventListener('keydown', (e) => {
           const j = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : -1;
-          if (j < 0 || j >= g.checks.length) return;
+          if (j < 0 || j >= list.length) return;
           e.preventDefault();
-          [g.checks[i], g.checks[j]] = [g.checks[j], g.checks[i]];
+          [list[i], list[j]] = [list[j], list[i]];
           save(); detailFocus = { kind: 'handle', i: j }; renderGoals();
         });
         h.addEventListener('pointerdown', (e) => {
@@ -749,7 +846,7 @@
           const end = () => {
             removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
             const order = $$('li', ol).map((x) => +x.dataset.i);
-            if (order.some((k, n) => k !== n)) { g.checks = order.map((k) => g.checks[k]); save(); buzz(8); }
+            if (order.some((k, n) => k !== n)) { m.tasks = order.map((k) => list[k]); save(); buzz(8); }
             renderGoals();
           };
           addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
@@ -757,22 +854,22 @@
       }
       ol.appendChild(li);
     });
-    if (!g.checks.length) {
+    if (!list.length) {
       const e = document.createElement('p'); e.className = 'g-note-muted g-first';
-      e.textContent = 'Break the goal into steps. Add your first checkpoint below.';
+      e.textContent = multi ? `No tasks in ${m.name} yet. Add the first one below.` : 'Break the goal into small tasks. Add your first one below.';
       box.appendChild(e);
     } else box.appendChild(ol);
     const add = document.createElement('form'); add.className = 'g-addcheck';
-    add.innerHTML = '<input class="gac-input" maxlength="60" placeholder="Add a checkpoint" autocomplete="off" enterkeyhint="done" aria-label="New checkpoint"><button type="submit">Add</button>';
+    add.innerHTML = '<input class="gac-input" maxlength="60" placeholder="Add a task" autocomplete="off" enterkeyhint="done" aria-label="New task"><button type="submit">Add</button>';
     const ai = $('input', add);
-    add.hidden = !!g.checks.length && focus?.kind !== 'add';
-    ai.addEventListener('keydown', (e) => { if (e.key === 'Escape' && g.checks.length) { ai.value = ''; add.hidden = true; } });
-    ai.addEventListener('blur', () => setTimeout(() => { if (!ai.value.trim() && g.checks.length && add.isConnected && !add.contains(document.activeElement)) add.hidden = true; }, 150));
+    add.hidden = !!list.length && focus?.kind !== 'add';
+    ai.addEventListener('keydown', (e) => { if (e.key === 'Escape' && list.length) { ai.value = ''; add.hidden = true; } });
+    ai.addEventListener('blur', () => setTimeout(() => { if (!ai.value.trim() && list.length && add.isConnected && !add.contains(document.activeElement)) add.hidden = true; }, 150));
     add.addEventListener('submit', (e) => {
       e.preventDefault();
       const v = ai.value.replace(/\s+/g, ' ').trim(); if (!v) return;
       detailFocus = { kind: 'add' };
-      changeGoal(g, () => { g.checks.push({ t: v, d: false }); });
+      changeGoal(g, () => { list.push({ t: v, d: false }); });
     });
     box.appendChild(add);
     if (focus?.kind === 'add') setTimeout(() => ai.focus({ preventScroll: false }), 0);
@@ -812,21 +909,26 @@
     state.goals.items.forEach((g, i) => {
       const li = document.createElement('li');
       const p = Math.round(goalPct(g) * 100), info = deadlineInfo(g);
-      const nx = g.type === 'checks' ? g.checks.find((c) => !c.d) : null;
+      let nx = null, nxMs = null;
+      if (g.type === 'checks') for (const m of g.milestones) { const t = m.tasks.find((c) => !c.d); if (t) { nx = t; nxMs = m; break; } }
+      const multi = g.type === 'checks' && g.milestones.length > 1;
       li.innerHTML = `<div class="g-card ${g.color || 'forest'}${info.overdue ? ' overdue' : ''}">
           <button class="gcd-main"><span class="mono"></span><b></b><span class="gcd-sub"></span><span class="gcd-foot"><i class="gcd-bar"><i style="width:${p}%"></i></i><span>${p}%</span></span></button>
           <div class="gcd-actions"></div>
         </div>`;
       $('.mono', li).textContent = `GOAL ${i + 1} · ${info.text}`;
       $('b', li).textContent = g.name;
-      $('.gcd-sub', li).textContent = g.type === 'checks' ? (nx ? goalProgressText(g) : 'All checkpoints done') : goalProgressText(g);
+      $('.gcd-sub', li).textContent = g.type !== 'checks' ? goalProgressText(g)
+        : !tasksOf(g).length ? 'No tasks yet'
+        : !nx ? 'All tasks done'
+        : multi ? `Milestone ${msIndexNow(g) + 1} of ${g.milestones.length} · ${goalProgressText(g)}` : goalProgressText(g);
       const main = $('.gcd-main', li);
-      main.setAttribute('aria-label', `${g.name}, ${goalProgressText(g)}, ${p} percent. ${g.type === 'checks' ? 'Show checkpoints' : 'Show progress'}`);
+      main.setAttribute('aria-label', `${g.name}, ${goalProgressText(g)}, ${p} percent. ${g.type === 'checks' ? 'Show tasks' : 'Show progress'}`);
       main.setAttribute('aria-expanded', String(openCard === i));
       main.addEventListener('click', () => { openCard = openCard === i ? -1 : i; renderGoals(); });
       const acts = $('.gcd-actions', li);
       const addBtn = (cls, text, fn) => { const b = document.createElement('button'); b.className = cls; b.textContent = text; b.addEventListener('click', fn); acts.appendChild(b); };
-      if (g.type === 'checks' && nx) addBtn('gcd-quick', `✓ Next: ${nx.t}`, () => changeGoal(g, () => { nx.d = true; }, { feedback: true }));
+      if (g.type === 'checks' && nx) addBtn('gcd-quick', `✓ Next: ${nx.t}`, () => changeGoal(g, () => { nx.d = true; }, { feedback: true, ms: nxMs }));
       if (g.type !== 'checks' && (g.current || 0) < g.target) addBtn('gcd-quick', `+1${g.unit ? ' ' + g.unit.replace(/s$/, '') : ''}`, () => changeGoal(g, () => { g.current = Math.min(g.target, (g.current || 0) + 1); }, { feedback: true }));
       if (info.overdue) {
         addBtn('gcd-od', 'Extend deadline', () => overdueAction(i, 'extend'));
@@ -835,32 +937,43 @@
       acts.hidden = !acts.children.length;
       if (openCard === i) {
         const d = document.createElement('div'); d.className = 'gcd-detail';
-        d.innerHTML = `<div class="row-head"><h2 class="h2">${g.type === 'checks' ? 'Checkpoints' : 'Progress'}</h2><div class="gd-tools"><button class="gd-btn gd-add" aria-label="Add a checkpoint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14 M5 12h14"/></svg></button><button class="gd-btn gd-edit" aria-label="Edit goal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z M13.5 6.5l4 4"/></svg></button></div></div><div class="gcd-detail-body"></div>`;
-        $('.gd-edit', d).addEventListener('click', () => openGoalSheet(i));
-        $('.gd-add', d).hidden = g.type !== 'checks';
-        $('.gd-add', d).addEventListener('click', () => openAddCheck($('.gcd-detail-body', d)));
-        renderGoalDetail(g, $('.gcd-detail-body', d));
+        renderGoalDetail(g, d, i);
         li.appendChild(d);
       }
       ol.appendChild(li);
     });
   }
 
-  /* ───── Confirm before deleting ───── */
-  let cfAction = null, cfReturn = null;
-  function confirmDelete(title, text, onYes) {
-    cfAction = onYes; cfReturn = document.activeElement;
-    $('#cfTitle').textContent = title; $('#cfText').textContent = text;
+  /* ───── Small dialog: confirm a delete, or ask for a name ───── */
+  let cfAction = null, cfReturn = null, cfExtraFn = null, cfTimer = 0;
+  function openDialog({ title, text = '', input = null, ok = 'Delete', danger = true, extra = null }, onOk) {
+    clearTimeout(cfTimer);
+    cfAction = onOk; cfExtraFn = extra ? extra.fn : null;
+    if (!$('#confirm').contains(document.activeElement)) cfReturn = document.activeElement;
+    $('#cfTitle').textContent = title;
+    $('#cfText').textContent = text; $('#cfText').hidden = !text;
+    const inp = $('#cfInput'); inp.hidden = !input;
+    if (input) { inp.value = input.value || ''; inp.placeholder = input.placeholder || ''; }
+    $('#cfOk').textContent = ok; $('#cfOk').classList.toggle('safe', !danger);
+    $('#cfExtra').hidden = !extra; if (extra) $('#cfExtra').textContent = extra.text;
     const w = $('#confirm'); w.classList.remove('out'); w.hidden = false;
-    setTimeout(() => $('#cfCancel').focus(), 50);
+    setTimeout(() => { if (input) { inp.focus(); inp.select(); } else $('#cfCancel').focus(); }, 60);
   }
+  const confirmDelete = (title, text, onYes) => openDialog({ title, text }, onYes);
+  function hideDialog() { const w = $('#confirm'); w.classList.add('out'); cfTimer = setTimeout(() => (w.hidden = true), 180); }
   function closeConfirm(run) {
-    const w = $('#confirm'), fn = cfAction; cfAction = null;
-    w.classList.add('out'); setTimeout(() => (w.hidden = true), 180);
-    if (run && fn) fn(); else cfReturn?.focus?.();
+    const fn = cfAction; let v = null;
+    if (run && !$('#cfInput').hidden) {
+      v = $('#cfInput').value.replace(/\s+/g, ' ').trim();
+      if (!v) { $('#cfInput').focus(); return; }
+    }
+    cfAction = null; hideDialog();
+    if (run && fn) fn(v); else cfReturn?.focus?.();
   }
   $('#cfCancel').addEventListener('click', () => closeConfirm(false));
   $('#cfOk').addEventListener('click', () => closeConfirm(true));
+  $('#cfExtra').addEventListener('click', () => { const f = cfExtraFn; cfAction = null; hideDialog(); if (f) setTimeout(f, 120); });
+  $('#cfInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); closeConfirm(true); } });
   $('#confirm').addEventListener('click', (e) => { if (e.target.id === 'confirm') closeConfirm(false); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#confirm').hidden) closeConfirm(false); });
 
@@ -891,7 +1004,7 @@
     const back = Object.assign({}, g); delete back.achievedAt;
     state.goals.items.push(back); selGoal = state.goals.items.length - 1;
     save(); goalsPage = 'list'; renderGoals();
-    toast('Reopened · add a new checkpoint or raise the target');
+    toast('Reopened · add a milestone or raise the target');
     setTimeout(() => openGoalSheet(selGoal), 250);
   }
   $('#goalsCompletedLink').addEventListener('click', () => { goalsPage = 'completed'; renderGoals(); $('#main').scrollTop = 0; });
@@ -901,7 +1014,7 @@
   let pendingGoal = null;
   function checkGoalDone(g, before = 0) {
     if (before >= 1 || goalPct(g) < 1 || pendingGoal) return;
-    if (g.type === 'checks' && !g.checks.length) return;
+    if (g.type === 'checks' && !tasksOf(g).length) return;
     pendingGoal = g;
     setTimeout(() => {
       $('#goalWinSub').textContent = `“${g.name}” is done. It moves to Completed and frees a slot for your next goal.`;
@@ -926,8 +1039,8 @@
   function openGoalSheet(i, opts = {}) {
     editing = i;
     const g = i >= 0 ? state.goals.items[i] : null;
-    draft = g ? JSON.parse(JSON.stringify(g)) : { name: '', why: '', type: 'number', target: '', unit: '', current: 0, deadline: '', color: ['forest', 'amber', 'clay'][state.goals.items.length % 3], checks: [] };
-    draft.checks ||= []; draft.current ||= 0;
+    draft = g ? JSON.parse(JSON.stringify(g)) : { name: '', why: '', type: 'number', target: '', unit: '', current: 0, deadline: '', color: ['forest', 'amber', 'clay'][state.goals.items.length % 3] };
+    draft.current ||= 0;
     origType = g ? g.type : null;
     $('#gsTitle').textContent = g ? 'Edit goal' : 'New goal';
     $('#gsSave').textContent = g ? 'Save changes' : 'Add goal';
@@ -948,17 +1061,18 @@
     $$('#gsType button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.type === draft.type)));
     $$('#gsColors button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.color === draft.color)));
     const num = draft.type === 'number';
-    $('#gsNumGroup').hidden = !num; $('#gsChecksGroup').hidden = num;
-    $('#gsChecksGroup').hidden = num || (editing >= 0 && draft.checks.length > 0);
+    if (!num && !draft.milestones) draft.milestones = [newMs('Steps')];
+    $('#gsNumGroup').hidden = !num;
+    $('#gsChecksGroup').hidden = num || (editing >= 0 && tasksOf(draft).length > 0);
     // Explain what happens to the other data when switching "Track by" on an existing goal
     const note = $('#gsTypeNote');
     const switched = editing >= 0 && origType && origType !== draft.type;
     note.hidden = !switched;
     if (switched) {
-      const n = draft.checks.filter((c) => c.t.trim()).length;
+      const n = tasksOf(draft).length;
       note.textContent = num
-        ? `Progress will be tracked by a number now. Your ${pl(n, 'checkpoint')} ${n === 1 ? 'is' : 'are'} kept and come${n === 1 ? 's' : ''} back if you switch again.`
-        : `Progress will be tracked by checkpoints now. Your number (${draft.current || 0} of ${draft.target || 0}) is kept and comes back if you switch again.`;
+        ? `Progress will be tracked by a number now. Your ${pl(n, 'task')} ${n === 1 ? 'is' : 'are'} kept and come${n === 1 ? 's' : ''} back if you switch again.`
+        : `Progress will be tracked by tasks now. Your number (${draft.current || 0} of ${draft.target || 0}) is kept and comes back if you switch again.`;
     }
   }
 
@@ -1008,13 +1122,14 @@
       if (!(t > 0)) return err('Set a target number, like 24.');
       draft.target = t; draft.unit = $('#gsUnit').value.trim(); draft.current = Math.min(draft.current || 0, t);
     } else {
-      draft.checks = draft.checks.filter((c) => c.t && c.t.trim());
+      draft.milestones ||= [newMs('Steps')];
+      draft.milestones.forEach((m) => { m.tasks = m.tasks.filter((c) => c.t && c.t.trim()); });
     }
     const before = editing >= 0 ? goalPct(state.goals.items[editing]) : 0;
     if (editing >= 0) state.goals.items[editing] = draft;
     else { if (state.goals.items.length >= MAX_GOALS) return err('You already have 3 goals.'); draft.id = Date.now(); draft.createdAt = Date.now(); state.goals.items.push(draft); selGoal = state.goals.items.length - 1; }
     const idx = state.goals.items.indexOf(draft);
-    if (draft.type === 'checks' && !draft.checks.length) { detailFocus = { kind: 'add' }; openCard = idx; selGoal = idx; }
+    if (draft.type === 'checks' && !tasksOf(draft).length) { detailFocus = { kind: 'add' }; openCard = idx; selGoal = idx; }
     save(); closeGoalSheet(); renderGoals(); toast(editing >= 0 ? 'Goal saved' : 'Goal added');
     const g = draft; setTimeout(() => checkGoalDone(g, before), 300);
   });
@@ -1026,8 +1141,6 @@
     openGoalSheet(-1);
   });
   $('#goalAddEmpty').addEventListener('click', () => openGoalSheet(-1));
-  $('#goalEdit').addEventListener('click', () => openGoalSheet(selGoal));
-  $('#goalAddCheck').addEventListener('click', () => openAddCheck($('#gDetail')));
   $('#goalViews').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.settings.goalsView = b.dataset.view; save(); renderProfile(); });
 
   // One-time hint in Profile → Overview so people can find Goals
@@ -1081,7 +1194,11 @@
       if (/view=cards/.test(location.search)) state.settings.goalsView = 'cards';
       const t0 = fromKey(todayKey), dk = (n) => keyOf(addDays(t0, n));
       state.goals = { items: [
-        { id: 1, name: 'Run a half marathon', why: 'To prove I can stick with something hard.', type: 'checks', checks: [{ t: 'Run 10 km without stopping', d: true }, { t: 'Long run of 14 km', d: true }, { t: 'Long run of 18 km', d: false }], deadline: dk(134), color: 'forest' },
+        { id: 1, name: 'Run a half marathon', why: 'To prove I can stick with something hard.', type: 'checks', milestones: /oldgoal/.test(location.search) ? undefined : [
+          { id: 'm1', name: 'Base building', tasks: [{ t: 'Buy running shoes', d: true }, { t: '3 easy runs a week', d: true }, { t: 'Run 10 km without stopping', d: true }] },
+          { id: 'm2', name: 'Long runs', tasks: [{ t: 'Long run of 14 km', d: true }, { t: 'Long run of 16 km', d: true }, { t: 'Long run of 18 km', d: false }, { t: 'Long run of 20 km', d: false }] },
+          { id: 'm3', name: 'Race week', tasks: [{ t: 'Taper week', d: false }, { t: 'Pick up race bib', d: false }, { t: 'Race day', d: false }] }
+        ], checks: /oldgoal/.test(location.search) ? [{ t: 'Run 10 km without stopping', d: true }, { t: 'Long run of 14 km', d: true }, { t: 'Long run of 18 km', d: false }] : undefined, deadline: dk(134), color: 'forest' },
         { id: 2, name: 'Read 24 books this year', why: 'I think better when I read every day.', type: 'number', target: 24, current: 17, unit: 'books', deadline: dk(33), color: 'amber' },
         { id: 3, name: 'Launch the side project', why: '', type: 'number', target: 10, current: 3, unit: 'milestones', deadline: /overdue/.test(location.search) ? dk(-4) : dk(92), color: 'clay' }
       ], achieved: [{ id: 0, name: 'Learn to bake sourdough', type: 'number', target: 5, current: 5, unit: 'loaves', why: 'Fresh bread on Sundays.', createdAt: Date.now() - 61 * 864e5, achievedAt: Date.now() - 20 * 864e5 }] };
