@@ -196,6 +196,28 @@
         </button>
       </section>
 
+      <!-- ───────── HABITS ───────── -->
+      <section class="view" id="view-habits" aria-label="Habits" hidden>
+        <div class="row-head goals-head">
+          <h1 class="h1 big">Habits <span class="mono muted2 g-count-tag" id="habitCount"></span></h1>
+          <button class="g-add" id="habitAdd" aria-label="Add a habit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
+        <section class="panel goals-empty" id="habitsEmpty" hidden>
+          <svg viewBox="0 0 120 80" aria-hidden="true"><g class="hb-empty-grid"><rect x="14" y="30" width="12" height="12" rx="3"/><rect x="28" y="30" width="12" height="12" rx="3"/><rect x="42" y="30" width="12" height="12" rx="3" class="on"/><rect x="56" y="30" width="12" height="12" rx="3" class="on"/><rect x="70" y="30" width="12" height="12" rx="3" class="on"/><rect x="84" y="30" width="12" height="12" rx="3"/><rect x="98" y="30" width="12" height="12" rx="3" class="on"/></g></svg>
+          <h2 class="h2">Build a habit</h2>
+          <p>Small things you repeat: water, reading, a run three times a week. Tick them off and watch the squares fill in.</p>
+          <button class="btn primary" id="habitAddEmpty">Add your first habit</button>
+        </section>
+        <div id="habitsBody" class="hb-body" hidden>
+          <div class="mini-seg hb-seg" role="radiogroup" aria-label="Habits view" id="habitViews">
+            <button role="radio" data-v="week">Week</button>
+            <button role="radio" data-v="month">Month</button>
+            <button role="radio" data-v="year">Year</button>
+          </div>
+          <div id="habitsMain" class="hb-main"></div>
+        </div>
+      </section>
+
       <!-- ───────── PROFILE ───────── -->
       <section class="view" id="view-profile" aria-label="Profile" hidden>
         <div class="who">
@@ -286,6 +308,14 @@
             </div>
           </section>
 
+          <p class="group mono">HABITS</p>
+          <section class="panel list">
+            <div class="set-row">
+              <div><span class="set-name">Habits tab</span><span class="set-sub">Track things you repeat, with a week, month and year view.</span></div>
+              <button class="switch" role="switch" data-key="habits" aria-label="Habits tab"><span></span></button>
+            </div>
+          </section>
+
           <p class="group mono">DAILY GOAL</p>
           <section class="panel list">
             <div class="set-row">
@@ -333,6 +363,10 @@
       <button data-tab="goals" aria-label="Goals" hidden>
         <span class="orb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4 M5 4h12l-2.5 4 2.5 4H5"/></svg></span>
         <span class="nav-label" aria-hidden="true">Goals</span>
+      </button>
+      <button data-tab="habits" aria-label="Habits" hidden>
+        <span class="orb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2 M4 4v4h4 M9 12l2 2 4-4"/></svg></span>
+        <span class="nav-label" aria-hidden="true">Habits</span>
       </button>
       <button data-tab="garden" aria-label="Garden">
         <span class="orb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18 M7 20v-5 M12 20V9 M17 20v-7"/></svg></span>
@@ -412,7 +446,71 @@
       </section>
     </div>
 
-    <div class="win" id="goalWin" role="dialog" aria-modal="true" aria-labelledby="goalWinTitle" hidden>
+    <div class="sheet-wrap" id="habitDetail" hidden>
+      <section class="sheet tall hd" role="dialog" aria-modal="true" aria-labelledby="hdTitle">
+        <div class="sheet-grip" aria-hidden="true"></div>
+        <div class="hd-head">
+          <button class="sheet-x" id="hdBack" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <h2 class="sheet-title" id="hdTitle"></h2>
+          <button class="sheet-x" id="hdEdit" aria-label="Edit habit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z M13.5 6.5l4 4"/></svg></button>
+        </div>
+        <div id="hdBody" class="hd-body"></div>
+      </section>
+    </div>
+
+    <div class="sheet-wrap" id="habitSheet" hidden>
+      <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="hsTitle">
+        <div class="sheet-grip" aria-hidden="true"></div>
+        <div class="sheet-head">
+          <h2 class="sheet-title" id="hsTitle">New habit</h2>
+          <button class="sheet-x" id="hsClose" aria-label="Close">×</button>
+        </div>
+        <div class="field">
+          <label for="hsName" class="mono">HABIT</label>
+          <input id="hsName" maxlength="40" autocomplete="off" placeholder="Read 20 min">
+        </div>
+        <div class="field">
+          <span class="mono">HOW OFTEN</span>
+          <div class="mini-seg wide three" role="radiogroup" aria-label="How often" id="hsFreq">
+            <button role="radio" data-f="daily">Every day</button>
+            <button role="radio" data-f="weekly">Times a week</button>
+            <button role="radio" data-f="days">Set days</button>
+          </div>
+          <div class="hs-step" id="hsWeekly">
+            <button type="button" data-step="-1" aria-label="Fewer">−</button>
+            <b id="hsN">5</b>
+            <button type="button" data-step="1" class="plus" aria-label="More">+</button>
+            <span>times a week</span>
+          </div>
+          <div class="hs-days" id="hsDays" role="group" aria-label="Days">
+            <button type="button" data-d="0" aria-label="Monday">M</button><button type="button" data-d="1" aria-label="Tuesday">T</button><button type="button" data-d="2" aria-label="Wednesday">W</button><button type="button" data-d="3" aria-label="Thursday">T</button><button type="button" data-d="4" aria-label="Friday">F</button><button type="button" data-d="5" aria-label="Saturday">S</button><button type="button" data-d="6" aria-label="Sunday">S</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="hsTarget" class="mono">COUNT PER DAY (OPTIONAL)</label>
+          <input id="hsTarget" type="number" inputmode="numeric" min="1" max="99" placeholder="Like 8 glasses · empty for a simple tick">
+        </div>
+        <div class="g-colors hs-colors" role="radiogroup" aria-label="Colour" id="hsColors">
+          <span class="mono">COLOUR</span>
+          <button role="radio" data-color="forest" aria-label="Forest"></button>
+          <button role="radio" data-color="amber" aria-label="Amber"></button>
+          <button role="radio" data-color="clay" aria-label="Clay"></button>
+          <button role="radio" data-color="sky" aria-label="Sky"></button>
+          <button role="radio" data-color="plum" aria-label="Plum"></button>
+        </div>
+        <p class="gs-error" id="hsError" role="alert" hidden></p>
+        <div class="gs-actions">
+          <button class="gs-delete" id="hsDelete">Delete</button>
+          <button class="gs-save" id="hsSave">Add habit</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="sheet-wrap rc-wrap" id="recap" hidden>
+      <section class="rc" role="dialog" aria-modal="true" aria-labelledby="rcTitle" id="rcBox"></section>
+    </div>
+
+    <div class="win" id="goalWin"role="dialog" aria-modal="true" aria-labelledby="goalWinTitle" hidden>
       <svg class="rise win-sun" viewBox="0 0 100 100" aria-hidden="true">
         <circle cx="50" cy="50" r="46" fill="#E9A23B" opacity=".12"/>
         <circle cx="50" cy="50" r="36" fill="#E9A23B" opacity=".22"/>

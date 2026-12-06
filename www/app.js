@@ -8,7 +8,7 @@
 
   const PH = ['The one that moves the needle', 'The one you keep putting off', 'The one just for you'];
   const STATUS = ['Three to reach the sun.', 'First leaf. Keep going.', 'One more to reach the sun.', 'Sunlit. Day won.'];
-  const DEFAULTS = { theme: 'auto', sound: true, haptics: true, carry: true, morning: false, time: '08:00', evening: false, bonus: false, goals: false, goalsView: 'trail' };
+  const DEFAULTS = { theme: 'auto', sound: true, haptics: true, carry: true, morning: false, time: '08:00', evening: false, bonus: false, goals: false, goalsView: 'trail', habits: false, habitsView: 'week' };
 
   /* ───────── Storage ───────── */
   function load() {
@@ -554,6 +554,7 @@
     if (k === 'sound' && state.settings.sound) tone(587.33, 0, 0.8, 0.08);
     if (k === 'carry') renderCarry();
     if (k === 'bonus') renderToday();
+    if (k === 'habits') { updateGoalsNav(); toast(state.settings.habits ? 'Habits tab added' : 'Habits tab hidden · your habits are kept'); }
     if (k === 'goals') { updateGoalsNav(); toast(state.settings.goals ? 'Goals tab added' : 'Goals tab hidden · your goals are kept'); }
     if (k === 'morning' || k === 'evening') syncReminders(true);
   }));
@@ -627,7 +628,9 @@
   function updateGoalsNav() {
     const on = !!state.settings.goals;
     $('#nav button[data-tab="goals"]').hidden = !on;
-    if (!on && tab === 'goals') setTab('today');
+    $('#nav button[data-tab="habits"]').hidden = !state.settings.habits;
+    $('#nav').classList.toggle('five', on && !!state.settings.habits);
+    if ((!on && tab === 'goals') || (!state.settings.habits && tab === 'habits')) setTab('today');
   }
 
   /* Any progress change goes through here, so the celebration only fires on a real move to 100%. */
@@ -1151,15 +1154,318 @@
     updateGoalsNav(); renderGoalsHint(); setTab('goals'); toast('Goals tab added');
   });
 
+  /* ───────── Habits (optional tab) ─────────
+     h = { id, name, color, freq: { type: 'daily' | 'weekly' | 'days', n, days: [0-6, Mon = 0] }, target, createdAt, log: { 'YYYY-MM-DD': count } }
+     Streaks, freezes and badges are all derived from the log, so fixing a past day stays consistent. */
+  state.habits = state.habits || { items: [] };
+  state.habits.items ||= [];
+  const HCOL = { forest: '#2F6B45', amber: '#E9A23B', clay: '#A8653F', sky: '#4F8FB0', plum: '#8A6FA8' };
+  const HC = (h) => HCOL[h.color] || HCOL.forest;
+  const BADGES = [3, 7, 10, 21, 30, 66, 100, 365], WBADGES = [3, 8, 12, 26, 52];
+  const WD = ['M', 'T', 'W', 'T', 'F', 'S', 'S'], WDN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const CHK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg>';
+  const dow = (k) => (fromKey(k).getDay() + 6) % 7;
+  const shiftK = (k, n) => keyOf(addDays(fromKey(k), n));
+  const monOf = (k) => shiftK(k, -dow(k));
+  const hTarget = (h) => Math.max(1, h.target || 1);
+  const hLvl = (h, k) => Math.min(1, (h.log[k] || 0) / hTarget(h));
+  const hDone = (h, k) => hLvl(h, k) >= 1;
+  const isWeekly = (h) => h.freq.type === 'weekly';
+  const hDue = (h, k) => k >= h.createdAt && (h.freq.type !== 'days' || h.freq.days.includes(dow(k)));
+  const weekDone = (h, mon) => { let n = 0; for (let i = 0; i < 7; i++) if (hDone(h, shiftK(mon, i))) n++; return n; };
+  const freqText = (h) => (h.freq.type === 'daily' ? 'DAILY' : h.freq.type === 'weekly' ? `${h.freq.n}× A WEEK` : h.freq.days.slice().sort((a, b) => a - b).map((d) => WD[d]).join(' '));
+  const firstOfMonth = (k) => k.slice(0, 8) + '01';
+  const lastOfMonth = (k) => { const d = fromKey(k); return keyOf(new Date(d.getFullYear(), d.getMonth() + 1, 0)); };
+
+  function hStats(h) {
+    const s = { cur: 0, best: 0, freezes: 0, frozen: new Set(), total: 0, weekly: isWeekly(h) };
+    for (const k in h.log) if (k <= todayKey && hDone(h, k)) s.total++;
+    if (s.weekly) {
+      const now = monOf(todayKey);
+      for (let m = monOf(h.createdAt); m <= now; m = shiftK(m, 7)) {
+        if (weekDone(h, m) >= h.freq.n) { s.cur++; s.best = Math.max(s.best, s.cur); } else if (m !== now) s.cur = 0;
+      }
+      return s;
+    }
+    let age = 0;
+    for (let k = h.createdAt; k < todayKey; k = shiftK(k, 1)) {
+      if (++age % 14 === 0) s.freezes = Math.min(2, s.freezes + 1); // earn a freeze every 2 weeks, hold 2
+      if (!hDue(h, k)) continue;
+      if (hDone(h, k)) { s.cur++; s.best = Math.max(s.best, s.cur); } else if (s.cur > 0 && s.freezes > 0) { s.freezes--; s.frozen.add(k); } else s.cur = 0;
+    }
+    if (hDue(h, todayKey) && hDone(h, todayKey)) { s.cur++; s.best = Math.max(s.best, s.cur); }
+    return s;
+  }
+  // share of due days done between two keys (today only counts once logged)
+  function rangePct(h, a, b) {
+    let got = 0, due = 0;
+    for (let k = a < h.createdAt ? h.createdAt : a; k <= b && k <= todayKey; k = shiftK(k, 1)) {
+      if (!hDue(h, k) || (k === todayKey && !h.log[k])) continue;
+      due++; got += hLvl(h, k);
+    }
+    return due ? got / due : null;
+  }
+  function weekScore(mon, upto) {
+    let got = 0, due = 0, checks = 0;
+    for (const h of state.habits.items) {
+      if (shiftK(mon, 6) < h.createdAt) continue;
+      if (isWeekly(h)) {
+        const d = weekDone(h, mon), part = Math.min(h.freq.n, Math.max(d, Math.round(h.freq.n * (Math.min(6, Math.round((fromKey(upto) - fromKey(mon)) / 864e5)) + 1) / 7)));
+        got += Math.min(d, h.freq.n); due += part; checks += d; continue;
+      }
+      for (let i = 0; i < 7; i++) {
+        const k = shiftK(mon, i); if (k > upto || !hDue(h, k)) continue;
+        const l = hLvl(h, k); if (k === todayKey && !l) continue;
+        got += l; due++; if (l >= 1) checks++;
+      }
+    }
+    return { pct: due ? Math.round((100 * got) / due) : 0, checks, due };
+  }
+  function bestMonth(h) {
+    if (fromKey(todayKey).getDate() < 5) return false;
+    const cur = rangePct(h, firstOfMonth(todayKey), todayKey); if (cur == null) return false;
+    let best = -1, k = shiftK(firstOfMonth(todayKey), -1);
+    while (k >= h.createdAt) { const p = rangePct(h, firstOfMonth(k), k); if (p != null) best = Math.max(best, p); k = shiftK(firstOfMonth(k), -1); }
+    return best >= 0 && cur > best;
+  }
+
+  function sqHTML(h, k, o = {}) {
+    const c = HC(h), fut = k > todayKey, due = hDue(h, k), l = hLvl(h, k), n = h.log[k] || 0, cls = [o.cls || 'hb-sq'];
+    let style = '', inner = '';
+    if (k === todayKey) cls.push('today');
+    if (fut) cls.push('fut');
+    if (!due) cls.push('nd');
+    else if (l >= 1) { style = `background:${c}`; inner = o.check === false ? '' : CHK; cls.push('done'); }
+    else if (l > 0) style = `background:color-mix(in srgb, ${c} ${Math.round(28 + l * 52)}%, var(--line2))`;
+    if (o.frozen && o.frozen.has(k)) { cls.push('frz'); inner = '<span aria-hidden="true">❄</span>'; }
+    if (hTarget(h) > 1 && n && l < 1 && o.check !== false && (!o.num || k === todayKey)) inner = `<span class="hb-n">${n}</span>`;
+    if (o.num && !inner) inner = `<span class="hb-n">${fromKey(k).getDate()}</span>`;
+    if (!o.tap || !due || fut) return `<i class="${cls.join(' ')}" style="${style}">${inner}</i>`;
+    const label = `${h.name}, ${fmt(fromKey(k), { weekday: 'long', month: 'short', day: 'numeric' })}${hTarget(h) > 1 ? `: ${n} of ${hTarget(h)}` : l >= 1 ? ': done' : ''}`;
+    return `<button class="${cls.join(' ')}" data-k="${k}" style="${style}" aria-label="${escapeHtml(label)}">${inner}</button>`;
+  }
+  const calHTML = (h, start, o) => { let s = ''; for (let i = 0; i < 35; i++) s += sqHTML(h, shiftK(start, i), o); return s; };
+  const yearHTML = (h) => { const start = shiftK(monOf(todayKey), -357); let s = ''; for (let i = 0; i < 364; i++) s += sqHTML(h, shiftK(start, i), { cls: 'hb-y', check: false }); return `<div class="hb-year">${s}</div>`; };
+  const hDays = (h) => Math.round((fromKey(todayKey) - fromKey(h.createdAt)) / 864e5) + 1;
+  const daysRow = (cls = 'hb-days') => `<div class="${cls} mono" aria-hidden="true">${WD.map((d, i) => `<span${i === dow(todayKey) ? ' class="now"' : ''}>${d}</span>`).join('')}</div>`;
+
+  let hView = state.settings.habitsView || 'week';
+  function renderHabits() {
+    const items = state.habits.items;
+    $('#habitsEmpty').hidden = items.length > 0;
+    $('#habitsBody').hidden = !items.length;
+    $('#habitCount').textContent = items.length ? String(items.length) : '';
+    if (!items.length) return;
+    $$('#habitViews button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === hView)));
+    const mon = monOf(todayKey), st = items.map(hStats);
+    const head = (h, i, right) => `<button class="hb-top" data-open="${i}"><i class="hb-dot" style="background:${HC(h)}"></i><b class="hb-name">${escapeHtml(h.name)}</b>${right}</button>`;
+    let html = '';
+    if (hView === 'week') {
+      const sc = weekScore(mon, todayKey), last = weekScore(shiftK(mon, -7), shiftK(mon, -1)), diff = sc.pct - last.pct;
+      const sub = diff >= 1 && last.due ? `<em class="up">▲ ${diff}% vs last week</em>` : last.due ? `<em>Last week: ${last.pct}%</em>` : '<em>Your first week</em>';
+      html += `<div class="hb-score"><b>${sc.pct}%</b><span class="hb-score-t">this week<br>${sub}</span><span class="mono">${pl(sc.checks, 'CHECK-IN')}</span><button class="hb-recap" id="hbRecap" aria-label="Week recap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7 M9 7h8v8"/></svg></button></div>`;
+      html += daysRow();
+      html += `<ol class="hb-list">${items.map((h, i) => {
+        const s = st[i], meta = isWeekly(h) ? `${weekDone(h, mon)}/${h.freq.n} · 🔥 ${s.cur}` : `🔥 ${s.cur}`;
+        let sq = ''; for (let d = 0; d < 7; d++) sq += sqHTML(h, shiftK(mon, d), { tap: true });
+        return `<li class="hb-card" data-i="${i}">${head(h, i, `<span class="mono hb-meta">${meta}</span>`)}<div class="hb-week">${sq}</div></li>`;
+      }).join('')}</ol>`;
+    } else if (hView === 'month') {
+      const start = shiftK(mon, -28);
+      html += `<p class="mono hb-sub">${fmt(fromKey(start), { month: 'short', day: 'numeric' }).toUpperCase()} – ${fmt(fromKey(shiftK(mon, 6)), { month: 'short', day: 'numeric' }).toUpperCase()}</p>`;
+      html += `<ol class="hb-months">${items.map((h, i) => {
+        const p = rangePct(h, start, todayKey), tag = bestMonth(h) ? '<span class="hb-best">BEST MONTH</span>' : `<span class="mono hb-meta">${p == null ? '–' : Math.round(p * 100) + '%'}</span>`;
+        return `<li class="hb-mini" data-i="${i}">${head(h, i, tag)}${daysRow('hb-days sm')}<div class="hb-cal">${calHTML(h, start, { cls: 'hb-c', check: false })}</div><span class="mono hb-meta">🔥 ${st[i].cur} · BEST ${st[i].best}</span></li>`;
+      }).join('')}</ol>`;
+    } else {
+      const start = shiftK(mon, -357); let total = 0;
+      items.forEach((h) => { for (const k in h.log) if (k >= start && k <= todayKey && hDone(h, k)) total++; });
+      html += `<p class="mono hb-sub">LAST 12 MONTHS · ${pl(total, 'CHECK-IN')}</p>`;
+      html += `<ol class="hb-list">${items.map((h, i) => {
+        let n = 0; for (const k in h.log) if (k >= start && k <= todayKey && hDone(h, k)) n++;
+        const body = hDays(h) < 28 ? `<p class="hb-soon">The year view fills in after 4 weeks. ${pl(hDays(h), 'day')} so far.</p>` : yearHTML(h);
+        return `<li class="hb-card">${head(h, i, `<span class="mono hb-meta">${pl(n, 'DAY')} · 🔥 ${st[i].cur}</span>`)}${body}</li>`;
+      }).join('')}</ol>`;
+    }
+    $('#habitsMain').innerHTML = html;
+  }
+  $('#habitViews').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; hView = state.settings.habitsView = b.dataset.v; save(); renderHabits(); });
+  $('#habitsMain').addEventListener('click', (e) => {
+    const sq = e.target.closest('button[data-k]');
+    if (sq) { const li = sq.closest('[data-i]'); logHabit(state.habits.items[+li.dataset.i], sq.dataset.k, sq); return; }
+    const op = e.target.closest('[data-open]'); if (op) { openHabitDetail(+op.dataset.open); return; }
+    if (e.target.closest('#hbRecap')) showRecap(monOf(todayKey));
+  });
+
+  function logHabit(h, k, el) {
+    const before = hStats(h), t = hTarget(h), c = h.log[k] || 0;
+    const n = k === todayKey && t > 1 ? (c >= t ? 0 : c + 1) : c >= t ? 0 : t;
+    if (n) h.log[k] = n; else delete h.log[k];
+    save();
+    const after = hStats(h), list = after.weekly ? WBADGES : BADGES;
+    if (n >= t && c < t) {
+      if (after.cur > before.cur && list.includes(after.cur) && after.cur > before.best) {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.1, 1.4, 0.07)); buzz([12, 50, 20]);
+        toast(`🏅 ${after.cur}-${after.weekly ? 'week' : 'day'} badge · ${h.name}`);
+      } else { tone(659.25, 0, 0.9, 0.08); buzz(12); }
+    } else if (n > c) { tone(523.25, 0, 0.5, 0.06); buzz(8); }
+    renderHabits();
+    if (!$('#habitDetail').hidden) renderDetail();
+    const again = el && el.closest('#hdBody') ? $(`#hdBody button[data-k="${k}"]`) : $(`#habitsMain [data-i="${state.habits.items.indexOf(h)}"] button[data-k="${k}"]`);
+    if (again && el === document.activeElement) again.focus();
+    if (again && !reduced && n > c) { again.classList.add('pop'); }
+  }
+
+  /* ───── Habit detail ───── */
+  let hdI = -1, hdView = 'month';
+  function openHabitDetail(i) {
+    hdI = i; renderDetail();
+    const w = $('#habitDetail'); w.classList.remove('out'); w.hidden = false;
+    $('.sheet', w).scrollTop = 0;
+    setTimeout(() => $('#hdBack').focus(), 60);
+  }
+  function closeHabitDetail() { const w = $('#habitDetail'); w.classList.add('out'); setTimeout(() => (w.hidden = true), 240); hdI = -1; }
+  function renderDetail() {
+    const h = state.habits.items[hdI]; if (!h) return;
+    const s = hStats(h), unit = s.weekly ? 'week' : 'day', list = s.weekly ? WBADGES : BADGES, mon = monOf(todayKey);
+    const next = list.find((b) => b > s.best), got = list.filter((b) => b <= s.best).length;
+    $('#hdTitle').textContent = h.name;
+    let grid;
+    if (hdView === 'week') { let q = ''; for (let d = 0; d < 7; d++) q += sqHTML(h, shiftK(mon, d), { tap: true, cls: 'hd-c', frozen: s.frozen, num: true }); grid = daysRow('hb-days') + `<div class="hd-cal">${q}</div>`; }
+    else if (hdView === 'month') grid = daysRow('hb-days') + `<div class="hd-cal">${calHTML(h, shiftK(mon, -28), { tap: true, cls: 'hd-c', frozen: s.frozen, num: true })}</div>`;
+    else grid = hDays(h) < 28 ? `<p class="hb-soon">The year view fills in after 4 weeks. ${pl(hDays(h), 'day')} so far.</p>` : yearHTML(h);
+    const pb = s.cur > 2 && s.cur === s.best;
+    const mp = rangePct(h, firstOfMonth(todayKey), todayKey);
+    const badge = (b) => { const st = b <= s.best ? 'got' : b === next ? 'next' : 'lock'; return `<div class="hd-b ${st}"><b>${st === 'lock' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3 M5 11h14v10H5z"/></svg>' : b}</b><span class="mono">${st === 'next' ? `${b - s.cur} TO GO` : b === 66 && !s.weekly ? 'HABIT!' : pl(b, unit.toUpperCase())}</span><span class="sr-only">${st === 'got' ? ' earned' : st === 'lock' ? ' locked' : ''}</span></div>`; };
+    $('#hdBody').innerHTML = `
+      <div class="hd-hero"><span class="hd-flame" aria-hidden="true">🔥</span><div><b>${s.cur}</b> <span>${s.cur === 1 ? unit : unit + 's'} in a row</span><div class="mono">${pb ? 'NEW PERSONAL BEST ✦' : `BEST ${s.best} · ${freqText(h)}`}</div></div></div>
+      <div class="mini-seg hb-seg" role="radiogroup" aria-label="Detail view" id="hdViews">${['week', 'month', 'year'].map((v) => `<button role="radio" data-v="${v}" aria-checked="${v === hdView}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div>
+      <div class="hd-grid panel">${grid}</div>
+      <div class="hd-stats"><div class="${s.cur === s.best && s.best ? 'hi' : ''}"><b>${s.best}</b><span class="mono">BEST STREAK</span></div><div><b>${mp == null ? '–' : Math.round(mp * 100) + '%'}</b><span class="mono">THIS MONTH</span></div><div><b>${s.total}</b><span class="mono">ALL TIME</span></div></div>
+      ${next ? `<div class="hd-next panel"><div><b>Next: ${next}-${unit} badge</b><span class="mono">${next - s.cur} TO GO</span></div><i><i style="width:${Math.min(100, Math.round((s.cur / next) * 100))}%"></i></i></div>` : ''}
+      <section class="panel hd-badges" aria-label="Badges"><div class="hd-bh"><span class="mono">STREAK BADGES</span><span class="mono hd-got">${got} OF ${list.length}</span></div><div class="hd-ladder">${list.map(badge).join('')}</div></section>
+      ${s.weekly ? '' : `<div class="hd-freeze"><span class="hd-snow" aria-hidden="true">❄</span><span><b>${s.freezes ? pl(s.freezes, 'streak freeze') + ' left.' : s.frozen.size ? 'No freezes left right now.' : 'No streak freezes yet.'}</b> You earn one every 2 weeks (hold up to 2). A freeze covers a missed day so the streak lives on.${s.frozen.size ? ` ${pl(s.frozen.size, 'day')} saved so far.` : ''}</span></div>`}`;
+  }
+  $('#hdBody').addEventListener('click', (e) => {
+    const v = e.target.closest('#hdViews button'); if (v) { hdView = v.dataset.v; renderDetail(); $(`#hdViews [data-v="${hdView}"]`).focus(); return; }
+    const sq = e.target.closest('button[data-k]'); if (sq) logHabit(state.habits.items[hdI], sq.dataset.k, sq);
+  });
+  $('#hdBack').addEventListener('click', closeHabitDetail);
+  $('#hdEdit').addEventListener('click', () => openHabitSheet(hdI));
+  $('#habitDetail').addEventListener('click', (e) => { if (e.target.id === 'habitDetail') closeHabitDetail(); });
+
+  /* ───── Add / edit habit sheet ───── */
+  let hEdit = -1, hDraft = null;
+  function openHabitSheet(i) {
+    hEdit = i;
+    const h = i >= 0 ? state.habits.items[i] : null;
+    hDraft = h ? { freq: { type: h.freq.type, n: h.freq.n || 5, days: (h.freq.days || []).slice() }, color: h.color } : { freq: { type: 'daily', n: 5, days: [] }, color: Object.keys(HCOL)[state.habits.items.length % 5] };
+    if (!hDraft.freq.days.length) hDraft.freq.days = [0, 2, 4];
+    $('#hsTitle').textContent = h ? 'Edit habit' : 'New habit';
+    $('#hsSave').textContent = h ? 'Save changes' : 'Add habit';
+    $('#hsDelete').hidden = !h;
+    $('#hsName').value = h ? h.name : '';
+    $('#hsTarget').value = h && hTarget(h) > 1 ? hTarget(h) : '';
+    $('#hsError').hidden = true;
+    syncHabitSheet();
+    const s = $('#habitSheet'); s.classList.remove('out'); s.hidden = false;
+    $('.sheet', s).scrollTop = 0;
+    setTimeout(() => $('#hsName').focus(), 350);
+  }
+  function syncHabitSheet() {
+    const f = hDraft.freq;
+    $$('#hsFreq button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.f === f.type)));
+    $('#hsWeekly').hidden = f.type !== 'weekly'; $('#hsN').textContent = f.n;
+    $('#hsDays').hidden = f.type !== 'days';
+    $$('#hsDays button').forEach((b) => b.setAttribute('aria-pressed', String(f.days.includes(+b.dataset.d))));
+    $$('#hsColors button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.color === hDraft.color)));
+  }
+  function closeHabitSheet() { const s = $('#habitSheet'); s.classList.add('out'); setTimeout(() => (s.hidden = true), 240); }
+  $('#hsFreq').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; hDraft.freq.type = b.dataset.f; syncHabitSheet(); });
+  $('#hsWeekly').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; hDraft.freq.n = Math.max(1, Math.min(6, hDraft.freq.n + +b.dataset.step)); syncHabitSheet(); });
+  $('#hsDays').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return; const d = +b.dataset.d, ds = hDraft.freq.days;
+    hDraft.freq.days = ds.includes(d) ? ds.filter((x) => x !== d) : [...ds, d].sort((a, z) => a - z); syncHabitSheet();
+  });
+  $('#hsColors').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; hDraft.color = b.dataset.color; syncHabitSheet(); });
+  $('#hsClose').addEventListener('click', closeHabitSheet);
+  $('#habitSheet').addEventListener('click', (e) => { if (e.target.id === 'habitSheet') closeHabitSheet(); });
+  $('#hsName').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#hsSave').click(); });
+  $('#hsSave').addEventListener('click', () => {
+    const name = $('#hsName').value.replace(/\s+/g, ' ').trim(), err = $('#hsError');
+    if (!name) { err.textContent = 'Give your habit a name.'; err.hidden = false; $('#hsName').focus(); return; }
+    if (hDraft.freq.type === 'days' && !hDraft.freq.days.length) { err.textContent = 'Pick at least one day.'; err.hidden = false; return; }
+    const target = Math.max(1, Math.min(99, parseInt($('#hsTarget').value, 10) || 1));
+    const freq = { type: hDraft.freq.type, n: hDraft.freq.n, days: hDraft.freq.type === 'days' ? hDraft.freq.days : [] };
+    if (hEdit >= 0) Object.assign(state.habits.items[hEdit], { name, freq, target, color: hDraft.color });
+    else state.habits.items.push({ id: Date.now().toString(36), name, color: hDraft.color, freq, target, createdAt: todayKey, log: {} });
+    save(); closeHabitSheet(); renderHabits();
+    if (!$('#habitDetail').hidden) renderDetail();
+    toast(hEdit >= 0 ? 'Habit saved' : 'Habit added · tap today’s square to log it');
+  });
+  $('#hsDelete').addEventListener('click', () => confirmDelete('Delete this habit?', 'Its history goes with it. This can’t be undone.', () => {
+    state.habits.items.splice(hEdit, 1); save(); closeHabitSheet();
+    if (!$('#habitDetail').hidden) closeHabitDetail();
+    renderHabits(); toast('Habit deleted');
+  }));
+  $('#habitAdd').addEventListener('click', () => openHabitSheet(-1));
+  $('#habitAddEmpty').addEventListener('click', () => openHabitSheet(-1));
+
+  /* ───── Weekly recap: once a week, Sunday evening or the first open after ───── */
+  function recapWeek() { const mon = monOf(todayKey); return dow(todayKey) === 6 && new Date().getHours() >= 18 ? mon : shiftK(mon, -7); }
+  function maybeRecap() {
+    const mon = recapWeek();
+    if (!state.habits.items.some((h) => h.createdAt <= shiftK(mon, 5))) return;
+    if (state.ui.recapSeen && state.ui.recapSeen >= mon) return;
+    state.ui.recapSeen = mon; save();
+    setTimeout(() => showRecap(mon), 350);
+  }
+  function showRecap(mon) {
+    const end = shiftK(mon, 6), upto = end < todayKey ? end : todayKey, items = state.habits.items;
+    const sc = weekScore(mon, upto), prev = weekScore(shiftK(mon, -7), shiftK(mon, -1));
+    const prev3 = [1, 2, 3].map((w) => weekScore(shiftK(mon, -7 * w), shiftK(mon, -7 * w + 6))).filter((x) => x.due);
+    const title = prev3.length >= 3 && sc.pct > Math.max(...prev3.map((x) => x.pct)) ? 'Best week<br>in a month 🌿' : prev.due && sc.pct > prev.pct ? 'Better than<br>last week 🌱' : 'Another week<br>of showing up 🌿';
+    const diff = sc.pct - prev.pct;
+    let top = null; items.forEach((h) => { const s = hStats(h); if (!top || s.cur > top.s.cur) top = { h, s }; });
+    let weak = null;
+    items.forEach((h) => {
+      if (isWeekly(h)) { const d = weekDone(h, mon); if (d < h.freq.n && (!weak || d / h.freq.n < weak.p)) weak = { h, p: d / h.freq.n, txt: `${h.name} reached ${d} of ${h.freq.n} this week.` }; return; }
+      const p = rangePct(h, mon, upto); if (p == null || p >= 0.8) return;
+      const missed = []; for (let i = 0; i < 7; i++) { const k = shiftK(mon, i); if (k <= upto && hDue(h, k) && !hDone(h, k) && !(k === todayKey)) missed.push(WDN[i]); }
+      if (missed.length && (!weak || p < weak.p)) weak = { h, p, txt: `${h.name} slipped on ${missed.join(', ')}.` };
+    });
+    const tip = weak ? `Tip: ${escapeHtml(weak.txt)} Try a different time of day?` : 'Every habit at 80% or more. Keep the rhythm.';
+    const rows = items.map((h) => { let q = ''; for (let i = 0; i < 7; i++) q += sqHTML(h, shiftK(mon, i), { cls: 'rc-sq', check: false }); return `<div class="rc-row"><span>${escapeHtml(h.name)}</span><div>${q}</div></div>`; }).join('');
+    const range = `${fmt(fromKey(mon), { month: 'short', day: 'numeric' })} – ${fmt(fromKey(end), { month: 'short', day: 'numeric' })}`.toUpperCase();
+    const isNow = mon === monOf(todayKey) && !(dow(todayKey) === 6 && new Date().getHours() >= 18);
+    $('#rcBox').innerHTML = `
+      <span class="mono rc-k">${isNow ? 'THIS WEEK SO FAR' : 'YOUR WEEK'} · ${range}</span>
+      <h2 class="rc-title" id="rcTitle">${isNow ? `${sc.pct}% so far 🌱` : title}</h2>
+      <div class="rc-rows">${rows}</div>
+      <div class="rc-stats"><div><b>${sc.checks}</b><span class="mono">CHECK-INS</span></div>${prev.due && diff > 0 ? `<div><b class="up">+${diff}%</b><span class="mono">VS LAST WEEK</span></div>` : `<div><b>${sc.pct}%</b><span class="mono">OF DUE DONE</span></div>`}<div><b>🔥${top ? top.s.cur : 0}</b><span class="mono">${top ? escapeHtml(top.h.name.toUpperCase()) : ''}</span></div></div>
+      <p class="rc-tip">${tip}</p>
+      <button class="rc-btn" id="rcClose">${isNow ? 'Back to habits' : 'Start next week'}</button>`;
+    const w = $('#recap'); w.classList.remove('out'); w.hidden = false;
+    setTimeout(() => $('#rcClose')?.focus(), 80);
+    tone(587.33, 0, 1, 0.05);
+  }
+  function closeRecap() { const w = $('#recap'); w.classList.add('out'); setTimeout(() => (w.hidden = true), 240); }
+  $('#recap').addEventListener('click', (e) => { if (e.target.id === 'recap' || e.target.closest('#rcClose')) closeRecap(); });
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !$('#confirm').hidden) return;
+    if (!$('#recap').hidden) closeRecap(); else if (!$('#habitSheet').hidden) closeHabitSheet(); else if (!$('#habitDetail').hidden) closeHabitDetail();
+  });
+
   /* ───────── Navigation ───────── */
   let tab = 'today';
   function setTab(t) {
     tab = t;
     $$('#nav button').forEach((b) => (b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
-    ['today', 'goals', 'garden', 'profile'].forEach((v) => ($(`#view-${v}`).hidden = v !== t));
+    ['today', 'goals', 'habits', 'garden', 'profile'].forEach((v) => ($(`#view-${v}`).hidden = v !== t));
     $('#topLabel').textContent = t === 'profile' ? '' : fmt(fromKey(todayKey), { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase().replace(',', ' ·');
     if (t === 'garden') renderGarden();
     if (t === 'goals') renderGoals();
+    if (t === 'habits') { renderHabits(); maybeRecap(); }
     if (t === 'profile') renderProfile();
     if (t === 'today') renderToday();
     $('#main').scrollTop = 0;
@@ -1168,7 +1474,7 @@
 
   // Android back button: close the win screen, otherwise go back to Today
   window.Capacitor?.Plugins?.App?.addListener?.('backButton', () => {
-    if (!$('#confirm').hidden) closeConfirm(false); else if (!$('#goalSheet').hidden) closeGoalSheet(); else if (!$('#win').hidden) closeWin(); else if (tab !== 'today') setTab('today'); else window.Capacitor.Plugins.App.exitApp?.();
+    if (!$('#confirm').hidden) closeConfirm(false); else if (!$('#recap').hidden) closeRecap(); else if (!$('#habitSheet').hidden) closeHabitSheet(); else if (!$('#habitDetail').hidden) closeHabitDetail(); else if (!$('#goalSheet').hidden) closeGoalSheet(); else if (!$('#win').hidden) closeWin(); else if (tab !== 'today') setTab('today'); else window.Capacitor.Plugins.App.exitApp?.();
   });
 
   /* ───────── Day rollover ───────── */
@@ -1212,12 +1518,33 @@
     }
     if (/dark/.test(location.search)) state.settings.theme = 'dark';
   }
+  // Sample habits: ?habits (adds &newhabit for a first-week habit, &recap to show the weekly recap)
+  if ((window.GROW_DEMO || /[?&]habits/.test(location.search)) && !state.habits.items.length) {
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const t0 = fromKey(todayKey), dk = (n) => keyOf(addDays(t0, n));
+    const mk = (id, name, color, freq, target, rate, streak, today, skip) => {
+      const h = { id, name, color, freq, target, createdAt: dk(-120), log: {} };
+      for (let i = -120; i < 0; i++) { const k = dk(i); if (!hDue(h, k)) continue; if (rnd() < rate) h.log[k] = target > 1 && rnd() < 0.25 ? Math.ceil(target * 0.6) : target; }
+      for (let i = 1, c = 0; c < streak; i++) { const k = dk(-i); if (!hDue(h, k)) continue; if (i === skip) delete h.log[k]; else { h.log[k] = target; c++; } if (c === streak) { const p = dk(-i - 1); delete h.log[p]; } }
+      if (today) h.log[todayKey] = today;
+      return h;
+    };
+    state.habits.items = /newhabit/.test(location.search)
+      ? [{ id: 'n1', name: 'Meditate 5 min', color: 'plum', freq: { type: 'daily', n: 5, days: [] }, target: 1, createdAt: dk(-2), log: { [dk(-2)]: 1, [dk(-1)]: 1 } }]
+      : [mk('h1', 'Drink 8 glasses of water', 'sky', { type: 'daily', n: 5, days: [] }, 8, 0.8, 2, 5),
+         mk('h2', 'Read 20 min', 'amber', { type: 'weekly', n: 5, days: [] }, 1, 0.68, 0, 0),
+         mk('h3', 'Stretch', 'forest', { type: 'daily', n: 5, days: [] }, 1, 0.85, 11, 0, 5),
+         mk('h4', 'Run', 'clay', { type: 'days', n: 5, days: [0, 2, 4] }, 1, 0.8, 4, 0),
+         mk('h5', 'No phone after 10 pm', 'plum', { type: 'daily', n: 5, days: [] }, 1, 0.7, 2, 0)];
+    state.settings.habits = true;
+    if (!/[?&]recap/.test(location.search)) state.ui.recapSeen = keyOf(addDays(t0, 7));
+  }
 
   /* ───────── Boot ───────── */
   applyTheme();
   buildPris();
   updateGoalsNav();
-  setTab(/[?&]tab=(garden|profile|goals)/.test(location.search) ? location.search.match(/tab=(\w+)/)[1] : 'today');
+  setTab(/[?&]tab=(garden|profile|goals|habits)/.test(location.search) ? location.search.match(/tab=(\w+)/)[1] : 'today');
   if (/[?&]settings/.test(location.search)) setProfileTab('settings');
   if (/[?&]win/.test(location.search)) setTimeout(showWin, 300);
   syncReminders(false);
