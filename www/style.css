@@ -52,7 +52,7 @@
 [hidden] { display: none !important; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 html, body { height: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.4; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overflow: hidden; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.4; overflow-wrap: break-word; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overflow: hidden; }
 body, .panel, .pri, .nav, .plant-card, .seg, .switch, .chip, .stat { transition: background-color .45s ease, border-color .45s ease, color .45s ease; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 input { font: inherit; color: inherit; }
@@ -281,6 +281,8 @@ svg { display: block; }
 /* ───────── Toast ───────── */
 .toast { position: absolute; left: 20px; right: 20px; bottom: calc(98px + env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 6px 6px 16px; border-radius: 16px; background: var(--toast-bg); color: var(--toast-text); box-shadow: 0 12px 30px -10px rgba(0,0,0,.45); z-index: 11; animation: toastIn .45s cubic-bezier(.2,1.3,.3,1) both; font-size: 14px; }
 .toast button { height: 40px; padding: 0 14px; border-radius: 12px; background: var(--toast-btn); color: var(--toast-btn-text); font-weight: 700; font-size: 14px; }
+#toastMsg { min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.toast button { flex: none; }
 .toast.no-undo button { display: none; }
 .toast.no-undo { padding: 14px 16px; }
 @keyframes toastIn { from { opacity: 0; transform: translateY(16px); } }
@@ -388,7 +390,7 @@ svg { display: block; }
 .trail-text { position: absolute; left: 16px; top: 14px; display: flex; flex-direction: column; gap: 2px; max-width: 62%; }
 .trail-text .mono { color: var(--muted2); letter-spacing: .06em; }
 .trail-pct { font-family: var(--display); font-weight: 800; font-size: 40px; line-height: 1; letter-spacing: -.03em; }
-.trail-name { font-size: 13.5px; color: var(--muted2); }
+.trail-name { font-size: 13.5px; color: var(--muted2); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 .g-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .g-check { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 10px; border-radius: 16px; background: var(--surface); border: 1.5px solid var(--line); }
@@ -485,7 +487,7 @@ svg { display: block; }
 .gch-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gch-pct { font-family: var(--mono); font-size: 10.5px; opacity: .75; padding-left: 14px; }
 .trail-card { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.trail-why { margin-top: 6px; font-size: 13px; font-style: italic; color: var(--muted2); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.trail-why { margin-top: 6px; font-size: 13px; font-style: italic; color: var(--muted2); line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 .trail-text .mono.overdue { color: var(--danger); font-weight: 600; }
 /* night sky (dark theme only) */
 .night-only { display: none; }
@@ -713,6 +715,7 @@ button.hb-sq:active, button.hd-c:active { transform: scale(.9); }
 .hd-grid .hb-days { padding: 0; gap: 6px; }
 .hd-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .hd-c .hb-n { font-size: 10px; font-weight: 500; color: var(--muted2); opacity: .8; }
+.hd-c .hb-n:has(small) { color: var(--ink); opacity: 1; font-weight: 700; }
 .hd-c.done .hb-n { display: none; }
 .hd-c.frz { background: #DCEAF3; color: #4F8FB0; font-size: 15px; }
 :root[data-theme="dark"] .hd-c.frz { background: #1C3442; color: #8EC3DF; }
