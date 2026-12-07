@@ -1257,11 +1257,25 @@
   const stepMonth = (first, d) => { const f = fromKey(first); return keyOf(new Date(f.getFullYear(), f.getMonth() + d, 1)); };
   const CHEV = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d < 0 ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'}"/></svg>`;
   const monthNav = (first, min) => `<div class="hb-mnav"><button class="month-nav" data-m="-1" aria-label="Previous month"${first <= min ? ' disabled' : ''}>${CHEV(-1)}</button><b>${fmt(fromKey(first), { month: 'long', year: 'numeric' })}</b><button class="month-nav" data-m="1" aria-label="Next month"${first >= firstOfMonth(todayKey) ? ' disabled' : ''}>${CHEV(1)}</button></div>`;
-  const yearHTML = (h) => { const start = shiftK(monOf(todayKey), -357); let s = ''; for (let i = 0; i < 364; i++) s += sqHTML(h, shiftK(start, i), { cls: 'hb-y', check: false }); return `<div class="hb-year">${s}</div>`; };
+  const navBar = (attr, label, prevOff, nextOff, what) => `<div class="hb-mnav"><button class="month-nav" ${attr}="-1" aria-label="Previous ${what}"${prevOff ? ' disabled' : ''}>${CHEV(-1)}</button><b>${label}</b><button class="month-nav" ${attr}="1" aria-label="Next ${what}"${nextOff ? ' disabled' : ''}>${CHEV(1)}</button></div>`;
+  const weekLabel = (mon) => mon === monOf(todayKey) ? 'This week' : `${fmt(fromKey(mon), { month: 'short', day: 'numeric' })} – ${fmt(fromKey(shiftK(mon, 6)), { month: 'short', day: 'numeric' })}`;
+  const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  // Year as 12 rows (Jan–Dec), one cell per date so the same day lines up in every row
+  function yearRowsHTML(h, y, frozen) {
+    let rows = '';
+    for (let m = 0; m < 12; m++) {
+      const first = `${y}-${String(m + 1).padStart(2, '0')}-01`, n = fromKey(lastOfMonth(first)).getDate(); let c = '';
+      if (lastOfMonth(first) < h.createdAt) continue; // skip months before the habit existed
+      for (let d = 1; d <= 31; d++) c += d > n ? '<i class="hb-yc out"></i>' : sqHTML(h, `${first.slice(0, 8)}${String(d).padStart(2, '0')}`, { cls: 'hb-yc', check: false, frozen });
+      const now = first === firstOfMonth(todayKey), fut = first > todayKey;
+      rows += `<button class="hb-yr-row${now ? ' now' : ''}" data-month="${first}"${fut ? ' disabled' : ''} aria-label="Open ${fmt(fromKey(first), { month: 'long', year: 'numeric' })}"><span class="mono">${MONS[m]}</span>${c}</button>`;
+    }
+    return rows ? `<div class="hb-yr">${rows}</div>` : `<p class="hb-soon">Started ${fmt(fromKey(h.createdAt), { month: 'long', year: 'numeric' })}.</p>`;
+  }
   const hDays = (h) => Math.round((fromKey(todayKey) - fromKey(h.createdAt)) / 864e5) + 1;
   const daysRow = (cls = 'hb-days', hl = true) => `<div class="${cls} mono" aria-hidden="true">${WD.map((d, i) => `<span${hl && i === dow(todayKey) ? ' class="now"' : ''}>${d}</span>`).join('')}</div>`;
 
-  let hView = state.settings.habitsView || 'week', hMonth = firstOfMonth(todayKey);
+  let hView = state.settings.habitsView || 'week', hMonth = firstOfMonth(todayKey), hWeek = monOf(todayKey), hYear = fromKey(todayKey).getFullYear();
   function renderHabits() {
     const items = state.habits.items;
     $('#habitsEmpty').hidden = items.length > 0;
@@ -1275,19 +1289,22 @@
     const mon = monOf(todayKey), st = items.map(hStats);
     const head = (h, i, right) => `<button class="hb-top" data-open="${i}"><i class="hb-dot" style="background:${HC(h)}"></i><b class="hb-name">${escapeHtml(h.name)}</b>${right}</button>`;
     let html = '';
+    const minK = items.reduce((m, h) => (h.createdAt < m ? h.createdAt : m), todayKey);
     if (hView === 'week') {
-      const sc = weekScore(mon, todayKey), last = weekScore(shiftK(mon, -7), shiftK(mon, -1)), diff = sc.pct - last.pct;
+      const isNow = hWeek === mon, wEnd = shiftK(hWeek, 6), upto = isNow ? todayKey : wEnd;
+      html += navBar('data-w', weekLabel(hWeek), hWeek <= monOf(minK), isNow, 'week');
+      const sc = weekScore(hWeek, upto), last = weekScore(shiftK(hWeek, -7), shiftK(hWeek, -1)), diff = sc.pct - last.pct;
       const sub = diff >= 1 && last.due ? `<em class="up">▲ ${diff}% vs last week</em>` : last.due ? `<em>Last week: ${last.pct}%</em>` : '<em>Your first week</em>';
       const fresh = !sc.due;
-      html += `<div class="hb-score"><b>${fresh ? '—' : sc.pct + '%'}</b><span class="hb-score-t">this week<br>${fresh ? '<em>New week · let’s go</em>' : sub}</span><span class="mono">${pl(sc.checks, 'CHECK-IN')}</span><button class="hb-recap" id="hbRecap" aria-label="Week recap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7 M9 7h8v8"/></svg></button></div>`;
-      html += daysRow();
-      html += `<ol class="hb-list">${items.map((h, i) => {
-        const s = st[i], meta = isWeekly(h) ? `${weekDone(h, mon)}/${h.freq.n} · 🔥 ${s.cur}` : `🔥 ${s.cur}`;
-        let sq = ''; for (let d = 0; d < 7; d++) sq += sqHTML(h, shiftK(mon, d), { tap: true });
-        return `<li class="hb-card" data-i="${i}">${head(h, i, `<span class="mono hb-meta">${meta}</span>`)}<div class="hb-week">${sq}</div></li>`;
+      html += `<div class="hb-score"><b>${fresh ? '—' : sc.pct + '%'}</b><span class="hb-score-t">${isNow ? 'this week' : 'that week'}<br>${fresh ? `<em>${isNow ? 'New week · let’s go' : 'Nothing due'}</em>` : sub}</span><span class="mono">${pl(sc.checks, 'CHECK-IN')}</span><button class="hb-recap" id="hbRecap" aria-label="Week recap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7 M9 7h8v8"/></svg></button></div>`;
+      html += `<ol class="hb-list hb-mo">${items.map((h, i) => {
+        const s = st[i]; let sq = '', done = 0, due = 0;
+        for (let d = 0; d < 7; d++) { const k = shiftK(hWeek, d); sq += sqHTML(h, k, { tap: true, cls: 'hd-c', frozen: s.frozen, num: true }); if (hDue(h, k)) { due++; if (hDone(h, k)) done++; } }
+        const meta = wEnd < h.createdAt ? '<span class="hb-new">NOT YET</span>' : !s.total ? '<span class="hb-new">NEW</span>' : `<span class="mono hb-meta">${isWeekly(h) ? `${weekDone(h, hWeek)}/${h.freq.n}` : `${done}/${due}`} · 🔥 ${s.cur}</span>`;
+        return `<li class="hb-card" data-i="${i}">${head(h, i, meta)}${daysRow('hb-days', isNow)}<div class="hd-cal">${sq}</div></li>`;
       }).join('')}</ol>`;
     } else if (hView === 'month') {
-      const min = firstOfMonth(items.reduce((m, h) => (h.createdAt < m ? h.createdAt : m), todayKey)), isNow = hMonth === firstOfMonth(todayKey);
+      const min = firstOfMonth(minK), isNow = hMonth === firstOfMonth(todayKey);
       html += monthNav(hMonth, min);
       const compact = state.settings.habitsMonth === 'compact';
       html += `<ol class="hb-list hb-mo${compact ? ' compact' : ''}">${items.map((h, i) => {
@@ -1303,14 +1320,10 @@
         return `<li class="hb-card" data-i="${i}">${head(h, i, '')}<div class="hb-split"><div class="hb-calw">${daysRow('hb-days sm', isNow)}<div class="hb-cal">${monthHTML(h, hMonth, o)}</div></div><div class="hb-side">${side}</div></div></li>`;
       }).join('')}</ol>`;
     } else {
-      const start = shiftK(mon, -357); let total = 0;
-      items.forEach((h) => { for (const k in h.log) if (k >= start && k <= todayKey && hDone(h, k)) total++; });
-      html += `<p class="mono hb-sub">LAST 12 MONTHS · ${pl(total, 'CHECK-IN')}</p>`;
-      html += `<ol class="hb-list">${items.map((h, i) => {
-        let n = 0; for (const k in h.log) if (k >= start && k <= todayKey && hDone(h, k)) n++;
-        const body = hDays(h) < 28 ? `<p class="hb-soon">The year view fills in after 4 weeks. ${pl(hDays(h), 'day')} so far.</p>` : yearHTML(h);
-        return `<li class="hb-card">${head(h, i, `<span class="mono hb-meta">${pl(n, 'DAY')} · 🔥 ${st[i].cur}</span>`)}${body}</li>`;
-      }).join('')}</ol>`;
+      const yNow = fromKey(todayKey).getFullYear(), yr = String(hYear), cnt = items.map((h) => { let n = 0; for (const k in h.log) if (k.startsWith(yr) && k <= todayKey && hDone(h, k)) n++; return n; });
+      html += navBar('data-y', yr, hYear <= +minK.slice(0, 4), hYear >= yNow, 'year');
+      html += `<p class="mono hb-sub">${pl(cnt.reduce((a, b) => a + b, 0), 'CHECK-IN')} IN ${yr} · TAP A MONTH TO OPEN IT</p>`;
+      html += `<ol class="hb-list hb-yl">${items.map((h, i) => `<li class="hb-card">${head(h, i, `<span class="mono hb-meta">${pl(cnt[i], 'DAY')} · 🔥 ${st[i].cur}</span>`)}${yearRowsHTML(h, hYear, st[i].frozen)}</li>`).join('')}</ol>`;
     }
     $('#habitsMain').innerHTML = html;
   }
@@ -1324,7 +1337,11 @@
     if (sq) { const li = sq.closest('[data-i]'); logHabit(state.habits.items[+li.dataset.i], sq.dataset.k, sq); return; }
     const op = e.target.closest('[data-open]'); if (op) { openHabitDetail(+op.dataset.open); return; }
     if (e.target.closest('#hbRecap')) { showRecap(monOf(todayKey)); return; }
-    const mb = e.target.closest('.hb-mnav button'); if (mb && !mb.disabled) { hMonth = stepMonth(hMonth, +mb.dataset.m); renderHabits(); $(`#habitsMain .hb-mnav [data-m="${mb.dataset.m}"]`)?.focus(); }
+    const yr = e.target.closest('.hb-yr-row'); if (yr) { if (!yr.disabled) { hMonth = yr.dataset.month; hView = state.settings.habitsView = 'month'; save(); renderHabits(); $('#habitsMain .hb-mnav b')?.scrollIntoView({ block: 'nearest' }); } return; }
+    const mb = e.target.closest('.hb-mnav button'); if (!mb || mb.disabled) return;
+    const [a, v] = mb.dataset.w ? ['w', +mb.dataset.w] : mb.dataset.y ? ['y', +mb.dataset.y] : ['m', +mb.dataset.m];
+    if (a === 'w') hWeek = shiftK(hWeek, 7 * v); else if (a === 'y') hYear += v; else hMonth = stepMonth(hMonth, v);
+    renderHabits(); const nb = $(`#habitsMain .hb-mnav [data-${a}="${v}"]`); (nb && !nb.disabled ? nb : $(`#habitsMain .hb-mnav [data-${a}="${-v}"]`))?.focus();
   });
 
   function logHabit(h, k, el) {
@@ -1368,7 +1385,7 @@
     let grid;
     if (hdView === 'week') { let q = ''; for (let d = 0; d < 7; d++) q += sqHTML(h, shiftK(mon, d), { tap: true, cls: 'hd-c', frozen: s.frozen, num: true }); grid = daysRow('hb-days') + `<div class="hd-cal">${q}</div>`; }
     else if (hdView === 'month') grid = monthNav(hdMonth, firstOfMonth(h.createdAt)) + daysRow('hb-days', hdMonth === firstOfMonth(todayKey)) + `<div class="hd-cal">${monthHTML(h, hdMonth, { tap: true, cls: 'hd-c', frozen: s.frozen, num: true })}</div>`;
-    else grid = hDays(h) < 28 ? `<p class="hb-soon">The year view fills in after 4 weeks. ${pl(hDays(h), 'day')} so far.</p>` : yearHTML(h);
+    else grid = yearRowsHTML(h, fromKey(todayKey).getFullYear(), s.frozen);
     const pb = s.cur > 2 && s.cur === s.best;
     const mFirst = hdView === 'month' ? hdMonth : firstOfMonth(todayKey), mp = rangePct(h, mFirst, lastOfMonth(mFirst));
     const mLabel = mFirst === firstOfMonth(todayKey) ? 'THIS MONTH' : fmt(fromKey(mFirst), { month: 'short', year: 'numeric' }).toUpperCase();
@@ -1384,6 +1401,7 @@
   }
   $('#hdBody').addEventListener('click', (e) => {
     const mb = e.target.closest('.hb-mnav button'); if (mb) { if (!mb.disabled) { hdMonth = stepMonth(hdMonth, +mb.dataset.m); renderDetail(); $(`#hdBody .hb-mnav [data-m="${mb.dataset.m}"]`)?.focus(); } return; }
+    const yr = e.target.closest('.hb-yr-row'); if (yr) { if (!yr.disabled) { hdMonth = yr.dataset.month; hdView = 'month'; renderDetail(); $('#hdViews [data-v="month"]')?.focus(); } return; }
     const v = e.target.closest('#hdViews button'); if (v) { hdView = v.dataset.v; renderDetail(); $(`#hdViews [data-v="${hdView}"]`).focus(); return; }
     const sq = e.target.closest('button[data-k]'); if (sq) logHabit(state.habits.items[hdI], sq.dataset.k, sq);
   });
@@ -1526,7 +1544,7 @@
   /* ───────── Day rollover ───────── */
   function checkDay() {
     const k = keyOf(new Date());
-    if (k !== todayKey) { todayKey = k; resetGardenSel(); hMonth = hdMonth = firstOfMonth(k); setTab(tab); if (!$('#habitDetail').hidden) renderDetail(); }
+    if (k !== todayKey) { todayKey = k; resetGardenSel(); hMonth = hdMonth = firstOfMonth(k); hWeek = monOf(k); hYear = fromKey(k).getFullYear(); setTab(tab); if (!$('#habitDetail').hidden) renderDetail(); }
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDay(); });
   setInterval(checkDay, 30e3);
