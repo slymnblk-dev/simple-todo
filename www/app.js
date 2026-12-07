@@ -8,7 +8,7 @@
 
   const PH = ['The one that moves the needle', 'The one you keep putting off', 'The one just for you'];
   const STATUS = ['Three to reach the sun.', 'First leaf. Keep going.', 'One more to reach the sun.', 'Sunlit. Day won.'];
-  const DEFAULTS = { theme: 'auto', sound: true, haptics: true, carry: true, morning: false, time: '08:00', evening: false, bonus: false, goals: false, goalsView: 'trail', habits: false, habitsView: 'week' };
+  const DEFAULTS = { theme: 'auto', sound: true, haptics: true, carry: true, morning: false, time: '08:00', evening: false, bonus: false, goals: false, goalsView: 'trail', habits: false, habitsView: 'week', habitsMonth: 'large' };
 
   /* ───────── Storage ───────── */
   function load() {
@@ -530,6 +530,8 @@
     $$('.switch').forEach((sw) => sw.setAttribute('aria-checked', String(!!state.settings[sw.dataset.key])));
     $('#times').hidden = !state.settings.morning;
     $('#goalViewRow').hidden = !state.settings.goals;
+    $('#habitMonthRow').hidden = !state.settings.habits;
+    $$('#habitMonths button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.m === (state.settings.habitsMonth || 'large'))));
     $$('#goalViews button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.view === (state.settings.goalsView || 'trail'))));
     $$('#times button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.time === state.settings.time)));
     applyTheme();
@@ -1144,6 +1146,7 @@
     openGoalSheet(-1);
   });
   $('#goalAddEmpty').addEventListener('click', () => openGoalSheet(-1));
+  $('#habitMonths').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.settings.habitsMonth = b.dataset.m; save(); renderProfile(); });
   $('#goalViews').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.settings.goalsView = b.dataset.view; save(); renderProfile(); });
 
   // One-time hint in Profile → Overview so people can find Goals
@@ -1239,8 +1242,8 @@
     else if (l >= 1) { style = `background:${c}`; inner = o.check === false ? '' : CHK; cls.push('done'); }
     else if (l > 0) style = `background:color-mix(in srgb, ${c} ${Math.round(28 + l * 52)}%, var(--line2))`;
     if (o.frozen && o.frozen.has(k)) { cls.push('frz'); inner = '<span aria-hidden="true">❄</span>'; }
-    if (hTarget(h) > 1 && n && l < 1 && o.check !== false && (!o.num || k === todayKey)) inner = `<span class="hb-n">${n}</span>`;
-    if (o.num && !inner) inner = `<span class="hb-n">${fromKey(k).getDate()}</span>`;
+    if (hTarget(h) > 1 && n && l < 1 && o.check !== false && (!o.num || k === todayKey)) inner = `<span class="hb-n">${n}${o.num ? `<small>/${hTarget(h)}</small>` : ''}</span>`;
+    if (o.num && !inner && k >= h.createdAt) inner = `<span class="hb-n">${fromKey(k).getDate()}</span>`;
     if (!o.tap || !due || fut) return `<i class="${cls.join(' ')}" style="${style}">${inner}</i>`;
     const label = `${h.name}, ${fmt(fromKey(k), { weekday: 'long', month: 'short', day: 'numeric' })}${hTarget(h) > 1 ? `: ${n} of ${hTarget(h)}` : l >= 1 ? ': done' : ''}`;
     return `<button class="${cls.join(' ')}" data-k="${k}" style="${style}" aria-label="${escapeHtml(label)}">${inner}</button>`;
@@ -1266,6 +1269,9 @@
     $('#habitCount').textContent = items.length ? String(items.length) : '';
     if (!items.length) return;
     $$('#habitViews button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === hView)));
+    const lb = $('#habitLayout'), cmp = state.settings.habitsMonth === 'compact';
+    lb.hidden = hView !== 'month'; lb.classList.toggle('compact', cmp);
+    lb.setAttribute('aria-label', cmp ? 'Show large calendars' : 'Show compact calendars with stats');
     const mon = monOf(todayKey), st = items.map(hStats);
     const head = (h, i, right) => `<button class="hb-top" data-open="${i}"><i class="hb-dot" style="background:${HC(h)}"></i><b class="hb-name">${escapeHtml(h.name)}</b>${right}</button>`;
     let html = '';
@@ -1283,9 +1289,18 @@
     } else if (hView === 'month') {
       const min = firstOfMonth(items.reduce((m, h) => (h.createdAt < m ? h.createdAt : m), todayKey)), isNow = hMonth === firstOfMonth(todayKey);
       html += monthNav(hMonth, min);
-      html += `<ol class="hb-months">${items.map((h, i) => {
-        const p = rangePct(h, hMonth, lastOfMonth(hMonth)), tag = isNow && bestMonth(h) ? '<span class="hb-best">BEST MONTH</span>' : `<span class="mono hb-meta">${p == null ? '–' : Math.round(p * 100) + '%'}</span>`;
-        return `<li class="hb-mini" data-i="${i}">${head(h, i, tag)}${daysRow('hb-days sm', isNow)}<div class="hb-cal">${monthHTML(h, hMonth, { cls: 'hb-c', check: false })}</div><span class="mono hb-meta">🔥 ${st[i].cur} · BEST ${st[i].best}</span></li>`;
+      const compact = state.settings.habitsMonth === 'compact';
+      html += `<ol class="hb-list hb-mo${compact ? ' compact' : ''}">${items.map((h, i) => {
+        const s = st[i], p = rangePct(h, hMonth, lastOfMonth(hMonth)), pct = p == null ? '–' : Math.round(p * 100) + '%';
+        const isNew = !s.total, best = isNow && bestMonth(h), o = { tap: true, cls: compact ? 'hb-c' : 'hd-c', frozen: s.frozen, num: !compact, check: !compact };
+        if (!compact) {
+          const meta = isNew ? '<span class="hb-new">NEW</span>' : best ? `<span class="hb-best">BEST MONTH</span><span class="mono hb-meta">🔥 ${s.cur}</span>` : `<span class="mono hb-meta">${pct} · 🔥 ${s.cur}</span>`;
+          return `<li class="hb-card" data-i="${i}">${head(h, i, meta)}${daysRow('hb-days', isNow)}<div class="hd-cal">${monthHTML(h, hMonth, o)}</div></li>`;
+        }
+        const side = isNew
+          ? `<span class="hb-new">NEW</span><b class="hb-big sm">Day ${hDays(h)}</b><span class="hb-side-t">Tap today’s square to start your streak.</span>`
+          : `<b class="hb-big">${pct}</b><span class="mono hb-side-k">OF DUE DAYS</span><span class="hb-side-t">🔥 <b>${s.cur}</b> now</span><span class="hb-side-t muted">Best ${s.best}</span>${best ? '<span class="hb-best">BEST MONTH</span>' : ''}`;
+        return `<li class="hb-card" data-i="${i}">${head(h, i, '')}<div class="hb-split"><div class="hb-calw">${daysRow('hb-days sm', isNow)}<div class="hb-cal">${monthHTML(h, hMonth, o)}</div></div><div class="hb-side">${side}</div></div></li>`;
       }).join('')}</ol>`;
     } else {
       const start = shiftK(mon, -357); let total = 0;
@@ -1299,6 +1314,10 @@
     }
     $('#habitsMain').innerHTML = html;
   }
+  $('#habitLayout').addEventListener('click', () => {
+    state.settings.habitsMonth = state.settings.habitsMonth === 'compact' ? 'large' : 'compact'; save(); renderHabits();
+    toast(state.settings.habitsMonth === 'compact' ? 'Compact month · calendar + stats' : 'Large month calendars');
+  });
   $('#habitViews').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; hView = state.settings.habitsView = b.dataset.v; save(); renderHabits(); });
   $('#habitsMain').addEventListener('click', (e) => {
     const sq = e.target.closest('button[data-k]');

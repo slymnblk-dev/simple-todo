@@ -783,3 +783,32 @@ button.hb-sq:active, button.hd-c:active { transform: scale(.9); }
 .hb-sq.pre, .hd-c.pre, .hb-c.pre { background: var(--line2); opacity: .35; }
 .hb-y.pre { background: var(--line2); opacity: .4; }
 .rc-sq.pre { background: transparent; }
+
+/* habits · month layouts (large = default, compact = calendar + stats) */
+.hb-head-btns { display: flex; gap: 8px; }
+.hb-layout[hidden] { display: none; }
+.hb-layout svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
+.hb-layout .ic-large, .hb-layout.compact .ic-compact { display: none; }
+.hb-layout.compact .ic-large { display: block; }
+.hb-mo .hb-card { gap: 8px; }
+.hb-mo .hb-days { padding: 0; gap: 6px; }
+.hb-mo .hd-cal { gap: 6px; }
+.hb-mo .pre { background: transparent; opacity: 1; border: 0; }
+.hb-mo .pre::after { content: ''; width: 4px; height: 4px; border-radius: 50%; background: var(--line); }
+.hb-new { font-family: var(--mono); font-size: 9.5px; letter-spacing: .05em; padding: 2px 7px; border-radius: 99px; background: var(--chip-won-bg); color: var(--chip-won-text); align-self: flex-start; white-space: nowrap; }
+.hb-mo .hb-best { margin-right: 4px; }
+.hb-split { display: flex; gap: 14px; align-items: flex-start; }
+.hb-calw { flex: 0 0 auto; width: 178px; display: flex; flex-direction: column; gap: 4px; }
+.hb-calw .hb-days.sm { gap: 4px; font-size: 9px; }
+.hb-calw .hb-cal { gap: 4px; }
+.hb-calw .hb-c { border-radius: 5px; }
+button.hb-c { padding: 0; }
+.hb-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding-top: 18px; }
+.hb-big { font-family: var(--display); font-size: 32px; font-weight: 800; line-height: 1; }
+.hb-big.sm { font-size: 22px; margin-top: 4px; }
+.hb-side-k { font-size: 9.5px; color: var(--muted2); }
+.hb-side-t { font-size: 13px; line-height: 1.4; margin-top: 2px; }
+.hb-side-t.muted { color: var(--muted); margin-top: 0; }
+.hb-side .hb-best { align-self: flex-start; margin-top: 4px; }
+@media (max-width: 359px) { .hb-calw { width: 158px; } }
+.hb-n small { font-size: .8em; opacity: .7; }

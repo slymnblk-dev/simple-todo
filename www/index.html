@@ -200,7 +200,10 @@
       <section class="view" id="view-habits" aria-label="Habits" hidden>
         <div class="row-head goals-head">
           <h1 class="h1 big">Habits <span class="mono muted2 g-count-tag" id="habitCount"></span></h1>
+          <span class="hb-head-btns">
+          <button class="g-add hb-layout" id="habitLayout" aria-label="Show compact calendars with stats" hidden><svg class="ic-compact" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h4v4H3z M3 15h4v4H3z M11 6h10 M11 9h6 M11 16h10 M11 19h6"/></svg><svg class="ic-large" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z"/></svg></button>
           <button class="g-add" id="habitAdd" aria-label="Add a habit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+          </span>
         </div>
         <section class="panel goals-empty" id="habitsEmpty" hidden>
           <svg viewBox="0 0 120 80" aria-hidden="true"><g class="hb-empty-grid"><rect x="14" y="30" width="12" height="12" rx="3"/><rect x="28" y="30" width="12" height="12" rx="3"/><rect x="42" y="30" width="12" height="12" rx="3" class="on"/><rect x="56" y="30" width="12" height="12" rx="3" class="on"/><rect x="70" y="30" width="12" height="12" rx="3" class="on"/><rect x="84" y="30" width="12" height="12" rx="3"/><rect x="98" y="30" width="12" height="12" rx="3" class="on"/></g></svg>
@@ -313,6 +316,13 @@
             <div class="set-row">
               <div><span class="set-name">Habits tab</span><span class="set-sub">Track things you repeat, with a week, month and year view.</span></div>
               <button class="switch" role="switch" data-key="habits" aria-label="Habits tab"><span></span></button>
+            </div>
+            <div class="set-row" id="habitMonthRow">
+              <div><span class="set-name">Month layout</span><span class="set-sub">Large calendars, or compact with stats.</span></div>
+              <div class="mini-seg" role="radiogroup" aria-label="Month layout" id="habitMonths">
+                <button role="radio" data-m="large">Large</button>
+                <button role="radio" data-m="compact">Compact</button>
+              </div>
             </div>
           </section>
 
