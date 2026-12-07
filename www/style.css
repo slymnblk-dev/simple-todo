@@ -671,7 +671,6 @@ svg { display: block; }
 .hb-sq, .hd-c, .hb-c, .hb-y, .rc-sq { aspect-ratio: 1; border-radius: 10px; background: var(--line2); display: grid; place-items: center; color: #fff; font-style: normal; box-sizing: border-box; transition: background-color .25s, transform .15s; }
 .hb-sq svg, .hd-c svg { width: 55%; height: 55%; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .hb-sq.nd, .hd-c.nd, .hb-c.nd { background: transparent; border: 1.5px dashed var(--line); }
-.hb-y.nd { background: var(--line2); opacity: .4; }
 .rc-sq.nd { background: transparent; }
 .hb-sq.today, .hd-c.today { box-shadow: 0 0 0 2px var(--amber); }
 .hb-sq.fut, .hd-c.fut { opacity: .45; }
@@ -774,3 +773,13 @@ button.hb-sq:active, button.hd-c:active { transform: scale(.9); }
 .rc-stats .mono { font-size: 10px; color: #A9B8AC; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rc-tip { margin: 0; font-size: 14px; line-height: 1.45; color: #C9D3C6; }
 .rc-btn { height: 50px; border-radius: 16px; background: #E9A23B; color: #17261D; font-weight: 700; font-size: 15px; }
+
+/* habits · whole-month calendar */
+.hb-mnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hb-mnav b { font-family: var(--display); font-size: 18px; font-weight: 700; }
+.hb-mnav .month-nav:disabled { opacity: .3; }
+.hd-grid .hb-mnav { margin-bottom: 4px; }
+.hb-c.out, .hd-c.out { background: transparent; border: 0; box-shadow: none; }
+.hb-sq.pre, .hd-c.pre, .hb-c.pre { background: var(--line2); opacity: .35; }
+.hb-y.pre { background: var(--line2); opacity: .4; }
+.rc-sq.pre { background: transparent; }

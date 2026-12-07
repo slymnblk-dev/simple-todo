@@ -1234,7 +1234,8 @@
     let style = '', inner = '';
     if (k === todayKey) cls.push('today');
     if (fut) cls.push('fut');
-    if (!due) cls.push('nd');
+    if (k < h.createdAt) cls.push('pre');
+    else if (!due) cls.push('nd');
     else if (l >= 1) { style = `background:${c}`; inner = o.check === false ? '' : CHK; cls.push('done'); }
     else if (l > 0) style = `background:color-mix(in srgb, ${c} ${Math.round(28 + l * 52)}%, var(--line2))`;
     if (o.frozen && o.frozen.has(k)) { cls.push('frz'); inner = '<span aria-hidden="true">❄</span>'; }
@@ -1244,12 +1245,20 @@
     const label = `${h.name}, ${fmt(fromKey(k), { weekday: 'long', month: 'short', day: 'numeric' })}${hTarget(h) > 1 ? `: ${n} of ${hTarget(h)}` : l >= 1 ? ': done' : ''}`;
     return `<button class="${cls.join(' ')}" data-k="${k}" style="${style}" aria-label="${escapeHtml(label)}">${inner}</button>`;
   }
-  const calHTML = (h, start, o) => { let s = ''; for (let i = 0; i < 35; i++) s += sqHTML(h, shiftK(start, i), o); return s; };
+  // Whole calendar month, Mon–Sun rows; days of other months are blank spacers
+  function monthHTML(h, first, o) {
+    const last = lastOfMonth(first), end = shiftK(monOf(last), 6); let s = '';
+    for (let k = monOf(first); k <= end; k = shiftK(k, 1)) s += k < first || k > last ? `<i class="${o.cls} out" aria-hidden="true"></i>` : sqHTML(h, k, o);
+    return s;
+  }
+  const stepMonth = (first, d) => { const f = fromKey(first); return keyOf(new Date(f.getFullYear(), f.getMonth() + d, 1)); };
+  const CHEV = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d < 0 ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'}"/></svg>`;
+  const monthNav = (first, min) => `<div class="hb-mnav"><button class="month-nav" data-m="-1" aria-label="Previous month"${first <= min ? ' disabled' : ''}>${CHEV(-1)}</button><b>${fmt(fromKey(first), { month: 'long', year: 'numeric' })}</b><button class="month-nav" data-m="1" aria-label="Next month"${first >= firstOfMonth(todayKey) ? ' disabled' : ''}>${CHEV(1)}</button></div>`;
   const yearHTML = (h) => { const start = shiftK(monOf(todayKey), -357); let s = ''; for (let i = 0; i < 364; i++) s += sqHTML(h, shiftK(start, i), { cls: 'hb-y', check: false }); return `<div class="hb-year">${s}</div>`; };
   const hDays = (h) => Math.round((fromKey(todayKey) - fromKey(h.createdAt)) / 864e5) + 1;
-  const daysRow = (cls = 'hb-days') => `<div class="${cls} mono" aria-hidden="true">${WD.map((d, i) => `<span${i === dow(todayKey) ? ' class="now"' : ''}>${d}</span>`).join('')}</div>`;
+  const daysRow = (cls = 'hb-days', hl = true) => `<div class="${cls} mono" aria-hidden="true">${WD.map((d, i) => `<span${hl && i === dow(todayKey) ? ' class="now"' : ''}>${d}</span>`).join('')}</div>`;
 
-  let hView = state.settings.habitsView || 'week';
+  let hView = state.settings.habitsView || 'week', hMonth = firstOfMonth(todayKey);
   function renderHabits() {
     const items = state.habits.items;
     $('#habitsEmpty').hidden = items.length > 0;
@@ -1263,7 +1272,8 @@
     if (hView === 'week') {
       const sc = weekScore(mon, todayKey), last = weekScore(shiftK(mon, -7), shiftK(mon, -1)), diff = sc.pct - last.pct;
       const sub = diff >= 1 && last.due ? `<em class="up">▲ ${diff}% vs last week</em>` : last.due ? `<em>Last week: ${last.pct}%</em>` : '<em>Your first week</em>';
-      html += `<div class="hb-score"><b>${sc.pct}%</b><span class="hb-score-t">this week<br>${sub}</span><span class="mono">${pl(sc.checks, 'CHECK-IN')}</span><button class="hb-recap" id="hbRecap" aria-label="Week recap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7 M9 7h8v8"/></svg></button></div>`;
+      const fresh = !sc.due;
+      html += `<div class="hb-score"><b>${fresh ? '—' : sc.pct + '%'}</b><span class="hb-score-t">this week<br>${fresh ? '<em>New week · let’s go</em>' : sub}</span><span class="mono">${pl(sc.checks, 'CHECK-IN')}</span><button class="hb-recap" id="hbRecap" aria-label="Week recap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7 M9 7h8v8"/></svg></button></div>`;
       html += daysRow();
       html += `<ol class="hb-list">${items.map((h, i) => {
         const s = st[i], meta = isWeekly(h) ? `${weekDone(h, mon)}/${h.freq.n} · 🔥 ${s.cur}` : `🔥 ${s.cur}`;
@@ -1271,11 +1281,11 @@
         return `<li class="hb-card" data-i="${i}">${head(h, i, `<span class="mono hb-meta">${meta}</span>`)}<div class="hb-week">${sq}</div></li>`;
       }).join('')}</ol>`;
     } else if (hView === 'month') {
-      const start = shiftK(mon, -28);
-      html += `<p class="mono hb-sub">${fmt(fromKey(start), { month: 'short', day: 'numeric' }).toUpperCase()} – ${fmt(fromKey(shiftK(mon, 6)), { month: 'short', day: 'numeric' }).toUpperCase()}</p>`;
+      const min = firstOfMonth(items.reduce((m, h) => (h.createdAt < m ? h.createdAt : m), todayKey)), isNow = hMonth === firstOfMonth(todayKey);
+      html += monthNav(hMonth, min);
       html += `<ol class="hb-months">${items.map((h, i) => {
-        const p = rangePct(h, start, todayKey), tag = bestMonth(h) ? '<span class="hb-best">BEST MONTH</span>' : `<span class="mono hb-meta">${p == null ? '–' : Math.round(p * 100) + '%'}</span>`;
-        return `<li class="hb-mini" data-i="${i}">${head(h, i, tag)}${daysRow('hb-days sm')}<div class="hb-cal">${calHTML(h, start, { cls: 'hb-c', check: false })}</div><span class="mono hb-meta">🔥 ${st[i].cur} · BEST ${st[i].best}</span></li>`;
+        const p = rangePct(h, hMonth, lastOfMonth(hMonth)), tag = isNow && bestMonth(h) ? '<span class="hb-best">BEST MONTH</span>' : `<span class="mono hb-meta">${p == null ? '–' : Math.round(p * 100) + '%'}</span>`;
+        return `<li class="hb-mini" data-i="${i}">${head(h, i, tag)}${daysRow('hb-days sm', isNow)}<div class="hb-cal">${monthHTML(h, hMonth, { cls: 'hb-c', check: false })}</div><span class="mono hb-meta">🔥 ${st[i].cur} · BEST ${st[i].best}</span></li>`;
       }).join('')}</ol>`;
     } else {
       const start = shiftK(mon, -357); let total = 0;
@@ -1294,11 +1304,12 @@
     const sq = e.target.closest('button[data-k]');
     if (sq) { const li = sq.closest('[data-i]'); logHabit(state.habits.items[+li.dataset.i], sq.dataset.k, sq); return; }
     const op = e.target.closest('[data-open]'); if (op) { openHabitDetail(+op.dataset.open); return; }
-    if (e.target.closest('#hbRecap')) showRecap(monOf(todayKey));
+    if (e.target.closest('#hbRecap')) { showRecap(monOf(todayKey)); return; }
+    const mb = e.target.closest('.hb-mnav button'); if (mb && !mb.disabled) { hMonth = stepMonth(hMonth, +mb.dataset.m); renderHabits(); $(`#habitsMain .hb-mnav [data-m="${mb.dataset.m}"]`)?.focus(); }
   });
 
   function logHabit(h, k, el) {
-    const before = hStats(h), t = hTarget(h), c = h.log[k] || 0;
+    const before = hStats(h), t = hTarget(h), c = h.log[k] || 0, hadFocus = el && el === document.activeElement, inDetail = el && !!el.closest('#hdBody');
     const n = k === todayKey && t > 1 ? (c >= t ? 0 : c + 1) : c >= t ? 0 : t;
     if (n) h.log[k] = n; else delete h.log[k];
     save();
@@ -1309,22 +1320,27 @@
         toast(`🏅 ${after.cur}-${after.weekly ? 'week' : 'day'} badge · ${h.name}`);
       } else { tone(659.25, 0, 0.9, 0.08); buzz(12); }
     } else if (n > c) { tone(523.25, 0, 0.5, 0.06); buzz(8); }
+    else if (c >= t && !n) toast(`Cleared · ${h.name}`, () => { h.log[k] = c; save(); renderHabits(); if (!$('#habitDetail').hidden) renderDetail(); });
     renderHabits();
     if (!$('#habitDetail').hidden) renderDetail();
-    const again = el && el.closest('#hdBody') ? $(`#hdBody button[data-k="${k}"]`) : $(`#habitsMain [data-i="${state.habits.items.indexOf(h)}"] button[data-k="${k}"]`);
-    if (again && el === document.activeElement) again.focus();
+    const again = inDetail ? $(`#hdBody button[data-k="${k}"]`) : $(`#habitsMain [data-i="${state.habits.items.indexOf(h)}"] button[data-k="${k}"]`);
+    if (again && hadFocus) again.focus();
     if (again && !reduced && n > c) { again.classList.add('pop'); }
   }
 
   /* ───── Habit detail ───── */
-  let hdI = -1, hdView = 'month';
+  let hdI = -1, hdView = 'month', hdMonth = firstOfMonth(todayKey), hdOpener = null, hsOpener = null;
+  // put focus back on the habit (the list re-renders, so fall back to its row)
+  const refocus = (el, i) => { if (el && el.isConnected) el.focus(); else if (i >= 0) $(`#habitsMain [data-open="${i}"]`)?.focus(); };
   function openHabitDetail(i) {
+    hdOpener = document.activeElement;
+    if (i !== hdI) hdMonth = firstOfMonth(todayKey);
     hdI = i; renderDetail();
     const w = $('#habitDetail'); w.classList.remove('out'); w.hidden = false;
     $('.sheet', w).scrollTop = 0;
     setTimeout(() => $('#hdBack').focus(), 60);
   }
-  function closeHabitDetail() { const w = $('#habitDetail'); w.classList.add('out'); setTimeout(() => (w.hidden = true), 240); hdI = -1; }
+  function closeHabitDetail() { const w = $('#habitDetail'), i = hdI; w.classList.add('out'); setTimeout(() => (w.hidden = true), 240); refocus(hdOpener, i); }
   function renderDetail() {
     const h = state.habits.items[hdI]; if (!h) return;
     const s = hStats(h), unit = s.weekly ? 'week' : 'day', list = s.weekly ? WBADGES : BADGES, mon = monOf(todayKey);
@@ -1332,21 +1348,23 @@
     $('#hdTitle').textContent = h.name;
     let grid;
     if (hdView === 'week') { let q = ''; for (let d = 0; d < 7; d++) q += sqHTML(h, shiftK(mon, d), { tap: true, cls: 'hd-c', frozen: s.frozen, num: true }); grid = daysRow('hb-days') + `<div class="hd-cal">${q}</div>`; }
-    else if (hdView === 'month') grid = daysRow('hb-days') + `<div class="hd-cal">${calHTML(h, shiftK(mon, -28), { tap: true, cls: 'hd-c', frozen: s.frozen, num: true })}</div>`;
+    else if (hdView === 'month') grid = monthNav(hdMonth, firstOfMonth(h.createdAt)) + daysRow('hb-days', hdMonth === firstOfMonth(todayKey)) + `<div class="hd-cal">${monthHTML(h, hdMonth, { tap: true, cls: 'hd-c', frozen: s.frozen, num: true })}</div>`;
     else grid = hDays(h) < 28 ? `<p class="hb-soon">The year view fills in after 4 weeks. ${pl(hDays(h), 'day')} so far.</p>` : yearHTML(h);
     const pb = s.cur > 2 && s.cur === s.best;
-    const mp = rangePct(h, firstOfMonth(todayKey), todayKey);
+    const mFirst = hdView === 'month' ? hdMonth : firstOfMonth(todayKey), mp = rangePct(h, mFirst, lastOfMonth(mFirst));
+    const mLabel = mFirst === firstOfMonth(todayKey) ? 'THIS MONTH' : fmt(fromKey(mFirst), { month: 'short', year: 'numeric' }).toUpperCase();
     const badge = (b) => { const st = b <= s.best ? 'got' : b === next ? 'next' : 'lock'; return `<div class="hd-b ${st}"><b>${st === 'lock' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3 M5 11h14v10H5z"/></svg>' : b}</b><span class="mono">${st === 'next' ? `${b - s.cur} TO GO` : b === 66 && !s.weekly ? 'HABIT!' : pl(b, unit.toUpperCase())}</span><span class="sr-only">${st === 'got' ? ' earned' : st === 'lock' ? ' locked' : ''}</span></div>`; };
     $('#hdBody').innerHTML = `
       <div class="hd-hero"><span class="hd-flame" aria-hidden="true">🔥</span><div><b>${s.cur}</b> <span>${s.cur === 1 ? unit : unit + 's'} in a row</span><div class="mono">${pb ? 'NEW PERSONAL BEST ✦' : `BEST ${s.best} · ${freqText(h)}`}</div></div></div>
       <div class="mini-seg hb-seg" role="radiogroup" aria-label="Detail view" id="hdViews">${['week', 'month', 'year'].map((v) => `<button role="radio" data-v="${v}" aria-checked="${v === hdView}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div>
       <div class="hd-grid panel">${grid}</div>
-      <div class="hd-stats"><div class="${s.cur === s.best && s.best ? 'hi' : ''}"><b>${s.best}</b><span class="mono">BEST STREAK</span></div><div><b>${mp == null ? '–' : Math.round(mp * 100) + '%'}</b><span class="mono">THIS MONTH</span></div><div><b>${s.total}</b><span class="mono">ALL TIME</span></div></div>
+      <div class="hd-stats"><div class="${s.cur === s.best && s.best ? 'hi' : ''}"><b>${s.best}</b><span class="mono">BEST STREAK</span></div><div><b>${mp == null ? '–' : Math.round(mp * 100) + '%'}</b><span class="mono">${mLabel}</span></div><div><b>${s.total}</b><span class="mono">ALL TIME</span></div></div>
       ${next ? `<div class="hd-next panel"><div><b>Next: ${next}-${unit} badge</b><span class="mono">${next - s.cur} TO GO</span></div><i><i style="width:${Math.min(100, Math.round((s.cur / next) * 100))}%"></i></i></div>` : ''}
       <section class="panel hd-badges" aria-label="Badges"><div class="hd-bh"><span class="mono">STREAK BADGES</span><span class="mono hd-got">${got} OF ${list.length}</span></div><div class="hd-ladder">${list.map(badge).join('')}</div></section>
       ${s.weekly ? '' : `<div class="hd-freeze"><span class="hd-snow" aria-hidden="true">❄</span><span><b>${s.freezes ? pl(s.freezes, 'streak freeze') + ' left.' : s.frozen.size ? 'No freezes left right now.' : 'No streak freezes yet.'}</b> You earn one every 2 weeks (hold up to 2). A freeze covers a missed day so the streak lives on.${s.frozen.size ? ` ${pl(s.frozen.size, 'day')} saved so far.` : ''}</span></div>`}`;
   }
   $('#hdBody').addEventListener('click', (e) => {
+    const mb = e.target.closest('.hb-mnav button'); if (mb) { if (!mb.disabled) { hdMonth = stepMonth(hdMonth, +mb.dataset.m); renderDetail(); $(`#hdBody .hb-mnav [data-m="${mb.dataset.m}"]`)?.focus(); } return; }
     const v = e.target.closest('#hdViews button'); if (v) { hdView = v.dataset.v; renderDetail(); $(`#hdViews [data-v="${hdView}"]`).focus(); return; }
     const sq = e.target.closest('button[data-k]'); if (sq) logHabit(state.habits.items[hdI], sq.dataset.k, sq);
   });
@@ -1357,7 +1375,7 @@
   /* ───── Add / edit habit sheet ───── */
   let hEdit = -1, hDraft = null;
   function openHabitSheet(i) {
-    hEdit = i;
+    hEdit = i; hsOpener = document.activeElement;
     const h = i >= 0 ? state.habits.items[i] : null;
     hDraft = h ? { freq: { type: h.freq.type, n: h.freq.n || 5, days: (h.freq.days || []).slice() }, color: h.color } : { freq: { type: 'daily', n: 5, days: [] }, color: Object.keys(HCOL)[state.habits.items.length % 5] };
     if (!hDraft.freq.days.length) hDraft.freq.days = [0, 2, 4];
@@ -1380,7 +1398,7 @@
     $$('#hsDays button').forEach((b) => b.setAttribute('aria-pressed', String(f.days.includes(+b.dataset.d))));
     $$('#hsColors button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.color === hDraft.color)));
   }
-  function closeHabitSheet() { const s = $('#habitSheet'); s.classList.add('out'); setTimeout(() => (s.hidden = true), 240); }
+  function closeHabitSheet() { const s = $('#habitSheet'); s.classList.add('out'); setTimeout(() => (s.hidden = true), 240); refocus(hsOpener, -1); }
   $('#hsFreq').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; hDraft.freq.type = b.dataset.f; syncHabitSheet(); });
   $('#hsWeekly').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; hDraft.freq.n = Math.max(1, Math.min(6, hDraft.freq.n + +b.dataset.step)); syncHabitSheet(); });
   $('#hsDays').addEventListener('click', (e) => {
@@ -1397,7 +1415,16 @@
     if (hDraft.freq.type === 'days' && !hDraft.freq.days.length) { err.textContent = 'Pick at least one day.'; err.hidden = false; return; }
     const target = Math.max(1, Math.min(99, parseInt($('#hsTarget').value, 10) || 1));
     const freq = { type: hDraft.freq.type, n: hDraft.freq.n, days: hDraft.freq.type === 'days' ? hDraft.freq.days : [] };
-    if (hEdit >= 0) Object.assign(state.habits.items[hEdit], { name, freq, target, color: hDraft.color });
+    if (hEdit >= 0) {
+      const h = state.habits.items[hEdit], old = hTarget(h);
+      if (old !== target) for (const k in h.log) { // keep done days done, partial days partial
+        const v = h.log[k];
+        if (v >= old) h.log[k] = target;
+        else if (target === 1) delete h.log[k];
+        else h.log[k] = Math.max(1, Math.min(target - 1, Math.round((v * target) / old)));
+      }
+      Object.assign(h, { name, freq, target, color: hDraft.color });
+    }
     else state.habits.items.push({ id: Date.now().toString(36), name, color: hDraft.color, freq, target, createdAt: todayKey, log: {} });
     save(); closeHabitSheet(); renderHabits();
     if (!$('#habitDetail').hidden) renderDetail();
@@ -1442,7 +1469,7 @@
       <span class="mono rc-k">${isNow ? 'THIS WEEK SO FAR' : 'YOUR WEEK'} · ${range}</span>
       <h2 class="rc-title" id="rcTitle">${isNow ? `${sc.pct}% so far 🌱` : title}</h2>
       <div class="rc-rows">${rows}</div>
-      <div class="rc-stats"><div><b>${sc.checks}</b><span class="mono">CHECK-INS</span></div>${prev.due && diff > 0 ? `<div><b class="up">+${diff}%</b><span class="mono">VS LAST WEEK</span></div>` : `<div><b>${sc.pct}%</b><span class="mono">OF DUE DONE</span></div>`}<div><b>🔥${top ? top.s.cur : 0}</b><span class="mono">${top ? escapeHtml(top.h.name.toUpperCase()) : ''}</span></div></div>
+      <div class="rc-stats"><div><b>${sc.checks}</b><span class="mono">CHECK-INS</span></div>${prev.due && diff > 0 ? `<div><b class="up">+${diff}%</b><span class="mono">VS LAST WEEK</span></div>` : `<div><b>${sc.pct}%</b><span class="mono">OF DUE DONE</span></div>`}<div><b>🔥${top ? top.s.cur : 0}</b><span class="mono">${top ? escapeHtml(top.h.name.toUpperCase()) + (top.s.weekly ? ' · WEEKS' : '') : ''}</span></div></div>
       <p class="rc-tip">${tip}</p>
       <button class="rc-btn" id="rcClose">${isNow ? 'Back to habits' : 'Start next week'}</button>`;
     const w = $('#recap'); w.classList.remove('out'); w.hidden = false;
@@ -1480,7 +1507,7 @@
   /* ───────── Day rollover ───────── */
   function checkDay() {
     const k = keyOf(new Date());
-    if (k !== todayKey) { todayKey = k; resetGardenSel(); setTab(tab); }
+    if (k !== todayKey) { todayKey = k; resetGardenSel(); hMonth = hdMonth = firstOfMonth(k); setTab(tab); if (!$('#habitDetail').hidden) renderDetail(); }
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDay(); });
   setInterval(checkDay, 30e3);
