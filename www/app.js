@@ -1208,17 +1208,18 @@
     }
     return due ? got / due : null;
   }
-  function weekScore(mon, upto) {
+  // full: score against the whole week (every due day, whole weekly target); otherwise pace up to `upto`
+  function weekScore(mon, upto, full = false) {
     let got = 0, due = 0, checks = 0;
     for (const h of state.habits.items) {
       if (shiftK(mon, 6) < h.createdAt) continue;
       if (isWeekly(h)) {
-        const d = weekDone(h, mon), part = Math.min(h.freq.n, Math.max(d, Math.round(h.freq.n * (Math.min(6, Math.round((fromKey(upto) - fromKey(mon)) / 864e5)) + 1) / 7)));
+        const d = weekDone(h, mon), part = full ? h.freq.n : Math.min(h.freq.n, Math.max(d, Math.round(h.freq.n * (Math.min(6, Math.round((fromKey(upto) - fromKey(mon)) / 864e5)) + 1) / 7)));
         got += Math.min(d, h.freq.n); due += part; checks += d; continue;
       }
       for (let i = 0; i < 7; i++) {
-        const k = shiftK(mon, i); if (k > upto || !hDue(h, k)) continue;
-        const l = hLvl(h, k); if (k === todayKey && !l) continue;
+        const k = shiftK(mon, i); if ((!full && k > upto) || !hDue(h, k)) continue;
+        const l = hLvl(h, k); if (!full && k === todayKey && !l) continue;
         got += l; due++; if (l >= 1) checks++;
       }
     }
@@ -1293,10 +1294,12 @@
     if (hView === 'week') {
       const isNow = hWeek === mon, wEnd = shiftK(hWeek, 6), upto = isNow ? todayKey : wEnd;
       html += navBar('data-w', weekLabel(hWeek), hWeek <= monOf(minK), isNow, 'week');
-      const sc = weekScore(hWeek, upto), last = weekScore(shiftK(hWeek, -7), shiftK(hWeek, -1)), diff = sc.pct - last.pct;
-      const sub = diff >= 1 && last.due ? `<em class="up">▲ ${diff}% vs last week</em>` : last.due ? `<em>Last week: ${last.pct}%</em>` : '<em>Your first week</em>';
-      const fresh = !sc.due;
-      html += `<div class="hb-score"><b>${fresh ? '—' : sc.pct + '%'}</b><span class="hb-score-t">${isNow ? 'this week' : 'that week'}<br>${fresh ? `<em>${isNow ? 'New week · let’s go' : 'Nothing due'}</em>` : sub}</span><span class="mono">${pl(sc.checks, 'CHECK-IN')}</span><button class="hb-recap" id="hbRecap" aria-label="Week recap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7 M9 7h8v8"/></svg></button></div>`;
+      // big % = progress toward the whole week (matches the cards); pace is only a hint line
+      const sc = weekScore(hWeek, wEnd, true), pace = weekScore(hWeek, upto), last = weekScore(shiftK(hWeek, -7), shiftK(hWeek, -1), true), diff = sc.pct - last.pct;
+      const vs = !isNow && diff >= 1 && last.due ? `<em class="up">▲ ${diff}% vs week before</em>` : last.due ? `<em>Last week: ${last.pct}%</em>` : '<em>First week</em>';
+      const sub = isNow && pace.due && pace.pct >= 100 ? '<em class="up">On track ✓</em>' : vs;
+      const fresh = !sc.due || (isNow && !pace.due);
+      html += `<div class="hb-score"><b>${fresh ? '—' : sc.pct + '%'}</b><span class="hb-score-t">${isNow ? 'of this week' : 'of that week'}<br>${fresh ? `<em>${sc.due ? 'New week · let’s go' : 'Nothing due'}</em>` : sub}</span><span class="mono">${pl(sc.checks, 'CHECK-IN')}</span><button class="hb-recap" id="hbRecap" aria-label="Week recap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7 M9 7h8v8"/></svg></button></div>`;
       html += `<ol class="hb-list hb-mo">${items.map((h, i) => {
         const s = st[i]; let sq = '', done = 0, due = 0;
         for (let d = 0; d < 7; d++) { const k = shiftK(hWeek, d); sq += sqHTML(h, k, { tap: true, cls: 'hd-c', frozen: s.frozen, num: true }); if (hDue(h, k)) { due++; if (hDone(h, k)) done++; } }
