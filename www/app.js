@@ -427,14 +427,15 @@
     const grid = $('#monthGrid'); grid.innerHTML = '';
     for (let i = 0; i < lead; i++) { const b = document.createElement('span'); b.className = 'day blank'; grid.appendChild(b); }
     let won = 0, past = 0;
+    const firstKey = Object.keys(state.days).filter((k) => doneCount(state.days[k]) || state.days[k].items.some((x) => x.t.trim())).sort()[0] || todayKey;
     for (let d = 1; d <= daysIn; d++) {
       const date = new Date(y, m, d), key = keyOf(date), k = doneCount(state.days[key]);
       const b = document.createElement('button');
       b.textContent = d;
       if (date > t) { b.className = 'day future'; b.disabled = true; b.setAttribute('aria-label', `${fmt(date, { month: 'long', day: 'numeric' })}: upcoming`); }
       else {
-        if (date < t || k === 3) { past++; if (k === 3) won++; }
-        b.className = 'day' + (k === 3 ? ' won' : k > 0 ? ` p${k}` : '') + (key === todayKey ? ' today' : '');
+        if ((date < t || k === 3) && key >= firstKey) { past++; if (k === 3) won++; }
+        b.className = 'day' + (k === 3 ? ' won' : k > 0 ? ` p${k}` : '') + (key === todayKey ? ' today' : '') + (key < firstKey ? ' before' : '');
         if (k === 1 || k === 2) b.style.setProperty('--p', `${Math.round((k / 3) * 100)}%`);
         b.setAttribute('aria-pressed', String(key === selKey));
         const bn = k === 3 ? bonusDone(state.days[key]) : 0;
@@ -445,10 +446,8 @@
       grid.appendChild(b);
     }
     $('#monthStat').textContent = past ? `${won} OF ${past} WON` : 'NOTHING YET';
-    const firstKey = Object.keys(state.days).sort()[0];
-    const firstMonth = firstKey ? new Date(fromKey(firstKey).getFullYear(), fromKey(firstKey).getMonth(), 1) : first;
-    const oldest = addDays(t, -(HISTORY_DAYS - 1)), oldestMonth = new Date(oldest.getFullYear(), oldest.getMonth(), 1);
-    $('#monthPrev').disabled = first <= (firstMonth > oldestMonth ? firstMonth : oldestMonth);
+    // browse back to the first month you used the app (older days stay visible; History keeps 90 days)
+    $('#monthPrev').disabled = first <= new Date(fromKey(firstKey).getFullYear(), fromKey(firstKey).getMonth(), 1);
     $('#monthNext').disabled = y === t.getFullYear() && m === t.getMonth();
 
   }
@@ -489,9 +488,11 @@
   function openHistoryDay(key) {
     const t = fromKey(todayKey);
     if (fromKey(key) < addDays(t, -(HISTORY_DAYS - 1))) { toast('History keeps the last 90 days'); return; }
+    const day = state.days[key];
+    if (!(day && day.items.some((x) => x.t.trim()))) { toast(key === todayKey ? 'Name today’s three first' : 'Nothing planted that day'); return; }
     setTab('profile'); setProfileTab('history');
     const el = document.getElementById('h-' + key);
-    if (!el) { toast('Nothing planted that day'); return; }
+    if (!el) return;
     requestAnimationFrame(() => {
       el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
       el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');

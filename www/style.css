@@ -200,6 +200,7 @@ svg { display: block; }
 .day.won { background: var(--forest); border-color: var(--forest); color: var(--on-forest); }
 .day.p1, .day.p2 { position: relative; isolation: isolate; border: 0; color: var(--ink); background: conic-gradient(var(--forest) 0 var(--p), var(--line2) 0); }
 .day.p1::before, .day.p2::before { content: ""; position: absolute; inset: 3.5px; border-radius: 50%; background: var(--surface); z-index: -1; }
+.day.before { border-color: transparent; opacity: .5; }
 .day.future { border: 1.5px dashed var(--line); color: var(--dash); }
 .day.blank { visibility: hidden; }
 .day.today { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--amber); }
