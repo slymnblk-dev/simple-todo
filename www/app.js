@@ -72,7 +72,11 @@
       await ln.cancel({ notifications: [{ id: 1 }, { id: 2 }] }).catch(() => {});
       if (!state.settings.morning && !state.settings.evening) return;
       const perm = await ln.requestPermissions();
-      if (perm.display !== 'granted') { toast('Allow notifications to get reminders'); return; }
+      if (perm.display !== 'granted') { // don't leave a switch on that can't deliver anything
+        state.settings.morning = state.settings.evening = false; save(); if (tab === 'profile') renderProfile();
+        if (fromUser) toast('Notifications are off for Grow · allow them in Android settings');
+        return;
+      }
       const list = [];
       if (state.settings.morning) {
         const [h, m] = state.settings.time.split(':').map(Number);
@@ -536,8 +540,10 @@
     $$('#goalViews button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.view === (state.settings.goalsView || 'trail'))));
     $$('#times button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.time === state.settings.time)));
     applyTheme();
+    if (!$('#history').hidden) renderHistory(); // keeps "Today / Yesterday" right after midnight
   }
   $('#nameInput').addEventListener('input', (e) => { state.name = e.target.value; save(); renderProfile(); });
+  $('#nameInput').addEventListener('change', (e) => { state.name = e.target.value.replace(/\s+/g, ' ').trim(); e.target.value = state.name; save(); });
   function setProfileTab(t) {
     $('#tabOverview').setAttribute('aria-selected', String(t === 'overview'));
     $('#tabHistory').setAttribute('aria-selected', String(t === 'history'));
