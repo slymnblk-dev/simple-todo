@@ -1346,7 +1346,7 @@
     const sq = e.target.closest('button[data-k]');
     if (sq) { const li = sq.closest('[data-i]'); logHabit(state.habits.items[+li.dataset.i], sq.dataset.k, sq); return; }
     const op = e.target.closest('[data-open]'); if (op) { openHabitDetail(+op.dataset.open); return; }
-    if (e.target.closest('#hbRecap')) { showRecap(monOf(todayKey)); return; }
+    if (e.target.closest('#hbRecap')) { showRecap(hWeek); return; }
     const yr = e.target.closest('.hb-yr-row'); if (yr) { if (!yr.disabled) { hMonth = yr.dataset.month; hView = state.settings.habitsView = 'month'; save(); renderHabits(); $('#habitsMain .hb-mnav b')?.scrollIntoView({ block: 'nearest' }); } return; }
     const mb = e.target.closest('.hb-mnav button'); if (!mb || mb.disabled) return;
     const [a, v] = mb.dataset.w ? ['w', +mb.dataset.w] : mb.dataset.y ? ['y', +mb.dataset.y] : ['m', +mb.dataset.m];
@@ -1375,12 +1375,12 @@
   }
 
   /* ───── Habit detail ───── */
-  let hdI = -1, hdView = 'month', hdMonth = firstOfMonth(todayKey), hdOpener = null, hsOpener = null;
+  let hdI = -1, hdView = 'month', hdMonth = firstOfMonth(todayKey), hdWeek = monOf(todayKey), hdYear = fromKey(todayKey).getFullYear(), hdOpener = null, hsOpener = null;
   // put focus back on the habit (the list re-renders, so fall back to its row)
   const refocus = (el, i) => { if (el && el.isConnected) el.focus(); else if (i >= 0) $(`#habitsMain [data-open="${i}"]`)?.focus(); };
   function openHabitDetail(i) {
     hdOpener = document.activeElement;
-    if (i !== hdI) hdMonth = firstOfMonth(todayKey);
+    if (i !== hdI) { hdMonth = firstOfMonth(todayKey); hdWeek = monOf(todayKey); hdYear = fromKey(todayKey).getFullYear(); }
     hdI = i; renderDetail();
     const w = $('#habitDetail'); w.classList.remove('out'); w.hidden = false;
     $('.sheet', w).scrollTop = 0;
@@ -1393,9 +1393,9 @@
     const next = list.find((b) => b > s.best), got = list.filter((b) => b <= s.best).length;
     $('#hdTitle').textContent = h.name;
     let grid;
-    if (hdView === 'week') { let q = ''; for (let d = 0; d < 7; d++) q += sqHTML(h, shiftK(mon, d), { tap: true, cls: 'hd-c', frozen: s.frozen, num: true }); grid = daysRow('hb-days') + `<div class="hd-cal">${q}</div>`; }
+    if (hdView === 'week') { let q = ''; for (let d = 0; d < 7; d++) q += sqHTML(h, shiftK(hdWeek, d), { tap: true, cls: 'hd-c', frozen: s.frozen, num: true }); grid = navBar('data-w', weekLabel(hdWeek), hdWeek <= monOf(h.createdAt), hdWeek >= mon, 'week') + daysRow('hb-days', hdWeek === mon) + `<div class="hd-cal">${q}</div>`; }
     else if (hdView === 'month') grid = monthNav(hdMonth, firstOfMonth(h.createdAt)) + daysRow('hb-days', hdMonth === firstOfMonth(todayKey)) + `<div class="hd-cal">${monthHTML(h, hdMonth, { tap: true, cls: 'hd-c', frozen: s.frozen, num: true })}</div>`;
-    else grid = yearRowsHTML(h, fromKey(todayKey).getFullYear(), s.frozen);
+    else { const yNow = fromKey(todayKey).getFullYear(); grid = navBar('data-y', String(hdYear), hdYear <= +h.createdAt.slice(0, 4), hdYear >= yNow, 'year') + yearRowsHTML(h, hdYear, s.frozen); }
     const pb = s.cur > 2 && s.cur === s.best;
     const mFirst = hdView === 'month' ? hdMonth : firstOfMonth(todayKey), mp = rangePct(h, mFirst, lastOfMonth(mFirst));
     const mLabel = mFirst === firstOfMonth(todayKey) ? 'THIS MONTH' : fmt(fromKey(mFirst), { month: 'short', year: 'numeric' }).toUpperCase();
@@ -1410,7 +1410,13 @@
       ${s.weekly ? '' : `<div class="hd-freeze"><span class="hd-snow" aria-hidden="true">❄</span><span><b>${s.freezes ? pl(s.freezes, 'streak freeze') + ' left.' : s.frozen.size ? 'No freezes left right now.' : 'No streak freezes yet.'}</b> You earn one every 2 weeks (hold up to 2). A freeze covers a missed day so the streak lives on.${s.frozen.size ? ` ${pl(s.frozen.size, 'day')} saved so far.` : ''}</span></div>`}`;
   }
   $('#hdBody').addEventListener('click', (e) => {
-    const mb = e.target.closest('.hb-mnav button'); if (mb) { if (!mb.disabled) { hdMonth = stepMonth(hdMonth, +mb.dataset.m); renderDetail(); $(`#hdBody .hb-mnav [data-m="${mb.dataset.m}"]`)?.focus(); } return; }
+    const mb = e.target.closest('.hb-mnav button');
+    if (mb) {
+      if (mb.disabled) return;
+      const [a, v] = mb.dataset.w ? ['w', +mb.dataset.w] : mb.dataset.y ? ['y', +mb.dataset.y] : ['m', +mb.dataset.m];
+      if (a === 'w') hdWeek = shiftK(hdWeek, 7 * v); else if (a === 'y') hdYear += v; else hdMonth = stepMonth(hdMonth, v);
+      renderDetail(); const nb = $(`#hdBody .hb-mnav [data-${a}="${v}"]`); (nb && !nb.disabled ? nb : $(`#hdBody .hb-mnav [data-${a}="${-v}"]`))?.focus(); return;
+    }
     const yr = e.target.closest('.hb-yr-row'); if (yr) { if (!yr.disabled) { hdMonth = yr.dataset.month; hdView = 'month'; renderDetail(); $('#hdViews [data-v="month"]')?.focus(); } return; }
     const v = e.target.closest('#hdViews button'); if (v) { hdView = v.dataset.v; renderDetail(); $(`#hdViews [data-v="${hdView}"]`).focus(); return; }
     const sq = e.target.closest('button[data-k]'); if (sq) logHabit(state.habits.items[hdI], sq.dataset.k, sq);
@@ -1496,7 +1502,9 @@
   }
   function showRecap(mon) {
     const end = shiftK(mon, 6), upto = end < todayKey ? end : todayKey, items = state.habits.items;
-    const sc = weekScore(mon, upto), prev = weekScore(shiftK(mon, -7), shiftK(mon, -1));
+    const isNow = mon === monOf(todayKey) && !(dow(todayKey) === 6 && new Date().getHours() >= 18);
+    // the week still running is scored against the whole week, same as the Habits score card
+    const sc = weekScore(mon, upto, isNow), prev = weekScore(shiftK(mon, -7), shiftK(mon, -1));
     const prev3 = [1, 2, 3].map((w) => weekScore(shiftK(mon, -7 * w), shiftK(mon, -7 * w + 6))).filter((x) => x.due);
     const title = prev3.length >= 3 && sc.pct > Math.max(...prev3.map((x) => x.pct)) ? 'Best week<br>in a month 🌿' : prev.due && sc.pct > prev.pct ? 'Better than<br>last week 🌱' : 'Another week<br>of showing up 🌿';
     const diff = sc.pct - prev.pct;
@@ -1511,12 +1519,11 @@
     const tip = weak ? `Tip: ${escapeHtml(weak.txt)} Try a different time of day?` : 'Every habit at 80% or more. Keep the rhythm.';
     const rows = items.map((h) => { let q = ''; for (let i = 0; i < 7; i++) q += sqHTML(h, shiftK(mon, i), { cls: 'rc-sq', check: false }); return `<div class="rc-row"><span>${escapeHtml(h.name)}</span><div>${q}</div></div>`; }).join('');
     const range = `${fmt(fromKey(mon), { month: 'short', day: 'numeric' })} – ${fmt(fromKey(end), { month: 'short', day: 'numeric' })}`.toUpperCase();
-    const isNow = mon === monOf(todayKey) && !(dow(todayKey) === 6 && new Date().getHours() >= 18);
     $('#rcBox').innerHTML = `
       <span class="mono rc-k">${isNow ? 'THIS WEEK SO FAR' : 'YOUR WEEK'} · ${range}</span>
-      <h2 class="rc-title" id="rcTitle">${isNow ? `${sc.pct}% so far 🌱` : title}</h2>
+      <h2 class="rc-title" id="rcTitle">${isNow ? `${sc.pct}% of the week 🌱` : title}</h2>
       <div class="rc-rows">${rows}</div>
-      <div class="rc-stats"><div><b>${sc.checks}</b><span class="mono">CHECK-INS</span></div>${prev.due && diff > 0 ? `<div><b class="up">+${diff}%</b><span class="mono">VS LAST WEEK</span></div>` : `<div><b>${sc.pct}%</b><span class="mono">OF DUE DONE</span></div>`}<div><b>🔥${top ? top.s.cur : 0}</b><span class="mono">${top ? escapeHtml(top.h.name.toUpperCase()) + (top.s.weekly ? ' · WEEKS' : '') : ''}</span></div></div>
+      <div class="rc-stats"><div><b>${sc.checks}</b><span class="mono">CHECK-INS</span></div>${!isNow && prev.due && diff > 0 ? `<div><b class="up">+${diff}%</b><span class="mono">VS LAST WEEK</span></div>` : `<div><b>${sc.pct}%</b><span class="mono">${isNow ? 'OF THE WEEK' : 'OF DUE DONE'}</span></div>`}<div><b>🔥${top ? top.s.cur : 0}</b><span class="mono">${top ? escapeHtml(top.h.name.toUpperCase()) + (top.s.weekly ? ' · WEEKS' : '') : ''}</span></div></div>
       <p class="rc-tip">${tip}</p>
       <button class="rc-btn" id="rcClose">${isNow ? 'Back to habits' : 'Start next week'}</button>`;
     const w = $('#recap'); w.classList.remove('out'); w.hidden = false;
@@ -1554,7 +1561,7 @@
   /* ───────── Day rollover ───────── */
   function checkDay() {
     const k = keyOf(new Date());
-    if (k !== todayKey) { todayKey = k; resetGardenSel(); hMonth = hdMonth = firstOfMonth(k); hWeek = monOf(k); hYear = fromKey(k).getFullYear(); setTab(tab); if (!$('#habitDetail').hidden) renderDetail(); }
+    if (k !== todayKey) { todayKey = k; resetGardenSel(); hMonth = hdMonth = firstOfMonth(k); hWeek = hdWeek = monOf(k); hYear = hdYear = fromKey(k).getFullYear(); setTab(tab); if (!$('#habitDetail').hidden) renderDetail(); }
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDay(); });
   setInterval(checkDay, 30e3);
