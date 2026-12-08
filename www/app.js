@@ -287,6 +287,7 @@
     renderToday();
   });
 
+  let winT = 0;
   function toggle(i) {
     const d = ensureToday(), x = d.items[i];
     if (!x.t.trim()) return;
@@ -300,14 +301,16 @@
       else hideToast();
     } else { buzz(6); hideToast(); }
     renderToday({ celebrate: x.d && n === 3 });
-    if (x.d && n === 3) setTimeout(showWin, reduced ? 100 : 1000);
+    clearTimeout(winT);
+    if (x.d && n === 3) winT = setTimeout(showWin, reduced ? 100 : 1000);
   }
 
   /* carry over */
   function carryCandidates() {
     if (!state.settings.carry || state.carryDismissed[todayKey]) return [];
     if (today().items.some((x) => x.t.trim())) return [];
-    const prev = Object.keys(state.days).filter((k) => k < todayKey).sort().pop();
+    // the last earlier day that actually had tasks (a day typed-then-cleared shouldn't block it)
+    const prev = Object.keys(state.days).filter((k) => k < todayKey && state.days[k].items.some((x) => x.t.trim())).sort().pop();
     if (!prev || fromKey(prev) < addDays(fromKey(todayKey), -3)) return [];
     return state.days[prev].items.filter((x) => x.t.trim() && !x.d);
   }
@@ -1568,7 +1571,7 @@
   /* ───────── Day rollover ───────── */
   function checkDay() {
     const k = keyOf(new Date());
-    if (k !== todayKey) { todayKey = k; resetGardenSel(); hMonth = hdMonth = firstOfMonth(k); hWeek = hdWeek = monOf(k); hYear = hdYear = fromKey(k).getFullYear(); setTab(tab); if (!$('#habitDetail').hidden) renderDetail(); }
+    if (k !== todayKey) { if (document.activeElement?.matches('.pri-input')) document.activeElement.blur(); todayKey = k; resetGardenSel(); hMonth = hdMonth = firstOfMonth(k); hWeek = hdWeek = monOf(k); hYear = hdYear = fromKey(k).getFullYear(); setTab(tab); if (!$('#habitDetail').hidden) renderDetail(); }
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDay(); });
   setInterval(checkDay, 30e3);
