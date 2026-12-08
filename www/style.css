@@ -386,7 +386,7 @@ svg { display: block; }
 .trail-done { fill: none; stroke: var(--forest); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 0 1; transition: stroke-dasharray .9s cubic-bezier(.3,.9,.3,1); }
 .trail-dot { fill: var(--surface); stroke: var(--forest); stroke-width: 2.5; }
 .trail-dot.on { fill: var(--forest); stroke: var(--surface); }
-.trail-walker { fill: var(--amber); stroke: var(--surface); stroke-width: 3; transition: cx .9s cubic-bezier(.3,.9,.3,1), cy .9s cubic-bezier(.3,.9,.3,1); }
+.trail-walker { pointer-events: none; fill: var(--amber); stroke: var(--surface); stroke-width: 3; transition: cx .9s cubic-bezier(.3,.9,.3,1), cy .9s cubic-bezier(.3,.9,.3,1); }
 .trail-text { position: absolute; left: 16px; top: 14px; display: flex; flex-direction: column; gap: 2px; max-width: 62%; }
 .trail-text .mono { color: var(--muted2); letter-spacing: .06em; }
 .trail-pct { font-family: var(--display); font-weight: 800; font-size: 40px; line-height: 1; letter-spacing: -.03em; }
@@ -628,6 +628,7 @@ svg { display: block; }
 .trail-camp.sel .tc-glow { opacity: .28; }
 .trail-camp:focus-visible .tc-dot { stroke: var(--ink); }
 .tc-check { fill: none; stroke: var(--on-forest); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.trail-camp.top .tc-dot { r: 7.5; }
 .tc-label { font-family: var(--mono); font-size: 10px; letter-spacing: .05em; font-weight: 500; fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
 /* dialog: name input + extra action */
 .cf-input { min-height: 48px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--field-bg); font-size: 16px; color: var(--ink); outline: 0; width: 100%; box-sizing: border-box; font-family: inherit; margin: 4px 0 8px; }

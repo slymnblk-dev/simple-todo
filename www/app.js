@@ -694,17 +694,21 @@
     const dots = $('#trailDots'); dots.innerHTML = '';
     const ms = g.type === 'checks' ? g.milestones : [];
     if (ms.length > 1) {
-      // One camp at the end of each milestone (the last one is the summit flag)
-      const all = tasksOf(g).length, sel = msSel(g), now = msIndexNow(g);
+      // One camp at the end of each milestone; the last one sits at the summit flag
+      const all = tasksOf(g).length, sel = msSel(g), now = msIndexNow(g), n = ms.length, GAP = 0.1;
       let acc = 0;
+      const fs = ms.map((m, k) => { acc += m.tasks.length; return k === n - 1 ? 1 : all ? acc / all : (k + 1) / n; });
+      // keep camps apart (empty milestones would otherwise stack on one spot) and off the start/summit
+      for (let k = 0; k < n - 1; k++) fs[k] = Math.max(fs[k], k ? fs[k - 1] + GAP : 0.06);
+      for (let k = n - 2; k >= 0; k--) fs[k] = Math.min(fs[k], fs[k + 1] - GAP, 0.9);
       ms.forEach((m, k) => {
-        acc += m.tasks.length;
-        if (k === ms.length - 1) return;
-        const f = Math.min(0.94, Math.max(0.06, all ? acc / all : (k + 1) / ms.length));
-        const q = path.getPointAtLength(len * f), x = q.x.toFixed(1), y = q.y.toFixed(1);
+        const top = k === n - 1, q = path.getPointAtLength(len * Math.max(0.02, fs[k])), x = q.x.toFixed(1), y = q.y.toFixed(1);
         const cls = msDone(m) ? 'done' : k === now ? 'now' : 'todo';
         const name = m.name.length > 14 ? m.name.slice(0, 13) + '…' : m.name;
-        dots.insertAdjacentHTML('beforeend', `<g class="trail-camp ${cls}${k === sel ? ' sel' : ''}" data-k="${k}" role="button" tabindex="0" aria-label="Milestone ${k + 1}: ${escapeHtml(m.name)}"><circle class="tc-hit" cx="${x}" cy="${y}" r="18"/><circle class="tc-glow" cx="${x}" cy="${y}" r="15"/><circle class="tc-dot" cx="${x}" cy="${y}" r="8.5"/>${cls === 'done' ? `<path class="tc-check" d="M${q.x - 3.8} ${q.y + 0.2} l2.8 2.8 l5 -5.6"/>` : ''}${k === sel ? `<text class="tc-label" x="${x}" y="${(q.y + 26).toFixed(1)}" text-anchor="middle">${escapeHtml(name.toUpperCase())}</text>` : ''}</g>`);
+        const label = k !== sel ? '' : top
+          ? `<text class="tc-label" x="${(q.x - 14).toFixed(1)}" y="${(q.y + 4).toFixed(1)}" text-anchor="end">${escapeHtml(name.toUpperCase())}</text>`
+          : `<text class="tc-label" x="${x}" y="${(q.y + 26).toFixed(1)}" text-anchor="middle">${escapeHtml(name.toUpperCase())}</text>`;
+        dots.insertAdjacentHTML('beforeend', `<g class="trail-camp ${cls}${k === sel ? ' sel' : ''}${top ? ' top' : ''}" data-k="${k}" role="button" tabindex="0" aria-label="Milestone ${k + 1}${top ? ', summit' : ''}: ${escapeHtml(m.name)}"><circle class="tc-hit" cx="${x}" cy="${y}" r="18"/><circle class="tc-glow" cx="${x}" cy="${y}" r="15"/><circle class="tc-dot" cx="${x}" cy="${y}" r="8.5"/>${cls === 'done' ? `<path class="tc-check" d="M${q.x - 3.8} ${q.y + 0.2} l2.8 2.8 l5 -5.6"/>` : ''}${label}</g>`);
       });
     }
     const marks = ms.length > 1 || g.type !== 'checks' ? (ms.length > 1 ? [] : [0.25, 0.5, 0.75]) : (() => { const ts = tasksOf(g); return ts.map((c, i) => (i + 1) / ts.length); })();
@@ -752,7 +756,7 @@
     openDialog({
       title: 'Milestone', input: { value: m.name, placeholder: 'Milestone name' }, ok: 'Save', danger: false,
       extra: many ? { text: 'Delete milestone', fn: () => confirmDelete('Delete milestone?', `“${m.name}”${m.tasks.length ? ` and its ${pl(m.tasks.length, 'task')}` : ''} will be deleted.`, () => {
-        changeGoal(g, () => { g.milestones.splice(g.milestones.indexOf(m), 1); selMs[gk(g)] = Math.max(0, k - 1); });
+        changeGoal(g, () => { g.milestones.splice(g.milestones.indexOf(m), 1); selMs[gk(g)] = Math.max(0, Math.min(k, g.milestones.length - 1)); });
         toast('Milestone deleted');
       }) } : null,
     }, (v) => { m.name = v; save(); renderGoals(); });
@@ -1028,16 +1032,19 @@
       setTimeout(() => $('#goalWinBtn').focus(), 300);
     }, reduced ? 50 : 500);
   }
-  $('#goalWinBtn').addEventListener('click', () => {
-    const g = pendingGoal, w = $('#goalWin');
+  function closeGoalWin(keep) {
+    const g = pendingGoal, w = $('#goalWin'); if (!g || w.classList.contains('out')) return;
     w.classList.add('out');
     setTimeout(() => {
       w.hidden = true;
       const i = state.goals.items.indexOf(g);
-      if (i >= 0) { state.goals.items.splice(i, 1); state.goals.achieved.push(Object.assign({}, g, { achievedAt: Date.now() })); save(); }
-      pendingGoal = null; renderGoals(); toast('Moved to Completed');
+      if (!keep && i >= 0) { state.goals.items.splice(i, 1); state.goals.achieved.push(Object.assign({}, g, { achievedAt: Date.now() })); openCard = -1; save(); }
+      pendingGoal = null; renderGoals();
+      toast(keep ? 'Kept in Goals · add a milestone or untick' : 'Moved to Completed');
     }, 330);
-  });
+  }
+  $('#goalWinBtn').addEventListener('click', () => closeGoalWin(false));
+  $('#goalWinKeep').addEventListener('click', () => closeGoalWin(true));
 
   /* ───── Add / edit sheet ───── */
   let editing = -1, draft = null, origType = null;
@@ -1139,7 +1146,7 @@
     const g = draft; setTimeout(() => checkGoalDone(g, before), 300);
   });
   $('#gsDelete').addEventListener('click', () => confirmDelete('Delete this goal?', `“${state.goals.items[editing].name}” and its progress will be deleted. This can’t be undone.`, () => {
-    state.goals.items.splice(editing, 1); save(); closeGoalSheet(); renderGoals(); toast('Goal deleted');
+    state.goals.items.splice(editing, 1); openCard = -1; save(); closeGoalSheet(); renderGoals(); toast('Goal deleted');
   }));
   $('#goalAdd').addEventListener('click', () => {
     if (state.goals.items.length >= MAX_GOALS) { toast('3 of 3 goals. Finish or delete one to add another.'); buzz(8); return; }
@@ -1520,7 +1527,7 @@
   $('#recap').addEventListener('click', (e) => { if (e.target.id === 'recap' || e.target.closest('#rcClose')) closeRecap(); });
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !$('#confirm').hidden) return;
-    if (!$('#recap').hidden) closeRecap(); else if (!$('#habitSheet').hidden) closeHabitSheet(); else if (!$('#habitDetail').hidden) closeHabitDetail();
+    if (!$('#goalWin').hidden) closeGoalWin(true); else if (!$('#recap').hidden) closeRecap(); else if (!$('#habitSheet').hidden) closeHabitSheet(); else if (!$('#habitDetail').hidden) closeHabitDetail();
   });
 
   /* ───────── Navigation ───────── */
@@ -1541,7 +1548,7 @@
 
   // Android back button: close the win screen, otherwise go back to Today
   window.Capacitor?.Plugins?.App?.addListener?.('backButton', () => {
-    if (!$('#confirm').hidden) closeConfirm(false); else if (!$('#recap').hidden) closeRecap(); else if (!$('#habitSheet').hidden) closeHabitSheet(); else if (!$('#habitDetail').hidden) closeHabitDetail(); else if (!$('#goalSheet').hidden) closeGoalSheet(); else if (!$('#win').hidden) closeWin(); else if (tab !== 'today') setTab('today'); else window.Capacitor.Plugins.App.exitApp?.();
+    if (!$('#confirm').hidden) closeConfirm(false); else if (!$('#recap').hidden) closeRecap(); else if (!$('#habitSheet').hidden) closeHabitSheet(); else if (!$('#habitDetail').hidden) closeHabitDetail(); else if (!$('#goalWin').hidden) closeGoalWin(true); else if (!$('#goalSheet').hidden) closeGoalSheet(); else if (!$('#win').hidden) closeWin(); else if (tab === 'goals' && goalsPage === 'completed') { goalsPage = 'list'; renderGoals(); } else if (tab !== 'today') setTab('today'); else window.Capacitor.Plugins.App.exitApp?.();
   });
 
   /* ───────── Day rollover ───────── */

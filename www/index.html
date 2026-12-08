@@ -165,10 +165,10 @@
               <path class="mtn2" d="M-10 280 L60 200 L130 250 L230 150 L380 260 L380 280Z"/>
               <path id="trailPath" class="trail-rest" d="M40 250 C90 240 70 210 120 200 C170 190 140 160 190 150 C230 142 220 118 238 108 C256 98 262 76 290 58"/>
               <path id="trailDone" class="trail-done" pathLength="1" d="M40 250 C90 240 70 210 120 200 C170 190 140 160 190 150 C230 142 220 118 238 108 C256 98 262 76 290 58"/>
-              <g id="trailDots"></g>
-              <circle id="trailWalker" class="trail-walker" r="9" cx="40" cy="250"/>
               <path d="M290 58 V30" class="flag-pole"/>
               <path d="M290 30 L308 36 L290 42Z" class="flag"/>
+              <g id="trailDots"></g>
+              <circle id="trailWalker" class="trail-walker" r="9" cx="40" cy="250"/>
             </svg>
             <div class="trail-text">
               <span class="mono" id="trailMeta"></span>
@@ -531,6 +531,7 @@
       <h2 class="rise win-title" id="goalWinTitle">You did it.</h2>
       <p class="rise win-sub" id="goalWinSub"></p>
       <button class="rise win-btn" id="goalWinBtn">Move to Completed</button>
+      <button class="rise win-back" id="goalWinKeep">Not yet, keep it here</button>
     </div>
 
     <div class="win" id="win" role="dialog" aria-modal="true" aria-labelledby="winTitle" hidden>
