@@ -715,9 +715,9 @@
         const top = k === n - 1, q = path.getPointAtLength(len * Math.max(0.02, fs[k])), x = q.x.toFixed(1), y = q.y.toFixed(1);
         const cls = msDone(m) ? 'done' : k === now ? 'now' : 'todo';
         const name = m.name.length > 14 ? m.name.slice(0, 13) + '…' : m.name;
-        const label = k !== sel ? '' : top
-          ? `<text class="tc-label" x="${(q.x - 14).toFixed(1)}" y="${(q.y + 4).toFixed(1)}" text-anchor="end">${escapeHtml(name.toUpperCase())}</text>`
-          : `<text class="tc-label" x="${x}" y="${(q.y + 26).toFixed(1)}" text-anchor="middle">${escapeHtml(name.toUpperCase())}</text>`;
+        // selected camp's name in a pill beside it (left near the summit), clear of the walker below
+        const pw = name.length * 6.2 + 14, left = top || q.x + 14 + pw > 340, px = left ? q.x - 14 - pw : q.x + 14;
+        const label = k !== sel ? '' : `<rect class="tc-pill" x="${px.toFixed(1)}" y="${(q.y - 9).toFixed(1)}" width="${pw.toFixed(1)}" height="18" rx="9"/><text class="tc-label" x="${(px + pw / 2).toFixed(1)}" y="${(q.y + 3.5).toFixed(1)}" text-anchor="middle">${escapeHtml(name.toUpperCase())}</text>`;
         dots.insertAdjacentHTML('beforeend', `<g class="trail-camp ${cls}${k === sel ? ' sel' : ''}${top ? ' top' : ''}" data-k="${k}" role="button" tabindex="0" aria-label="Milestone ${k + 1}${top ? ', summit' : ''}: ${escapeHtml(m.name)}"><circle class="tc-hit" cx="${x}" cy="${y}" r="18"/><circle class="tc-glow" cx="${x}" cy="${y}" r="15"/><circle class="tc-dot" cx="${x}" cy="${y}" r="8.5"/>${cls === 'done' ? `<path class="tc-check" d="M${q.x - 3.8} ${q.y + 0.2} l2.8 2.8 l5 -5.6"/>` : ''}${label}</g>`);
       });
     }
@@ -735,6 +735,10 @@
     $('#trailName').textContent = g.name;
     $('#trailWhy').hidden = !g.why;
     $('#trailWhy').textContent = g.why ? `“${g.why}”` : '';
+    const nextTxt = p >= 1 ? '' : ms.length > 1
+      ? (() => { const ts = tasksOf(g); return `NEXT · ${ms[msIndexNow(g)].name.toUpperCase()} · ${ts.filter((c) => c.d).length}/${ts.length}`; })()
+      : goalProgressText(g).toUpperCase();
+    $('#trailNext').hidden = !nextTxt; $('#trailNext').textContent = nextTxt;
     $('#trailOverdue').hidden = !info.overdue;
     $('#trailOverdueText').textContent = info.overdue ? `This goal is ${pl(info.daysOver, 'day')} past its deadline.` : '';
     renderGoalDetail(g, $('#gDetail'), selGoal);
