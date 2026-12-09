@@ -8,7 +8,7 @@
 
   const PH = ['The one that moves the needle', 'The one you keep putting off', 'The one just for you'];
   const STATUS = ['Three to reach the sun.', 'First leaf. Keep going.', 'One more to reach the sun.', 'Sunlit. Day won.'];
-  const DEFAULTS = { theme: 'auto', sound: true, haptics: true, carry: true, morning: false, time: '08:00', evening: false, bonus: false, goals: false, goalsView: 'trail', habits: false, habitsView: 'week', habitsMonth: 'large' };
+  const DEFAULTS = { theme: 'auto', sound: true, haptics: true, carry: true, morning: false, time: '08:00', evening: false, bonus: false, goals: false, goalsView: 'trail', goalsDisplay: 'slides', habits: false, habitsView: 'week', habitsMonth: 'large' };
 
   /* ───────── Storage ───────── */
   function load() {
@@ -538,6 +538,8 @@
     $$('.switch').forEach((sw) => sw.setAttribute('aria-checked', String(!!state.settings[sw.dataset.key])));
     $('#times').hidden = !state.settings.morning;
     $('#goalViewRow').hidden = !state.settings.goals;
+    $('#goalDisplayRow').hidden = !state.settings.goals;
+    $$('#goalDisplays button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.d === (state.settings.goalsDisplay || 'slides'))));
     $('#habitMonthRow').hidden = !state.settings.habits;
     $$('#habitMonths button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.m === (state.settings.habitsMonth || 'large'))));
     $$('#goalViews button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.view === (state.settings.goalsView || 'trail'))));
@@ -674,6 +676,7 @@
     $('#goalAdd').classList.toggle('full', full);
     $('#goalAdd').setAttribute('aria-label', full ? 'Add a goal (3 of 3 used)' : 'Add a goal');
     $('#goalCount').textContent = items.length ? `${items.length} / ${MAX_GOALS}` : '';
+    $('#goalShowBtn').hidden = !items.length;
     $('#goalsEmpty').hidden = items.length > 0;
     $('#goalsTrail').hidden = !items.length || view !== 'trail';
     $('#goalsCards').hidden = !items.length || view !== 'cards';
@@ -1168,6 +1171,84 @@
   });
   $('#goalAddEmpty').addEventListener('click', () => openGoalSheet(-1));
   $('#habitMonths').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.settings.habitsMonth = b.dataset.m; save(); renderProfile(); });
+  $('#goalDisplays').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.settings.goalsDisplay = b.dataset.d; save(); renderProfile(); });
+
+  /* Display mode: a calm, read-only look at your goals. Slideshow (one goal per screen) or Board (all at once). */
+  let gsIdx = 0, gsTimer = 0, gsLock = null, gsDown = null, gsSwiped = false;
+  const gsBoard = () => state.settings.goalsDisplay === 'board';
+  const gsWake = async () => { try { gsLock = await navigator.wakeLock?.request('screen'); } catch { gsLock = null; } };
+  function gsTile(g, i, wide) {
+    const p = Math.round(goalPct(g) * 100), info = deadlineInfo(g);
+    return `<button class="dm-tile${wide ? ' wide' : ''}" data-i="${i}" style="--gc:${COLOR_DOT[g.color] || COLOR_DOT.forest}" aria-label="${escapeHtml(g.name)}, ${p} percent. Open this goal">
+      <span class="dm-meta mono${info.overdue ? ' overdue' : ''}"><i></i><span>${wide ? info.text : info.text.split(' · ').join('<br>')}</span></span>
+      <span class="dm-tname">${escapeHtml(g.name)}</span>
+      ${g.why ? `<span class="dm-twhy">“${escapeHtml(g.why)}”</span>` : '<span class="dm-twhy none">No why yet</span>'}
+      <span class="dm-tfoot"><b>${p}%</b><span class="dm-bar"><i style="width:${Math.max(p, 2)}%"></i></span><span class="mono">${escapeHtml(goalProgressText(g).toUpperCase())}</span></span>
+    </button>`;
+  }
+  function renderGoalShow(dir = 0) {
+    const items = state.goals.items, w = $('#goalShow'), body = $('#dmBody'), foot = $('#dmFoot'), n = items.length;
+    clearTimeout(gsTimer);
+    if (!n) { closeGoalShow(); return; }
+    w.classList.toggle('board', gsBoard());
+    if (gsBoard()) {
+      const ach = state.goals.achieved;
+      $('#dmCount').textContent = `YOUR GOALS · ${n}`;
+      body.innerHTML = `<div class="dm-grid">${items.map((g, i) => gsTile(g, i, i === 0 || n === 2)).join('')}</div>`
+        + (ach.length ? `<p class="dm-ach">✓ <b>${ach.length} achieved</b> · ${escapeHtml(ach[ach.length - 1].name)}</p>` : '');
+      foot.innerHTML = '';
+      return;
+    }
+    gsIdx = (gsIdx + n) % n;
+    const g = items[gsIdx], p = Math.round(goalPct(g) * 100), info = deadlineInfo(g);
+    $('#dmCount').textContent = n > 1 ? `${gsIdx + 1} / ${n}` : 'YOUR GOAL';
+    body.innerHTML = `<div class="dm-slide" style="--gc:${COLOR_DOT[g.color] || COLOR_DOT.forest};--dm-dx:${dir * 28}px">
+      <span class="dm-meta mono${info.overdue ? ' overdue' : ''}"><i></i><span>${info.text}</span></span>
+      <h2 class="dm-name">${escapeHtml(g.name)}</h2>
+      ${g.why ? `<p class="dm-why">“${escapeHtml(g.why)}”</p>` : ''}
+      <div class="dm-prog"><span class="dm-bar"><i style="width:${Math.max(p, 2)}%"></i></span><b>${p}%</b></div>
+      <span class="mono dm-sub">${escapeHtml(goalProgressText(g).toUpperCase())}</span>
+    </div>`;
+    foot.innerHTML = n > 1 ? `<span class="dm-dots">${items.map((x, i) => `<button data-i="${i}" aria-label="Goal ${i + 1}: ${escapeHtml(x.name)}"${i === gsIdx ? ' aria-current="true"' : ''}><i></i></button>`).join('')}</span><span class="mono dm-hint">SWIPE OR TAP FOR NEXT</span>` : '';
+    if (n > 1) gsTimer = setTimeout(() => gsGo(1), 9000);
+  }
+  const gsGo = (d) => { gsIdx += d; renderGoalShow(d); };
+  function openGoalShow() {
+    const w = $('#goalShow');
+    gsIdx = (state.settings.goalsView || 'trail') === 'trail' ? selGoal : Math.max(0, openCard);
+    w.classList.remove('out'); w.hidden = false;
+    renderGoalShow(); buzz(6); gsWake();
+    setTimeout(() => $('#dmClose').focus(), 50);
+  }
+  function closeGoalShow() {
+    const w = $('#goalShow'); if (w.hidden || w.classList.contains('out')) return;
+    clearTimeout(gsTimer); gsLock?.release?.().catch(() => {}); gsLock = null;
+    w.classList.add('out');
+    setTimeout(() => { w.hidden = true; w.classList.remove('out'); }, 280);
+  }
+  $('#goalShowBtn').addEventListener('click', openGoalShow);
+  $('#goalShow').addEventListener('pointerdown', (e) => { gsDown = { x: e.clientX, y: e.clientY }; gsSwiped = false; });
+  $('#goalShow').addEventListener('pointerup', (e) => {
+    if (!gsDown || gsBoard()) return;
+    const dx = e.clientX - gsDown.x, dy = e.clientY - gsDown.y; gsDown = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3 && state.goals.items.length > 1) { gsSwiped = true; gsGo(dx < 0 ? 1 : -1); }
+  });
+  $('#goalShow').addEventListener('click', (e) => {
+    if (e.target.closest('#dmClose')) { closeGoalShow(); return; }
+    const tile = e.target.closest('.dm-tile');
+    if (tile) { selGoal = +tile.dataset.i; openCard = +tile.dataset.i; closeGoalShow(); renderGoals(); return; }
+    if (gsBoard() || gsSwiped) { gsSwiped = false; return; }
+    const dot = e.target.closest('.dm-dots button');
+    if (dot) { const i = +dot.dataset.i; if (i !== gsIdx) { const d = i > gsIdx ? 1 : -1; gsIdx = i; renderGoalShow(d); } return; }
+    if (e.target.closest('.dm-top')) return;
+    if (state.goals.items.length > 1) gsGo(1);
+  });
+  addEventListener('keydown', (e) => {
+    if ($('#goalShow').hidden || gsBoard()) return;
+    if (e.key === 'ArrowRight') gsGo(1); else if (e.key === 'ArrowLeft') gsGo(-1);
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#goalShow').hidden) gsWake(); });
+
   $('#goalViews').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.settings.goalsView = b.dataset.view; save(); renderProfile(); });
 
   // One-time hint in Profile → Overview so people can find Goals
@@ -1548,7 +1629,7 @@
   $('#recap').addEventListener('click', (e) => { if (e.target.id === 'recap' || e.target.closest('#rcClose')) closeRecap(); });
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !$('#confirm').hidden) return;
-    if (!$('#goalWin').hidden) closeGoalWin(true); else if (!$('#recap').hidden) closeRecap(); else if (!$('#habitSheet').hidden) closeHabitSheet(); else if (!$('#habitDetail').hidden) closeHabitDetail();
+    if (!$('#goalShow').hidden) closeGoalShow(); else if (!$('#goalWin').hidden) closeGoalWin(true); else if (!$('#recap').hidden) closeRecap(); else if (!$('#habitSheet').hidden) closeHabitSheet(); else if (!$('#habitDetail').hidden) closeHabitDetail();
   });
 
   /* ───────── Navigation ───────── */
@@ -1569,7 +1650,7 @@
 
   // Android back button: close the win screen, otherwise go back to Today
   window.Capacitor?.Plugins?.App?.addListener?.('backButton', () => {
-    if (!$('#confirm').hidden) closeConfirm(false); else if (!$('#recap').hidden) closeRecap(); else if (!$('#habitSheet').hidden) closeHabitSheet(); else if (!$('#habitDetail').hidden) closeHabitDetail(); else if (!$('#goalWin').hidden) closeGoalWin(true); else if (!$('#goalSheet').hidden) closeGoalSheet(); else if (!$('#win').hidden) closeWin(); else if (tab === 'goals' && goalsPage === 'completed') { goalsPage = 'list'; renderGoals(); } else if (tab !== 'today') setTab('today'); else window.Capacitor.Plugins.App.exitApp?.();
+    if (!$('#confirm').hidden) closeConfirm(false); else if (!$('#goalShow').hidden) closeGoalShow(); else if (!$('#recap').hidden) closeRecap(); else if (!$('#habitSheet').hidden) closeHabitSheet(); else if (!$('#habitDetail').hidden) closeHabitDetail(); else if (!$('#goalWin').hidden) closeGoalWin(true); else if (!$('#goalSheet').hidden) closeGoalSheet(); else if (!$('#win').hidden) closeWin(); else if (tab === 'goals' && goalsPage === 'completed') { goalsPage = 'list'; renderGoals(); } else if (tab !== 'today') setTab('today'); else window.Capacitor.Plugins.App.exitApp?.();
   });
 
   /* ───────── Day rollover ───────── */

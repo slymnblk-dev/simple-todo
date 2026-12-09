@@ -133,7 +133,10 @@
       <section class="view" id="view-goals" aria-label="Goals" hidden>
         <div class="row-head goals-head" id="goalsHead">
           <h1 class="h1 big">Goals <span class="mono muted2 g-count-tag" id="goalCount"></span></h1>
+          <span class="hb-head-btns">
+          <button class="g-add g-show-btn" id="goalShowBtn" aria-label="Display your goals" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v12H3z M8 21h8 M12 17v4"/></svg><span>Display</span></button>
           <button class="g-add" id="goalAdd" aria-label="Add a goal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+          </span>
         </div>
 
         <div id="goalsCompleted" class="goals-block" hidden>
@@ -308,6 +311,13 @@
               <div class="mini-seg" role="radiogroup" aria-label="Goals view" id="goalViews">
                 <button role="radio" data-view="trail">Trail</button>
                 <button role="radio" data-view="cards">Cards</button>
+              </div>
+            </div>
+            <div class="set-row" id="goalDisplayRow">
+              <div><span class="set-name">Display mode</span><span class="set-sub">What the Display button on Goals opens.</span></div>
+              <div class="mini-seg" role="radiogroup" aria-label="Display mode" id="goalDisplays">
+                <button role="radio" data-d="slides">Slideshow</button>
+                <button role="radio" data-d="board">Board</button>
               </div>
             </div>
           </section>
@@ -521,7 +531,14 @@
       <section class="rc" role="dialog" aria-modal="true" aria-labelledby="rcTitle" id="rcBox"></section>
     </div>
 
-    <div class="win" id="goalWin"role="dialog" aria-modal="true" aria-labelledby="goalWinTitle" hidden>
+    <div class="dm" id="goalShow" role="dialog" aria-modal="true" aria-label="Your goals" hidden>
+      <svg class="dm-mtn" viewBox="0 0 390 260" preserveAspectRatio="none" aria-hidden="true"><path class="mtn1" d="M-10 260 L117 65 L187 130 L312 0 L410 117 L410 260Z"/><path class="mtn2" d="M-10 260 L62 156 L148 221 L257 104 L410 234 L410 260Z"/></svg>
+      <div class="dm-top"><span class="mono" id="dmCount"></span><button class="dm-close" id="dmClose" aria-label="Close display"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="dm-body" id="dmBody"></div>
+      <div class="dm-foot" id="dmFoot"></div>
+    </div>
+
+    <div class="win" id="goalWin" role="dialog" aria-modal="true" aria-labelledby="goalWinTitle" hidden>
       <svg class="rise win-sun" viewBox="0 0 100 100" aria-hidden="true">
         <circle cx="50" cy="50" r="46" fill="#E9A23B" opacity=".12"/>
         <circle cx="50" cy="50" r="36" fill="#E9A23B" opacity=".22"/>
