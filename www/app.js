@@ -6,9 +6,10 @@
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  const BMAX = 5; // most bonus slots a day can hold
   const PH = ['The one that moves the needle', 'The one you keep putting off', 'The one just for you'];
   const STATUS = ['Three to reach the sun.', 'First leaf. Keep going.', 'One more to reach the sun.', 'Sunlit. Day won.'];
-  const DEFAULTS = { theme: 'auto', sound: true, haptics: true, carry: true, morning: false, time: '08:00', evening: false, bonus: false, goals: false, goalsView: 'trail', goalsDisplay: 'slides', style: 'classic', habits: false, habitsView: 'week', habitsMonth: 'large' };
+  const DEFAULTS = { theme: 'auto', sound: true, haptics: true, carry: true, morning: false, time: '08:00', evening: false, bonus: false, bonusN: 3, goals: false, goalsView: 'trail', goalsDisplay: 'slides', style: 'classic', habits: false, habitsView: 'week', habitsMonth: 'large' };
 
   /* ───────── Storage ───────── */
   function load() {
@@ -121,8 +122,8 @@
       pris.appendChild(li);
     }
     const bl = $('#bonusList'); bl.innerHTML = '';
-    const BPH = ['A bonus, if you feel like it', 'Another one, why not', 'One more for the road'];
-    for (let i = 0; i < 3; i++) {
+    const BPH = ['A bonus, if you feel like it', 'Another one, why not', 'One more for the road', 'Still going? Nice', 'The last golden one'];
+    for (let i = 0; i < BMAX; i++) {
       const li = document.createElement('li');
       li.className = 'pri bonus-row'; li.dataset.i = i;
       li.innerHTML = `
@@ -136,12 +137,17 @@
   }
 
   /* ───────── Bonus round ───────── */
-  const blankBonus = () => [0, 1, 2].map(() => ({ t: '', d: false }));
-  const ensureBonus = () => { const d = ensureToday(); d.bonus ||= blankBonus(); return d.bonus; };
+  // 3 or 5 bonus slots (setting); saved days may hold 3, so pad to 5
+  const bonusN = () => (state.settings.bonusN === 5 ? 5 : 3);
+  const padBonus = (b) => { b = b || []; while (b.length < BMAX) b.push({ t: '', d: false }); return b; };
+  const blankBonus = () => padBonus([]);
+  const ensureBonus = () => { const d = ensureToday(); d.bonus = padBonus(d.bonus); return d.bonus; };
+  // rows shown: the chosen number, or more if later slots already hold something
+  const bonusRows = (bonus) => Math.max(bonusN(), ...bonus.map((x, i) => (x.t.trim() ? i + 1 : 0)));
   let showThree = false; // the collapsed "Your three" row is expanded
   function renderBonus(day, n) {
     const active = state.settings.bonus && n === 3;
-    const bonus = day.bonus || blankBonus();
+    const bonus = padBonus((day.bonus || []).slice()), rows = bonusRows(bonus);
     const b = bonusDone(day);
     $('#bonusWrap').hidden = !active;
     $('#doneSummary').hidden = !active;
@@ -152,16 +158,17 @@
     const chip = $('#bonusChip');
     chip.hidden = !(state.settings.bonus && b > 0);
     $('#plantCard').classList.toggle('has-chip', !chip.hidden);
-    chip.textContent = `+${b} BONUS`;
+    chip.textContent = isMin() ? `+${b} bonus` : `+${b} BONUS`;
     $$('.fruit').forEach((f, i) => {
       const x = bonus[i], on = !!(x && x.d && x.t.trim());
       f.classList.toggle('on', state.settings.bonus && on);
-      f.classList.toggle('slot', active && !on);
+      f.classList.toggle('slot', active && !on && i < rows);
     });
     if (!active) return;
     const nextIdx = bonus.findIndex((x) => !x.d && x.t.trim());
-    $('#bonusCount').textContent = `${b} OF 3 · OPTIONAL`;
+    $('#bonusCount').textContent = isMin() ? `${b} of ${rows} · optional` : `${b} OF ${rows} · OPTIONAL`;
     $$('.bonus-row').forEach((li, i) => {
+      li.hidden = i >= rows;
       const x = bonus[i], empty = !x.t.trim(), done = x.d && !empty;
       li.classList.toggle('done', done);
       li.classList.toggle('filled', !empty);
@@ -214,7 +221,7 @@
     const filled = day.items.filter((x) => x.t.trim()).length;
     const b = state.settings.bonus && n === 3 ? bonusDone(day) : 0;
     $('#status').textContent = filled === 0 ? 'Name your three to plant today’s seed.'
-      : b === 3 ? 'Sunlit, with a full harvest.' : b > 0 ? `Sunlit. ${b} golden ${b === 1 ? 'fruit' : 'fruits'}.` : STATUS[n];
+      : b >= bonusN() ? 'Sunlit, with a full harvest.' : b > 0 ? `Sunlit. ${b} golden ${b === 1 ? 'fruit' : 'fruits'}.` : STATUS[n];
     $('#remaining').textContent = n === 3 ? 'ALL DONE' : filled < 3 ? `${3 - filled} TO NAME` : `${3 - n} LEFT`;
     renderBonus(day, n);
     renderCarry();
@@ -235,8 +242,8 @@
   bonusList.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || !e.target.classList.contains('pri-input')) return;
     e.preventDefault();
-    const i = +e.target.closest('.pri').dataset.i, bonus = today().bonus || blankBonus();
-    for (let k = i + 1; k < 3; k++) if (!bonus[k].t.trim()) { $(`#bonus${k}`).focus(); return; }
+    const i = +e.target.closest('.pri').dataset.i, bonus = padBonus((today().bonus || []).slice());
+    for (let k = i + 1; k < bonusRows(bonus); k++) if (!bonus[k].t.trim()) { $(`#bonus${k}`).focus(); return; }
     e.target.blur();
   });
   bonusList.addEventListener('focusout', (e) => {
@@ -255,8 +262,9 @@
     save();
     const b = bonusDone(today());
     if (x.d) {
-      tone(783.99 + b * 98, 0, 1.2, 0.09); buzz(b === 3 ? [16, 60, 30] : 14);
-      toast(b === 3 ? 'Full harvest · 3 golden fruits' : 'Golden fruit grown', () => { today().bonus = before; save(); renderToday(); });
+      const full = b >= bonusN();
+      tone(783.99 + Math.min(b, 3) * 98, 0, 1.2, 0.09); buzz(full ? [16, 60, 30] : 14);
+      toast(full ? `Full harvest · ${b} golden fruits` : 'Golden fruit grown', () => { today().bonus = before; save(); renderToday(); });
     } else { buzz(6); hideToast(); }
     renderToday();
   }
@@ -264,8 +272,8 @@
   function startBonus() {
     closeWin(() => {
       setTab('today');
-      const bonus = today().bonus || blankBonus();
-      const k = bonus.findIndex((x) => !x.t.trim());
+      const bonus = padBonus((today().bonus || []).slice());
+      const k = bonus.slice(0, bonusRows(bonus)).findIndex((x) => !x.t.trim());
       setTimeout(() => {
         $('#bonusWrap').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
         if (k >= 0) $(`#bonus${k}`).focus({ preventScroll: true });
@@ -362,6 +370,7 @@
     const bonusMode = !!state.settings.bonus;
     w.classList.toggle('bonus-mode', bonusMode);
     $('#winBonus').hidden = !bonusMode;
+    $('#winBonusSub').textContent = `Up to ${bonusN()} extras. Each one adds a golden fruit.`;
     $('#winGarden').hidden = bonusMode;
     $('#winBack').textContent = bonusMode ? 'I’m done for today' : 'Back to today';
     chimeWin();
@@ -570,6 +579,9 @@
     $('#badges').innerHTML = badges.map(([n, got, icon, prog]) => `<div class="badge${got ? ' got' : ''}"><b><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${icon}"/></svg></b>${n}${got ? '' : (prog ? `<em>${prog}</em>` : '') + '<span class="sr-only"> (locked)</span>'}</div>`).join('');
     $$('.switch').forEach((sw) => sw.setAttribute('aria-checked', String(!!state.settings[sw.dataset.key])));
     $('#times').hidden = !state.settings.morning;
+    $('#bonusNRow').hidden = !state.settings.bonus;
+    $$('#bonusNs button').forEach((b) => b.setAttribute('aria-checked', String(+b.dataset.n === bonusN())));
+    $('#bonusSub').textContent = `Up to ${bonusN()} extras, unlocked once you win the day. They never affect your streak.`;
     $('#goalViewRow').hidden = !state.settings.goals;
     $('#goalDisplayRow').hidden = !state.settings.goals;
     $$('#goalDisplays button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.d === (state.settings.goalsDisplay || 'slides'))));
@@ -614,6 +626,7 @@
     if (k === 'goals') { updateGoalsNav(); toast(state.settings.goals ? 'Goals tab added' : 'Goals tab hidden · your goals are kept'); }
     if (k === 'morning' || k === 'evening') syncReminders(true);
   }));
+  $('#bonusNs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.settings.bonusN = +b.dataset.n; save(); renderProfile(); renderToday(); });
   $('#times').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.settings.time = b.dataset.time; save(); renderProfile(); syncReminders(true); });
   $('#exportBtn').addEventListener('click', async () => {
     const text = JSON.stringify(state, null, 2);
@@ -1777,6 +1790,7 @@
     const bm = location.search.match(/bonus=(\d)/);
     if (bm) {
       state.settings.bonus = true;
+      if (/bonusn=5/.test(location.search)) state.settings.bonusN = 5;
       const bt = ['Read 20 pages', 'Tidy the desk', ''];
       state.days[todayKey].bonus = bt.map((x, j) => ({ t: x, d: j < +bm[1] }));
       Object.keys(state.days).forEach((k, i) => { if (k !== todayKey && isWon(state.days[k]) && i % 3 === 0) state.days[k].bonus = [{ t: 'Clear the inbox', d: true }, { t: 'Stretch for 10 minutes', d: i % 2 === 0 }, { t: '', d: false }]; });

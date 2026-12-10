@@ -49,6 +49,8 @@
               <g class="fruit" data-k="0"><path class="fruit-stalk" d="M62 181 v5"/><circle class="fruit-ball" cx="62" cy="193" r="9"/><circle class="fruit-hl" cx="59" cy="190" r="2.6"/></g>
               <g class="fruit" data-k="1"><path class="fruit-stalk" d="M196 110 v5"/><circle class="fruit-ball" cx="196" cy="124" r="9"/><circle class="fruit-hl" cx="193" cy="121" r="2.6"/></g>
               <g class="fruit" data-k="2"><path class="fruit-stalk" d="M93 66 v5"/><circle class="fruit-ball" cx="94" cy="80" r="9"/><circle class="fruit-hl" cx="91" cy="77" r="2.6"/></g>
+              <g class="fruit" data-k="3"><path class="fruit-stalk" d="M98 215 v5"/><circle class="fruit-ball" cx="98" cy="228" r="9"/><circle class="fruit-hl" cx="95" cy="225" r="2.6"/></g>
+              <g class="fruit" data-k="4"><path class="fruit-stalk" d="M166 151 v5"/><circle class="fruit-ball" cx="166" cy="164" r="9"/><circle class="fruit-hl" cx="163" cy="161" r="2.6"/></g>
             </g>
             <path d="M84 268 h92 l-10 52 h-72 Z" class="pot"/>
             <rect x="78" y="260" width="104" height="14" rx="4" class="pot2"/>
@@ -358,8 +360,15 @@
           <p class="group mono">DAILY GOAL</p>
           <section class="panel list">
             <div class="set-row">
-              <div><span class="set-name">Bonus tasks</span><span class="set-sub">Up to 3 extras, unlocked once you win the day. They never affect your streak.</span></div>
+              <div><span class="set-name">Bonus tasks</span><span class="set-sub" id="bonusSub">Up to 3 extras, unlocked once you win the day. They never affect your streak.</span></div>
               <button class="switch" role="switch" data-key="bonus" aria-label="Bonus tasks"><span></span></button>
+            </div>
+            <div class="set-row" id="bonusNRow" hidden>
+              <div><span class="set-name">How many</span><span class="set-sub">Bonus slots after you win the day.</span></div>
+              <div class="mini-seg" role="radiogroup" aria-label="Number of bonus tasks" id="bonusNs">
+                <button role="radio" data-n="3">3</button>
+                <button role="radio" data-n="5">5</button>
+              </div>
             </div>
           </section>
 
@@ -582,7 +591,7 @@
       <section class="rise win-bonus" id="winBonus" aria-label="Bonus round" hidden>
         <div class="wb-head">
           <span class="wb-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><circle cx="16" cy="15" r="4" opacity=".7"/><circle cx="12" cy="8" r="4" opacity=".45"/></svg></span>
-          <span class="wb-text"><b>Bonus round unlocked</b><span>Up to 3 extras. Each one adds a golden fruit.</span></span>
+          <span class="wb-text"><b>Bonus round unlocked</b><span id="winBonusSub">Up to 3 extras. Each one adds a golden fruit.</span></span>
         </div>
         <button class="win-btn" id="winBonusBtn">Add bonus tasks</button>
       </section>

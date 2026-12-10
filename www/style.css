@@ -1071,3 +1071,5 @@ button.mc:active i { transform: scale(.85); }
 :root[data-style="minimal"] .badge.got svg { fill: var(--m-amber); }
 :root[data-style="minimal"] .badge svg { fill: var(--m-faint); }
 :root[data-style="minimal"] .set-row > .mini-seg { flex: none; flex-direction: row; background: var(--m-chip); }
+:root[data-style="minimal"] .bonus-count, :root[data-style="minimal"] .bonus-chip { font-family: var(--body); font-size: 13px; letter-spacing: 0; }
+:root[data-style="minimal"] .bonus-count { color: var(--m-mut); }
