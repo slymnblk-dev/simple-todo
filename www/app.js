@@ -156,12 +156,12 @@
     $('#doneSummary').setAttribute('aria-expanded', String(active && showThree));
     $('#doneSummarySub').textContent = day.items.map((x) => x.t).join(', ');
     const chip = $('#bonusChip');
-    chip.hidden = !(state.settings.bonus && b > 0);
+    chip.hidden = !(active && b > 0); // fruits and chip only while the day is won
     $('#plantCard').classList.toggle('has-chip', !chip.hidden);
     chip.textContent = isMin() ? `+${b} bonus` : `+${b} BONUS`;
     $$('.fruit').forEach((f, i) => {
       const x = bonus[i], on = !!(x && x.d && x.t.trim());
-      f.classList.toggle('on', state.settings.bonus && on);
+      f.classList.toggle('on', active && on);
       f.classList.toggle('slot', active && !on && i < rows);
     });
     if (!active) return;
