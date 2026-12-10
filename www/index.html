@@ -29,6 +29,7 @@
     <main class="scroll" id="main">
       <!-- ───────── TODAY ───────── -->
       <section class="view" id="view-today" aria-label="Today">
+        <div class="m-head m-only"><h1 class="m-title" id="mTodayTitle"></h1><span class="m-sub" id="mTodaySub"></span></div>
         <section class="plant-card" id="plantCard" aria-label="Daily progress">
           <svg class="plant" viewBox="0 20 260 300" role="img" id="plantSvg">
             <g class="stars" id="stars">
@@ -93,7 +94,12 @@
 
       <!-- ───────── GARDEN ───────── -->
       <section class="view" id="view-garden" aria-label="Garden" hidden>
-        <section class="streak-card" aria-label="Streak">
+        <div class="m-head m-only"><h1 class="m-title">Garden</h1><span class="m-sub" id="mGardenSub"></span></div>
+        <section class="m-streak m-only" aria-label="Streak">
+          <div class="m-streak-row"><b class="m-big" id="mStreakN"></b><span class="m-streak-t"><b id="mStreakUnit"></b><span id="mStreakSub"></span></span></div>
+          <i class="m-bar"><i id="mStreakBar"></i></i>
+        </section>
+        <section class="streak-card c-only" aria-label="Streak">
           <div class="streak-text">
             <span class="mono">STREAK</span>
             <span class="streak-n" id="streakN">0</span>
@@ -107,13 +113,13 @@
           </svg>
         </section>
 
-        <div class="row-head">
+        <div class="row-head c-only">
           <h1 class="h1">Your path</h1>
           <button class="text-link" id="toHistory">History ↓</button>
         </div>
-        <ol class="path" id="path"></ol>
+        <ol class="path c-only" id="path"></ol>
 
-        <div class="row-head" id="historyHead">
+        <div class="row-head c-only" id="historyHead">
           <h1 class="h1">History</h1>
           <span class="mono muted2" id="histStats"></span>
         </div>
@@ -126,7 +132,8 @@
           <div class="month-week mono" aria-hidden="true" id="monthWeek"></div>
           <div class="month-grid" id="monthGrid"></div>
         </section>
-        <p class="hint">Tap a day to see it in Profile → History.</p>
+        <div class="m-day m-only" id="mDay" aria-live="polite"></div>
+        <p class="hint c-only">Tap a day to see it in Profile → History.</p>
       </section>
 
       <!-- ───────── GOALS ───────── -->
@@ -138,6 +145,10 @@
           <button class="g-add" id="goalAdd" aria-label="Add a goal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
           </span>
         </div>
+
+        <p class="m-sub m-only m-goal-sub" id="mGoalSub"></p>
+        <button class="m-back m-only" id="mGoalBack" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Goals</button>
+        <ol class="m-glist m-only" id="mGoalList" hidden></ol>
 
         <div id="goalsCompleted" class="goals-block" hidden>
           <div class="g-back-row">
@@ -235,7 +246,7 @@
           </div>
         </div>
 
-        <div class="seg" role="tablist" aria-label="Profile sections">
+        <div class="seg c-only" role="tablist" aria-label="Profile sections">
           <button role="tab" id="tabOverview" aria-selected="true">Overview</button>
           <button role="tab" id="tabHistory" aria-selected="false">History</button>
           <button role="tab" id="tabSettings" aria-selected="false">Settings</button>
@@ -254,7 +265,7 @@
             <p>Track up to three goals, like a race or a book count, next to your daily three.</p>
             <button class="btn primary" id="goalsHintOn">Turn on Goals</button>
           </section>
-          <section class="panel">
+          <section class="panel p-week">
             <div class="panel-head">
               <h2 class="h2">Weekly goal</h2>
               <span class="mono muted2" id="weekCount"></span>
@@ -262,7 +273,7 @@
             <div class="week" id="weekBars" aria-hidden="true"></div>
             <p class="panel-note" id="weekHint"></p>
           </section>
-          <section class="panel">
+          <section class="panel p-badges">
             <div class="panel-head">
               <h2 class="h2">Milestones</h2>
               <span class="mono muted2" id="badgeCount"></span>
@@ -280,6 +291,13 @@
               <button role="radio" data-theme="dark"><span class="sw sw-dark"></span>Dark</button>
             </div>
             <p class="panel-note" id="themeHint"></p>
+            <div class="set-row style-row">
+              <div><span class="set-name">Style</span><span class="set-sub">Classic, or a calmer minimal look.</span></div>
+              <div class="mini-seg" role="radiogroup" aria-label="Style" id="styles">
+                <button role="radio" data-s="classic">Classic</button>
+                <button role="radio" data-s="minimal">Minimal</button>
+              </div>
+            </div>
           </section>
 
           <p class="group mono native-only">REMINDERS</p>

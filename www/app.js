@@ -8,7 +8,7 @@
 
   const PH = ['The one that moves the needle', 'The one you keep putting off', 'The one just for you'];
   const STATUS = ['Three to reach the sun.', 'First leaf. Keep going.', 'One more to reach the sun.', 'Sunlit. Day won.'];
-  const DEFAULTS = { theme: 'auto', sound: true, haptics: true, carry: true, morning: false, time: '08:00', evening: false, bonus: false, goals: false, goalsView: 'trail', goalsDisplay: 'slides', habits: false, habitsView: 'week', habitsMonth: 'large' };
+  const DEFAULTS = { theme: 'auto', sound: true, haptics: true, carry: true, morning: false, time: '08:00', evening: false, bonus: false, goals: false, goalsView: 'trail', goalsDisplay: 'slides', style: 'classic', habits: false, habitsView: 'week', habitsMonth: 'large' };
 
   /* ───────── Storage ───────── */
   function load() {
@@ -18,6 +18,8 @@
   let state = load();
   state.settings = Object.assign({}, DEFAULTS, state.settings);
   state.carryDismissed = state.carryDismissed || {};
+  { const m = location.search.match(/[?&]style=(minimal|classic)/); if (m) state.settings.style = m[1]; }
+  const isMin = () => state.settings.style === 'minimal';
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
 
   const keyOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -38,7 +40,9 @@
     const t = state.settings.theme;
     const dark = t === 'dark' || (t === 'auto' && mq.matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    $('meta[name="theme-color"]').setAttribute('content', dark ? '#0E1611' : '#E9EDE4');
+    document.documentElement.dataset.style = isMin() ? 'minimal' : 'classic';
+    $('meta[name="theme-color"]').setAttribute('content', dark ? '#0E1611' : isMin() ? '#F4F6F1' : '#E9EDE4');
+    $$('#styles button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.s === (isMin() ? 'minimal' : 'classic'))));
     $$('#themes button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.theme === t)));
     $('#themeHint').textContent = t === 'auto' ? `Auto follows your phone. Right now it is ${dark ? 'dark' : 'light'}.` : 'Applies everywhere in the app.';
   }
@@ -196,6 +200,13 @@
       if (opts.celebrate) { sun.setAttribute('class', 'sun sun-off'); void sun.getBoundingClientRect(); sun.setAttribute('class', 'sun sun-on'); }
       else if (!sun.classList.contains('sun-on')) sun.setAttribute('class', 'sun sun-set');
     } else sun.setAttribute('class', 'sun sun-off');
+    $('#plantSvg').setAttribute('viewBox', isMin() ? '44 56 166 268' : '0 20 260 300');
+    $('.score-n small').textContent = isMin() ? '\u00a0of 3' : '/3';
+    if (isMin()) {
+      const d = fromKey(todayKey), first = Object.keys(state.days).filter((k) => state.days[k].items.some((x) => x.t.trim())).sort()[0] || todayKey;
+      $('#mTodayTitle').textContent = fmt(d, { weekday: 'long' });
+      $('#mTodaySub').textContent = `${fmt(d, { month: 'short', day: 'numeric' })} · Day ${Math.round((d - fromKey(first)) / 864e5) + 1}`;
+    }
     $('#plantSvg').setAttribute('aria-label', `Plant with ${n} of 3 leaves${n === 3 ? ', reaching the sun' : ''}`);
     const c = $('#count');
     if (c.textContent !== String(n)) { c.textContent = n; if (lastN >= 0 && !reduced) { c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); } }
@@ -402,6 +413,14 @@
     const art = $('#streakArt');
     art.innerHTML = ICONS[STAGES[Math.max(cur, 0)][2]];
     art.classList.toggle('locked', cur < 0);
+    if (isMin()) {
+      const nx = STAGES[cur + 1], lo = cur < 0 ? 0 : STAGES[cur][1];
+      $('#mGardenSub').textContent = `${plural(s.total)} won · ${cur < 0 ? 'no sprout yet' : STAGES[cur][0]}`;
+      $('#mStreakN').textContent = s.cur;
+      $('#mStreakUnit').textContent = 'day streak';
+      $('#mStreakSub').textContent = `Best ${s.best} · ${nx ? `${nx[0]} in ${plural(nx[1] - s.cur)}` : 'the top. Keep going.'}`;
+      $('#mStreakBar').style.width = `${Math.max(2, Math.round((nx ? (s.cur - lo) / (nx[1] - lo) : 1) * 100))}%`;
+    }
 
     // path
     const short = (d) => fmt(d, { month: 'short', day: 'numeric' }).toUpperCase();
@@ -448,15 +467,26 @@
         const bn = k === 3 ? bonusDone(state.days[key]) : 0;
         if (bn) { const badge = document.createElement('span'); badge.className = 'bb'; badge.setAttribute('aria-hidden', 'true'); badge.textContent = bn; b.appendChild(badge); }
         b.setAttribute('aria-label', `${key === todayKey ? 'Today' : fmt(date, { weekday: 'long', month: 'long', day: 'numeric' })}: ${k === 3 ? 'day won' + (bn ? `, ${bn} bonus` : '') : k + ' of 3'}`);
-        b.addEventListener('click', () => { selKey = key; openHistoryDay(key); });
+        b.addEventListener('click', () => { selKey = key; if (isMin()) renderGarden(); else openHistoryDay(key); });
       }
       grid.appendChild(b);
     }
-    $('#monthStat').textContent = past ? `${won} OF ${past} WON` : 'NOTHING YET';
+    $('#monthStat').textContent = isMin() ? (past ? `${won} of ${past} won` : 'Nothing yet') : past ? `${won} OF ${past} WON` : 'NOTHING YET';
+    if (isMin()) renderMDay();
     // browse back to the first month you used the app (older days stay visible; History keeps 90 days)
     $('#monthPrev').disabled = first <= new Date(fromKey(firstKey).getFullYear(), fromKey(firstKey).getMonth(), 1);
     $('#monthNext').disabled = y === t.getFullYear() && m === t.getMonth();
 
+  }
+
+  // Minimal style: the selected day, shown under the month
+  function renderMDay() {
+    const day = state.days[selKey], n = doneCount(day), b = n === 3 ? bonusDone(day) : 0;
+    const named = day ? day.items.filter((x) => x.t.trim()) : [], bonus = day && day.bonus ? day.bonus.filter((x) => x.t.trim()) : [];
+    const st = n === 3 ? ' · day won' + (b ? ` · +${b} bonus` : '') : selKey === todayKey ? ' so far' : '';
+    const row = (x) => `<div class="m-di${x.d ? ' d' : ''}"><i>${x.d ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg>' : ''}</i><span>${escapeHtml(x.t)}</span></div>`;
+    $('#mDay').innerHTML = `<span class="m-day-h">${escapeHtml(dayTitle(selKey))} · ${n} of 3${st}</span>`
+      + (named.length || bonus.length ? named.concat(bonus).map(row).join('') : `<span class="m-day-empty">${selKey === todayKey ? 'Name today’s three to start.' : 'Nothing planted that day.'}</span>`);
   }
 
   /* ───────── History (Profile tab): the last 90 days, newest first ───────── */
@@ -493,6 +523,7 @@
     if (!shown) { const li = document.createElement('li'); li.className = 'panel h-empty'; li.textContent = 'Nothing here yet. Name today’s three and your history starts.'; list.appendChild(li); }
   }
   function openHistoryDay(key) {
+    if (isMin()) { selKey = key; const d = fromKey(key); viewMonth = new Date(d.getFullYear(), d.getMonth(), 1); setTab('garden'); return; }
     const t = fromKey(todayKey);
     if (fromKey(key) < addDays(t, -(HISTORY_DAYS - 1))) { toast('History keeps the last 90 days'); return; }
     const day = state.days[key];
@@ -526,14 +557,16 @@
     const ni = $('#nameInput'); if (document.activeElement !== ni) ni.value = name;
     const s = stats();
     $('#whoSub').textContent = `${s.total} ${s.total === 1 ? 'day' : 'days'} won`;
-    $('#weekCount').textContent = `${Math.min(s.week, 5)} / 5 DAYS`;
+    $('#weekCount').textContent = isMin() ? `${Math.min(s.week, 5)} of 5 days` : `${Math.min(s.week, 5)} / 5 DAYS`;
+    if (isMin()) { $('#overview').hidden = false; $('#settings').hidden = false; $('#history').hidden = true; }
+    else if (!$('#overview').hidden && !$('#settings').hidden) setProfileTab(profTab);
     $('#weekBars').innerHTML = [0, 1, 2, 3, 4].map((k) => `<i class="${k < s.week ? 'on' : ''}"></i>`).join('');
     $('#weekHint').textContent = s.week >= 5 ? 'Goal reached this week. Nice.' : `${5 - s.week} more ${5 - s.week === 1 ? 'day' : 'days'} won to hit your goal this week.`;
     const badges = [
       ['First leaf', s.anyDone, LEAF, ''], ['First day won', s.total >= 1, SUN, ''], ['7-day streak', s.best >= 7, FLAME, `${s.best}/7`],
       ['Full week', s.week >= 5, SUN, `${s.week}/5`], ['30 days won', s.total >= 30, SUN, `${s.total}/30`], ['100 days won', s.total >= 100, SUN, `${s.total}/100`]
     ];
-    $('#badgeCount').textContent = `${badges.filter((b) => b[1]).length} / ${badges.length}`;
+    $('#badgeCount').textContent = `${badges.filter((b) => b[1]).length}${isMin() ? ' of ' : ' / '}${badges.length}`;
     $('#badges').innerHTML = badges.map(([n, got, icon, prog]) => `<div class="badge${got ? ' got' : ''}"><b><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${icon}"/></svg></b>${n}${got ? '' : (prog ? `<em>${prog}</em>` : '') + '<span class="sr-only"> (locked)</span>'}</div>`).join('');
     $$('.switch').forEach((sw) => sw.setAttribute('aria-checked', String(!!state.settings[sw.dataset.key])));
     $('#times').hidden = !state.settings.morning;
@@ -549,7 +582,9 @@
   }
   $('#nameInput').addEventListener('input', (e) => { state.name = e.target.value; save(); renderProfile(); });
   $('#nameInput').addEventListener('change', (e) => { state.name = e.target.value.replace(/\s+/g, ' ').trim(); e.target.value = state.name; save(); });
+  let profTab = 'overview';
   function setProfileTab(t) {
+    profTab = t;
     $('#tabOverview').setAttribute('aria-selected', String(t === 'overview'));
     $('#tabHistory').setAttribute('aria-selected', String(t === 'history'));
     $('#tabSettings').setAttribute('aria-selected', String(t === 'settings'));
@@ -562,6 +597,13 @@
   $('#tabHistory').addEventListener('click', () => setProfileTab('history'));
   $('#tabSettings').addEventListener('click', () => setProfileTab('settings'));
   $('#themes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.settings.theme = b.dataset.theme; save(); applyTheme(); });
+  $('#styles').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || b.dataset.s === state.settings.style) return;
+    state.settings.style = b.dataset.s; save(); applyTheme(); renderToday(); setTab(tab);
+    if (isMin()) $('#styles').scrollIntoView({ block: 'center' });
+    else { setProfileTab('settings'); $('#styles').scrollIntoView({ block: 'center' }); }
+    toast(isMin() ? 'Minimal style on' : 'Classic style on');
+  });
   $$('.switch').forEach((sw) => sw.addEventListener('click', () => {
     const k = sw.dataset.key; state.settings[k] = !state.settings[k]; save(); renderProfile();
     if (k === 'haptics' && state.settings.haptics) buzz(12);
@@ -602,7 +644,7 @@
   state.goals = state.goals || { items: [], achieved: [] };
   state.goals.items ||= []; state.goals.achieved ||= []; // "achieved" is shown as Completed
   state.ui = state.ui || {};
-  let selGoal = 0, goalsPage = 'list';
+  let selGoal = 0, goalsPage = 'list', mGoalOpen = false;
   const pl = (n, w) => `${n} ${n === 1 ? w : w + (w === w.toUpperCase() ? 'S' : 's')}`;
   /* Task goals are split into milestones: g.milestones = [{ id, name, tasks: [{ t, d }] }].
      Older saves had one flat g.checks list; it becomes a single "Steps" milestone. */
@@ -678,12 +720,30 @@
     $('#goalCount').textContent = items.length ? `${items.length} / ${MAX_GOALS}` : '';
     $('#goalShowBtn').hidden = !items.length;
     $('#goalsEmpty').hidden = items.length > 0;
-    $('#goalsTrail').hidden = !items.length || view !== 'trail';
-    $('#goalsCards').hidden = !items.length || view !== 'cards';
-    if (items.length && view === 'trail') renderTrail();
-    if (items.length && view === 'cards') renderGoalCards();
-    $('#goalsCompletedLink').hidden = !ach.length;
-    $('#completedCount').textContent = pl(ach.length, 'goal');
+    const min = isMin();
+    if (!items.length) mGoalOpen = false;
+    const open = min && mGoalOpen, trail = min ? open : view === 'trail';
+    $('#goalsHead').hidden = open;
+    $('#mGoalBack').hidden = !open;
+    $('#mGoalSub').hidden = open || !items.length;
+    $('#mGoalSub').textContent = pl(items.length, 'goal') + (ach.length ? ` · ${ach.length} completed` : '');
+    $('#mGoalList').hidden = !min || open || !items.length;
+    $('#goalsTrail').hidden = !items.length || !trail;
+    $('#goalsCards').hidden = !items.length || min || view !== 'cards';
+    if (items.length && trail) renderTrail();
+    if (items.length && !min && view === 'cards') renderGoalCards();
+    if (items.length && min && !open) renderMGoalList();
+    $('#goalsCompletedLink').hidden = !ach.length || open;
+    $('#completedCount').textContent = min ? `· ${ach.length}` : pl(ach.length, 'goal');
+  }
+  // Minimal style: a calm list of goals; tapping one opens its trail page
+  function renderMGoalList() {
+    $('#mGoalList').innerHTML = state.goals.items.map((g, i) => {
+      const p = Math.round(goalPct(g) * 100), left = g.deadline ? Math.round((fromKey(g.deadline) - fromKey(todayKey)) / 864e5) : null;
+      const prog = g.type === 'checks' && g.milestones && g.milestones.length > 1 && p < 100 ? `Next: ${g.milestones[msIndexNow(g)].name}` : goalProgressText(g);
+      const dl = left == null ? '' : left < 0 ? `${pl(-left, 'day')} overdue` : left === 0 ? 'due today' : `${pl(left, 'day')} left`;
+      return `<li><button class="m-grow" data-g="${i}" aria-label="${escapeHtml(g.name)}, ${p} percent"><span class="m-g1"><i style="background:${COLOR_DOT[g.color] || COLOR_DOT.forest}"></i><b>${escapeHtml(g.name)}</b><em>${p}%</em></span>${g.why ? `<span class="m-gwhy">${escapeHtml(g.why)}</span>` : ''}<i class="m-bar"><i style="width:${Math.max(p, 1.5)}%"></i></i><span class="m-gmeta${left != null && left < 0 ? ' od' : ''}">${escapeHtml([prog, dl].filter(Boolean).join(' · '))}</span></button></li>`;
+    }).join('');
   }
 
   function renderTrail() {
@@ -1035,6 +1095,9 @@
   }
   $('#goalsCompletedLink').addEventListener('click', () => { goalsPage = 'completed'; renderGoals(); $('#main').scrollTop = 0; });
   $('#completedBack').addEventListener('click', () => { goalsPage = 'list'; renderGoals(); });
+  $('#mGoalList').addEventListener('click', (e) => { const b = e.target.closest('[data-g]'); if (!b) return; selGoal = +b.dataset.g; mGoalOpen = true; renderGoals(); $('#main').scrollTop = 0; setTimeout(() => $('#mGoalBack').focus(), 0); });
+  function closeMGoal() { const i = selGoal; mGoalOpen = false; renderGoals(); $(`#mGoalList [data-g="${i}"]`)?.focus(); }
+  $('#mGoalBack').addEventListener('click', closeMGoal);
 
   /* ───── Goal reached ───── */
   let pendingGoal = null;
@@ -1393,6 +1456,7 @@
     const head = (h, i, right) => `<button class="hb-top" data-open="${i}"><i class="hb-dot" style="background:${HC(h)}"></i><b class="hb-name">${escapeHtml(h.name)}</b>${right}</button>`;
     let html = '';
     const minK = items.reduce((m, h) => (h.createdAt < m ? h.createdAt : m), todayKey);
+    if (isMin()) { $('#habitsMain').innerHTML = mHabitsHTML(items, st, minK); return; }
     if (hView === 'week') {
       const isNow = hWeek === mon, wEnd = shiftK(hWeek, 6), upto = isNow ? todayKey : wEnd;
       html += navBar('data-w', weekLabel(hWeek), hWeek <= monOf(minK), isNow, 'week');
@@ -1431,6 +1495,30 @@
       html += `<ol class="hb-list hb-yl">${items.map((h, i) => `<li class="hb-card">${head(h, i, `<span class="mono hb-meta">${pl(cnt[i], 'DAY')} · 🔥 ${st[i].cur}</span>`)}${yearRowsHTML(h, hYear, st[i].frozen)}</li>`).join('')}</ol>`;
     }
     $('#habitsMain').innerHTML = html;
+  }
+  // Minimal style: one weekday header, one row per habit with seven circles
+  function mHabitsHTML(items, st, minK) {
+    const isNow = hWeek === monOf(todayKey), wEnd = shiftK(hWeek, 6), sc = weekScore(hWeek, wEnd, true);
+    const cell = (h, k) => {
+      const due = hDue(h, k), l = hLvl(h, k), t = hTarget(h), n = h.log[k] || 0;
+      if (!due) return '<span class="mc nd"><i></i></span>';
+      if (k > todayKey) return '<span class="mc fut"><i></i></span>';
+      const cls = l >= 1 ? 'done' : l > 0 ? 'part' : k === todayKey ? 'today' : 'miss';
+      const label = `${h.name}, ${fmt(fromKey(k), { weekday: 'long', month: 'short', day: 'numeric' })}${t > 1 ? `: ${n} of ${t}` : l >= 1 ? ': done' : ''}`;
+      return `<button class="mc ${cls}" data-k="${k}"${l > 0 && l < 1 ? ` style="--p:${Math.round(l * 100)}%"` : ''} aria-label="${escapeHtml(label)}"><i></i></button>`;
+    };
+    let html = `<div class="hb-mnav m-hnav"><b>${weekLabel(hWeek)}${sc.due ? ` · ${sc.pct}%` : ''}</b><button class="month-nav" data-w="-1" aria-label="Previous week"${hWeek <= monOf(minK) ? ' disabled' : ''}>${CHEV(-1)}</button><button class="month-nav" data-w="1" aria-label="Next week"${isNow ? ' disabled' : ''}>${CHEV(1)}</button></div>`;
+    html += `<div class="m-hdays" aria-hidden="true">${WD.map((d, i) => `<span${isNow && i === dow(todayKey) ? ' class="now"' : ''}>${d}</span>`).join('')}</div>`;
+    html += `<ol class="m-hlist">${items.map((h, i) => {
+      const s = st[i], t = hTarget(h); let cells = '', done = 0, due = 0;
+      for (let d = 0; d < 7; d++) { const k = shiftK(hWeek, d); cells += cell(h, k); if (k <= todayKey && hDue(h, k)) { due++; if (hDone(h, k)) done++; } }
+      const meta = wEnd < h.createdAt ? 'Not started yet'
+        : isWeekly(h) ? `${weekDone(h, hWeek)} of ${h.freq.n} this week`
+        : isNow && t > 1 && hDue(h, todayKey) && !hDone(h, todayKey) ? `${h.log[todayKey] || 0} of ${t} today`
+        : !s.total ? 'New' : isNow && s.cur > 1 ? `${s.cur}-day streak` : `${done} of ${due} this week`;
+      return `<li data-i="${i}"><button class="m-hname" data-open="${i}"><b>${escapeHtml(h.name)}</b><em>${meta}</em></button><span class="m-hcells">${cells}</span></li>`;
+    }).join('')}</ol>`;
+    return html + '<p class="m-hint">Tap a circle to log · tap a habit for month and year</p>';
   }
   $('#habitLayout').addEventListener('click', () => {
     state.settings.habitsMonth = state.settings.habitsMonth === 'compact' ? 'large' : 'compact'; save(); renderHabits();
@@ -1629,12 +1717,13 @@
   $('#recap').addEventListener('click', (e) => { if (e.target.id === 'recap' || e.target.closest('#rcClose')) closeRecap(); });
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !$('#confirm').hidden) return;
-    if (!$('#goalShow').hidden) closeGoalShow(); else if (!$('#goalWin').hidden) closeGoalWin(true); else if (!$('#recap').hidden) closeRecap(); else if (!$('#habitSheet').hidden) closeHabitSheet(); else if (!$('#habitDetail').hidden) closeHabitDetail();
+    if (!$('#goalShow').hidden) closeGoalShow(); else if (!$('#goalWin').hidden) closeGoalWin(true); else if (!$('#recap').hidden) closeRecap(); else if (!$('#habitSheet').hidden) closeHabitSheet(); else if (!$('#habitDetail').hidden) closeHabitDetail(); else if (tab === 'goals' && mGoalOpen && isMin()) closeMGoal();
   });
 
   /* ───────── Navigation ───────── */
   let tab = 'today';
   function setTab(t) {
+    if (t !== tab) mGoalOpen = false;
     tab = t;
     $$('#nav button').forEach((b) => (b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
     ['today', 'goals', 'habits', 'garden', 'profile'].forEach((v) => ($(`#view-${v}`).hidden = v !== t));
@@ -1650,7 +1739,7 @@
 
   // Android back button: close the win screen, otherwise go back to Today
   window.Capacitor?.Plugins?.App?.addListener?.('backButton', () => {
-    if (!$('#confirm').hidden) closeConfirm(false); else if (!$('#goalShow').hidden) closeGoalShow(); else if (!$('#recap').hidden) closeRecap(); else if (!$('#habitSheet').hidden) closeHabitSheet(); else if (!$('#habitDetail').hidden) closeHabitDetail(); else if (!$('#goalWin').hidden) closeGoalWin(true); else if (!$('#goalSheet').hidden) closeGoalSheet(); else if (!$('#win').hidden) closeWin(); else if (tab === 'goals' && goalsPage === 'completed') { goalsPage = 'list'; renderGoals(); } else if (tab !== 'today') setTab('today'); else window.Capacitor.Plugins.App.exitApp?.();
+    if (!$('#confirm').hidden) closeConfirm(false); else if (!$('#goalShow').hidden) closeGoalShow(); else if (!$('#recap').hidden) closeRecap(); else if (!$('#habitSheet').hidden) closeHabitSheet(); else if (!$('#habitDetail').hidden) closeHabitDetail(); else if (!$('#goalWin').hidden) closeGoalWin(true); else if (!$('#goalSheet').hidden) closeGoalSheet(); else if (!$('#win').hidden) closeWin(); else if (tab === 'goals' && mGoalOpen && isMin()) closeMGoal(); else if (tab === 'goals' && goalsPage === 'completed') { goalsPage = 'list'; renderGoals(); } else if (tab !== 'today') setTab('today'); else window.Capacitor.Plugins.App.exitApp?.();
   });
 
   /* ───────── Day rollover ───────── */
