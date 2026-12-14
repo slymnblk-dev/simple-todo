@@ -1152,3 +1152,13 @@ button.mc:active i { transform: scale(.85); }
 :root[data-style="minimal"] #view-garden .month-week { margin-bottom: 12px; font-size: 13px; }
 :root[data-style="minimal"] #view-garden .month-grid { row-gap: clamp(10px, calc((100dvh - 700px) / 5), 26px); }
 :root[data-style="minimal"] #view-garden .day { width: 44px; height: 44px; font-size: 15px; }
+
+/* No separator lines on Today and Habits: spacing does the grouping */
+:root[data-style="minimal"] .pris, :root[data-style="minimal"] .pri, :root[data-style="minimal"] .pri.done, :root[data-style="minimal"] .pri.next { border: 0; }
+:root[data-style="minimal"] #pris { margin-top: 36px; }
+:root[data-style="minimal"] #pris .pri { padding: 22px 0; }
+:root[data-style="minimal"] .done-summary + .pris { margin-top: 8px; }
+.mh-list, .mh-list li, .m-hlist, .m-hlist li { border: 0; }
+.mh-list li { padding: 14px 0 22px; }
+.mh-list li + li { margin-top: 6px; }
+.m-hlist li { padding: 11px 0; }
