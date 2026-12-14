@@ -1479,7 +1479,7 @@
     const head = (h, i, right) => `<button class="hb-top" data-open="${i}"><i class="hb-dot" style="background:${HC(h)}"></i><b class="hb-name">${escapeHtml(h.name)}</b>${right}</button>`;
     let html = '';
     const minK = items.reduce((m, h) => (h.createdAt < m ? h.createdAt : m), todayKey);
-    if (isMin()) { $('#habitsMain').innerHTML = mHabitsHTML(items, st, minK); renderMHabitHead(items, minK); return; }
+    if (isMin()) { $('#habitsMain').innerHTML = mHabitsHTML(items, st, minK); renderMHabitHead(items, minK); growWkBar(); return; }
     if (hView === 'week') {
       const isNow = hWeek === mon, wEnd = shiftK(hWeek, 6), upto = isNow ? todayKey : wEnd;
       html += navBar('data-w', weekLabel(hWeek), hWeek <= monOf(minK), isNow, 'week');
@@ -1532,10 +1532,22 @@
     const v = +b.dataset.w; hWeek = shiftK(hWeek, 7 * v); renderHabits();
     const nb = $(`#mHabitNav [data-w="${v}"]`); (nb && !nb.disabled ? nb : $(`#mHabitNav [data-w="${-v}"]`))?.focus();
   });
+  // week bar grows from where it was (0 on first show) to the new value
+  let wkFrom = 0;
+  function growWkBar() {
+    const b = $('#habitsMain .m-wkbar > i'); if (!b) return;
+    const to = +b.dataset.to, up = to > wkFrom + 0.5;
+    wkFrom = to;
+    if (reduced) { b.style.width = to + '%'; return; }
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      b.style.width = to + '%';
+      if (up) { b.classList.remove('glow'); void b.offsetWidth; b.classList.add('glow'); }
+    }));
+  }
   const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>';
   function mHabitsHTML(items, st, minK) {
     const isNow = hWeek === monOf(todayKey), wEnd = shiftK(hWeek, 6), sc = weekScore(hWeek, wEnd, true);
-    const bar = `<div class="m-wk"><span>${isNow ? 'This week' : 'That week'}</span><b>${sc.due ? sc.pct + '%' : '–'}</b></div><i class="m-bar m-wkbar"><i style="width:${Math.max(sc.pct, 1.5)}%"></i></i>`;
+    const bar = `<div class="m-wk"><span>${isNow ? 'This week' : 'That week'}</span><b>${sc.due ? sc.pct + '%' : '–'}</b></div><i class="m-bar m-wkbar"><i style="width:${wkFrom}%" data-to="${Math.max(sc.pct, 1.5)}"></i></i>`;
     if (items.length < 5) return bar + mHabitsSpacious(items, st, isNow, wEnd);
     const cell = (h, k) => {
       const due = hDue(h, k), l = hLvl(h, k), t = hTarget(h), n = h.log[k] || 0;
@@ -1789,7 +1801,7 @@
   /* ───────── Navigation ───────── */
   let tab = 'today';
   function setTab(t) {
-    if (t !== tab) { mGoalOpen = false; profPage = 'main'; }
+    if (t !== tab) { mGoalOpen = false; profPage = 'main'; if (t === 'habits') wkFrom = 0; }
     tab = t;
     $$('#nav button').forEach((b) => (b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
     ['today', 'goals', 'habits', 'garden', 'profile'].forEach((v) => ($(`#view-${v}`).hidden = v !== t));

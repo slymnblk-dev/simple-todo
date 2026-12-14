@@ -1139,3 +1139,10 @@ button.mc:active i { transform: scale(.85); }
 :root[data-style="minimal"] #settings .group:first-child { margin-top: 4px; }
 :root[data-style="minimal"] #settings .set-sub { display: none; }
 :root[data-style="minimal"] #settings .set-row { min-height: 28px; }
+
+/* Habits week bar: a bit thicker, grows smoothly, soft glow when it moves up */
+.m-wkbar { height: 6px; }
+.m-wkbar > i { transition: width .9s cubic-bezier(.22, 1, .36, 1); }
+.m-wkbar > i.glow { animation: wkGlow 1.1s ease-out; }
+@keyframes wkGlow { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--m-green) 0%, transparent); filter: brightness(1); } 35% { box-shadow: 0 0 10px 1px color-mix(in srgb, var(--m-green) 55%, transparent); filter: brightness(1.25); } 100% { box-shadow: 0 0 0 0 transparent; filter: brightness(1); } }
+@media (prefers-reduced-motion: reduce) { .m-wkbar > i { transition: none; } .m-wkbar > i.glow { animation: none; } }
