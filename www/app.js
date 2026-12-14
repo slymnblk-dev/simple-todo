@@ -19,7 +19,9 @@
   let state = load();
   state.settings = Object.assign({}, DEFAULTS, state.settings);
   state.carryDismissed = state.carryDismissed || {};
-  { const m = location.search.match(/[?&]style=(minimal|classic)/); if (m) state.settings.style = m[1]; }
+  // Settings that are no longer choices
+  const FIXED = { theme: 'dark', style: 'minimal', goals: false, habitsMonth: 'large', sound: true, haptics: true, carry: false };
+  Object.assign(state.settings, FIXED);
   const isMin = () => state.settings.style === 'minimal';
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
 
@@ -43,9 +45,6 @@
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     document.documentElement.dataset.style = isMin() ? 'minimal' : 'classic';
     $('meta[name="theme-color"]').setAttribute('content', dark ? '#0E1611' : isMin() ? '#F4F6F1' : '#E9EDE4');
-    $$('#styles button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.s === (isMin() ? 'minimal' : 'classic'))));
-    $$('#themes button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.theme === t)));
-    $('#themeHint').textContent = t === 'auto' ? `Auto follows your phone. Right now it is ${dark ? 'dark' : 'light'}.` : 'Applies everywhere in the app.';
   }
   mq.addEventListener?.('change', applyTheme);
 
@@ -584,12 +583,6 @@
     $('#bonusNRow').hidden = !state.settings.bonus;
     $$('#bonusNs button').forEach((b) => b.setAttribute('aria-checked', String(+b.dataset.n === bonusN())));
     $('#bonusSub').textContent = `Up to ${bonusN()} extras, unlocked once you win the day. They never affect your streak.`;
-    $('#goalViewRow').hidden = !state.settings.goals;
-    $('#goalDisplayRow').hidden = !state.settings.goals;
-    $$('#goalDisplays button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.d === (state.settings.goalsDisplay || 'slides'))));
-    $('#habitMonthRow').hidden = !state.settings.habits;
-    $$('#habitMonths button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.m === (state.settings.habitsMonth || 'large'))));
-    $$('#goalViews button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.view === (state.settings.goalsView || 'trail'))));
     $$('#times button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.time === state.settings.time)));
     applyTheme();
     if (!$('#history').hidden) renderHistory(); // keeps "Today / Yesterday" right after midnight
@@ -614,14 +607,6 @@
   $('#tabOverview').addEventListener('click', () => setProfileTab('overview'));
   $('#tabHistory').addEventListener('click', () => setProfileTab('history'));
   $('#tabSettings').addEventListener('click', () => setProfileTab('settings'));
-  $('#themes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.settings.theme = b.dataset.theme; save(); applyTheme(); });
-  $('#styles').addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b || b.dataset.s === state.settings.style) return;
-    state.settings.style = b.dataset.s; profPage = 'settings'; save(); applyTheme(); renderToday(); setTab(tab);
-    if (isMin()) $('#styles').scrollIntoView({ block: 'center' });
-    else { setProfileTab('settings'); $('#styles').scrollIntoView({ block: 'center' }); }
-    toast(isMin() ? 'Minimal style on' : 'Classic style on');
-  });
   $$('.switch').forEach((sw) => sw.addEventListener('click', () => {
     const k = sw.dataset.key; state.settings[k] = !state.settings[k]; save(); renderProfile();
     if (k === 'haptics' && state.settings.haptics) buzz(12);
@@ -634,11 +619,6 @@
   }));
   $('#bonusNs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.settings.bonusN = +b.dataset.n; save(); renderProfile(); renderToday(); });
   $('#times').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.settings.time = b.dataset.time; save(); renderProfile(); syncReminders(true); });
-  $('#exportBtn').addEventListener('click', async () => {
-    const text = JSON.stringify(state, null, 2);
-    try { await navigator.clipboard.writeText(text); toast('History copied to clipboard'); }
-    catch (e) { toast('Could not copy on this device'); }
-  });
   let clearArmed = 0;
   $('#clearBtn').addEventListener('click', (e) => {
     const b = e.currentTarget;
@@ -1252,8 +1232,6 @@
     openGoalSheet(-1);
   });
   $('#goalAddEmpty').addEventListener('click', () => openGoalSheet(-1));
-  $('#habitMonths').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.settings.habitsMonth = b.dataset.m; save(); renderProfile(); });
-  $('#goalDisplays').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.settings.goalsDisplay = b.dataset.d; save(); renderProfile(); });
 
   /* Display mode: a calm, read-only look at your goals. Slideshow (one goal per screen) or Board (all at once). */
   let gsIdx = 0, gsTimer = 0, gsLock = null, gsDown = null, gsSwiped = false;
@@ -1331,10 +1309,9 @@
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#goalShow').hidden) gsWake(); });
 
-  $('#goalViews').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.settings.goalsView = b.dataset.view; save(); renderProfile(); });
 
   // One-time hint in Profile → Overview so people can find Goals
-  function renderGoalsHint() { $('#goalsHint').hidden = !!state.settings.goals || !!state.ui.goalsHintDismissed; }
+  function renderGoalsHint() { $('#goalsHint').hidden = true; } // Goals are switched off
   $('#goalsHintX').addEventListener('click', () => { state.ui.goalsHintDismissed = true; save(); renderGoalsHint(); });
   $('#goalsHintOn').addEventListener('click', () => {
     state.settings.goals = true; state.ui.goalsHintDismissed = true; save();
@@ -1882,6 +1859,7 @@
   }
 
   /* ───────── Boot ───────── */
+  Object.assign(state.settings, FIXED);
   applyTheme();
   buildPris();
   updateGoalsNav();

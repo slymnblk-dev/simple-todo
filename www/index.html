@@ -290,23 +290,6 @@
         </div>
 
         <div id="settings" hidden>
-          <p class="group mono">APPEARANCE</p>
-          <section class="panel">
-            <div class="themes" role="radiogroup" aria-label="Appearance" id="themes">
-              <button role="radio" data-theme="auto"><span class="sw sw-auto"></span>Auto</button>
-              <button role="radio" data-theme="light"><span class="sw sw-light"></span>Light</button>
-              <button role="radio" data-theme="dark"><span class="sw sw-dark"></span>Dark</button>
-            </div>
-            <p class="panel-note" id="themeHint"></p>
-            <div class="set-row style-row">
-              <div><span class="set-name">Style</span><span class="set-sub">Classic, or a calmer minimal look.</span></div>
-              <div class="mini-seg" role="radiogroup" aria-label="Style" id="styles">
-                <button role="radio" data-s="classic">Classic</button>
-                <button role="radio" data-s="minimal">Minimal</button>
-              </div>
-            </div>
-          </section>
-
           <p class="group mono native-only">REMINDERS</p>
           <section class="panel list native-only">
             <div class="set-row">
@@ -325,40 +308,11 @@
             </div>
           </section>
 
-          <p class="group mono">GOALS</p>
-          <section class="panel list">
-            <div class="set-row">
-              <div><span class="set-name">Goals tab</span><span class="set-sub">Track up to three bigger goals in their own tab.</span></div>
-              <button class="switch" role="switch" data-key="goals" aria-label="Goals tab"><span></span></button>
-            </div>
-            <div class="set-row" id="goalViewRow">
-              <div><span class="set-name">Goals view</span><span class="set-sub">Trail or cards. Your goals stay the same.</span></div>
-              <div class="mini-seg" role="radiogroup" aria-label="Goals view" id="goalViews">
-                <button role="radio" data-view="trail">Trail</button>
-                <button role="radio" data-view="cards">Cards</button>
-              </div>
-            </div>
-            <div class="set-row" id="goalDisplayRow">
-              <div><span class="set-name">Display mode</span><span class="set-sub">What the Display button on Goals opens.</span></div>
-              <div class="mini-seg" role="radiogroup" aria-label="Display mode" id="goalDisplays">
-                <button role="radio" data-d="slides">Slideshow</button>
-                <button role="radio" data-d="board">Board</button>
-              </div>
-            </div>
-          </section>
-
           <p class="group mono">HABITS</p>
           <section class="panel list">
             <div class="set-row">
               <div><span class="set-name">Habits tab</span><span class="set-sub">Track things you repeat, with a week, month and year view.</span></div>
               <button class="switch" role="switch" data-key="habits" aria-label="Habits tab"><span></span></button>
-            </div>
-            <div class="set-row" id="habitMonthRow">
-              <div><span class="set-name">Month layout</span><span class="set-sub">Large calendars, or compact with stats.</span></div>
-              <div class="mini-seg" role="radiogroup" aria-label="Month layout" id="habitMonths">
-                <button role="radio" data-m="large">Large</button>
-                <button role="radio" data-m="compact">Compact</button>
-              </div>
             </div>
           </section>
 
@@ -377,25 +331,8 @@
             </div>
           </section>
 
-          <p class="group mono">EXPERIENCE</p>
-          <section class="panel list">
-            <div class="set-row">
-              <div><span class="set-name">Sound</span><span class="set-sub">A short chime when you complete one</span></div>
-              <button class="switch" role="switch" data-key="sound" aria-label="Sound"><span></span></button>
-            </div>
-            <div class="set-row">
-              <div><span class="set-name">Haptics</span><span class="set-sub">A small tap on completion</span></div>
-              <button class="switch" role="switch" data-key="haptics" aria-label="Haptics"><span></span></button>
-            </div>
-            <div class="set-row">
-              <div><span class="set-name">Carry over</span><span class="set-sub">Offer yesterday’s unfinished ones</span></div>
-              <button class="switch" role="switch" data-key="carry" aria-label="Carry over"><span></span></button>
-            </div>
-          </section>
-
           <p class="group mono">DATA</p>
           <section class="panel list">
-            <button class="link-row" id="exportBtn">Copy my history<span aria-hidden="true">→</span></button>
             <button class="link-row danger" id="clearBtn">Clear today</button>
           </section>
           <p class="mono foot">GROW v1.0 · STORED ON THIS DEVICE</p>
