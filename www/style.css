@@ -1164,3 +1164,15 @@ button.mc:active i { transform: scale(.85); }
 .m-hlist li { padding: 11px 0; }
 /* Today: a line between the three, none above or below */
 :root[data-style="minimal"] #pris .pri + .pri { border-top: 1px solid var(--m-line); }
+
+/* Today: sized to breathe on real phones (status + gesture bars eat ~60px); spacing shrinks on shorter screens */
+:root[data-style="minimal"] .plant-card, :root[data-style="minimal"] .plant-card.won { grid-template-columns: 140px minmax(0, 1fr); column-gap: 20px; padding: 8px 0 4px; }
+:root[data-style="minimal"] .plant { width: 140px; height: 226px; }
+:root[data-style="minimal"] .score-n { font-size: 78px; }
+:root[data-style="minimal"] .score-n small { font-size: 32px; }
+:root[data-style="minimal"] .status, :root[data-style="minimal"] .plant-card.has-chip .status { font-size: 15px; }
+:root[data-style="minimal"] #pris { margin-top: clamp(4px, calc((100dvh - 700px) / 3), 32px); }
+:root[data-style="minimal"] #pris .pri { padding: clamp(13px, calc((100dvh - 560px) / 13), 21px) 0; }
+:root[data-style="minimal"] #pris .check { width: 46px; height: 46px; }
+:root[data-style="minimal"] #pris .check svg { width: 17px; height: 17px; }
+:root[data-style="minimal"] #pris .pri-input { font-size: 17.5px; text-overflow: ellipsis; }
