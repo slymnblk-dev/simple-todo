@@ -604,7 +604,6 @@
   function openMSettings() { profPage = 'settings'; renderProfile(); $('#main').scrollTop = 0; setTimeout(() => $('#mSetBack').focus(), 0); }
   function closeMSettings() { profPage = 'main'; renderProfile(); $('#main').scrollTop = 0; $('#mGear').focus(); }
   $('#mGear').addEventListener('click', openMSettings);
-  $('#mSetRow').addEventListener('click', openMSettings);
   $('#mSetBack').addEventListener('click', closeMSettings);
   function setProfileTab(t) {
     profTab = t;
