@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-style="minimal">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -219,9 +219,11 @@
           <h1 class="h1 big">Habits <span class="mono muted2 g-count-tag" id="habitCount"></span></h1>
           <span class="hb-head-btns">
           <button class="g-add hb-layout" id="habitLayout" aria-label="Show compact calendars with stats" hidden><svg class="ic-compact" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h4v4H3z M3 15h4v4H3z M11 6h10 M11 9h6 M11 16h10 M11 19h6"/></svg><svg class="ic-large" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z"/></svg></button>
+          <span class="m-only m-hweek" id="mHabitNav"></span>
           <button class="g-add" id="habitAdd" aria-label="Add a habit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
           </span>
         </div>
+        <p class="m-sub m-only" id="mHabitSub"></p>
         <section class="panel goals-empty" id="habitsEmpty" hidden>
           <svg viewBox="0 0 120 80" aria-hidden="true"><g class="hb-empty-grid"><rect x="14" y="30" width="12" height="12" rx="3"/><rect x="28" y="30" width="12" height="12" rx="3"/><rect x="42" y="30" width="12" height="12" rx="3" class="on"/><rect x="56" y="30" width="12" height="12" rx="3" class="on"/><rect x="70" y="30" width="12" height="12" rx="3" class="on"/><rect x="84" y="30" width="12" height="12" rx="3"/><rect x="98" y="30" width="12" height="12" rx="3" class="on"/></g></svg>
           <h2 class="h2">Build a habit</h2>
@@ -240,13 +242,17 @@
 
       <!-- ───────── PROFILE ───────── -->
       <section class="view" id="view-profile" aria-label="Profile" hidden>
+        <button class="m-back m-only" id="mSetBack" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Profile</button>
+        <h1 class="m-title m-only" id="mSetTitle" hidden>Settings</h1>
         <div class="who">
           <div class="avatar" id="avatar" aria-hidden="true"></div>
           <div class="who-text">
             <input id="nameInput" class="name-input" aria-label="Your name" maxlength="24" autocomplete="off" placeholder="Your name" />
             <span class="who-sub" id="whoSub"></span>
           </div>
+          <button class="m-gear m-only" id="mGear" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
         </div>
+        <div class="m-stats m-only" id="mStats"></div>
 
         <div class="seg c-only" role="tablist" aria-label="Profile sections">
           <button role="tab" id="tabOverview" aria-selected="true">Overview</button>
@@ -282,6 +288,7 @@
             </div>
             <div class="badges" id="badges"></div>
           </section>
+          <button class="m-setrow m-only" id="mSetRow"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</span><svg class="m-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         </div>
 
         <div id="settings" hidden>
