@@ -476,26 +476,22 @@
         const bn = k === 3 ? bonusDone(state.days[key]) : 0;
         if (bn) { const badge = document.createElement('span'); badge.className = 'bb'; badge.setAttribute('aria-hidden', 'true'); badge.textContent = bn; b.appendChild(badge); }
         b.setAttribute('aria-label', `${key === todayKey ? 'Today' : fmt(date, { weekday: 'long', month: 'long', day: 'numeric' })}: ${k === 3 ? 'day won' + (bn ? `, ${bn} bonus` : '') : k + ' of 3'}`);
-        b.addEventListener('click', () => { selKey = key; if (isMin()) renderGarden(); else openHistoryDay(key); });
+        b.addEventListener('click', () => { selKey = key; if (isMin()) { renderGarden(); mDayToast(key); } else openHistoryDay(key); });
       }
       grid.appendChild(b);
     }
     $('#monthStat').textContent = isMin() ? (past ? `${won} of ${past} won` : 'Nothing yet') : past ? `${won} OF ${past} WON` : 'NOTHING YET';
-    if (isMin()) renderMDay();
     // browse back to the first month you used the app (older days stay visible; History keeps 90 days)
     $('#monthPrev').disabled = first <= new Date(fromKey(firstKey).getFullYear(), fromKey(firstKey).getMonth(), 1);
     $('#monthNext').disabled = y === t.getFullYear() && m === t.getMonth();
 
   }
 
-  // Minimal style: the selected day, shown under the month
-  function renderMDay() {
-    const day = state.days[selKey], n = doneCount(day), b = n === 3 ? bonusDone(day) : 0;
-    const named = day ? day.items.filter((x) => x.t.trim()) : [], bonus = day && day.bonus ? day.bonus.filter((x) => x.t.trim()) : [];
-    const st = n === 3 ? ' · day won' + (b ? ` · +${b} bonus` : '') : selKey === todayKey ? ' so far' : '';
-    const row = (x) => `<div class="m-di${x.d ? ' d' : ''}"><i>${x.d ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg>' : ''}</i><span>${escapeHtml(x.t)}</span></div>`;
-    $('#mDay').innerHTML = `<span class="m-day-h">${escapeHtml(dayTitle(selKey))} · ${n} of 3${st}</span>`
-      + (named.length || bonus.length ? named.concat(bonus).map(row).join('') : `<span class="m-day-empty">${selKey === todayKey ? 'Name today’s three to start.' : 'Nothing planted that day.'}</span>`);
+  // Minimal style: tapping a day shows a short summary (the calendar fills the page instead of a day panel)
+  function mDayToast(key) {
+    const day = state.days[key], n = doneCount(day), b = n === 3 ? bonusDone(day) : 0;
+    if (!(day && day.items.some((x) => x.t.trim()))) { toast(key === todayKey ? 'Name today’s three first' : `${dayTitle(key)} · nothing planted`); return; }
+    toast(`${dayTitle(key)} · ${n === 3 ? 'day won' + (b ? ` · +${b} bonus` : '') : `${n} of 3${key === todayKey ? ' so far' : ''}`}`);
   }
 
   /* ───────── History (Profile tab): the last 90 days, newest first ───────── */

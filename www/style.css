@@ -1146,3 +1146,9 @@ button.mc:active i { transform: scale(.85); }
 .m-wkbar > i.glow { animation: wkGlow 1.1s ease-out; }
 @keyframes wkGlow { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--m-green) 0%, transparent); filter: brightness(1); } 35% { box-shadow: 0 0 10px 1px color-mix(in srgb, var(--m-green) 55%, transparent); filter: brightness(1.25); } 100% { box-shadow: 0 0 0 0 transparent; filter: brightness(1); } }
 @media (prefers-reduced-motion: reduce) { .m-wkbar > i { transition: none; } .m-wkbar > i.glow { animation: none; } }
+
+/* Garden: the month fills the page (no day panel under it) */
+:root[data-style="minimal"] #view-garden .panel.month { margin-top: 14px; }
+:root[data-style="minimal"] #view-garden .month-week { margin-bottom: 12px; font-size: 13px; }
+:root[data-style="minimal"] #view-garden .month-grid { row-gap: clamp(10px, calc((100dvh - 700px) / 5), 26px); }
+:root[data-style="minimal"] #view-garden .day { width: 44px; height: 44px; font-size: 15px; }
