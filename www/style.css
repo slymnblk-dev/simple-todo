@@ -1162,3 +1162,5 @@ button.mc:active i { transform: scale(.85); }
 .mh-list li { padding: 14px 0 22px; }
 .mh-list li + li { margin-top: 6px; }
 .m-hlist li { padding: 11px 0; }
+/* Today: a line between the three, none above or below */
+:root[data-style="minimal"] #pris .pri + .pri { border-top: 1px solid var(--m-line); }
