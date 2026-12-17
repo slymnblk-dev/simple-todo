@@ -1,0 +1,57 @@
+// Grow · the one look: dark, calm, minimal. Values match the web app's minimal CSS.
+export const C = {
+  bg: '#0E1611',
+  ink: '#E6EDE5',
+  mut: '#8FA394',
+  faint: '#4A5C50',
+  line: '#1F2D25',
+  green: '#62B67F',
+  amber: '#F0B14A',
+  pot: '#26362C',
+  chip: '#17221B',
+  on: '#0E1611',
+  danger: '#FF8F75',
+  placeholder: '#7E8F83',
+  // sheets and fields
+  sheet: '#17221B',
+  field: '#1E2B23',
+  fieldLine: '#26362C',
+  segOn: '#2C3D32',
+  switchOff: '#3A4C40',
+  soft: '#AEBFB2',
+  // toast
+  toastBg: '#E6EDE5',
+  toastText: '#0E1611',
+  toastBtn: '#D3DED3',
+  toastBtnText: '#6B4510',
+  // freezes
+  frost: '#1C3442',
+  frostText: '#8EC3DF',
+  frostNote: '#17303D',
+  frostNoteText: '#CFE6F2',
+};
+
+export const F = {
+  display: 'BricolageGrotesque_800ExtraBold',
+  body: 'DMSans_400Regular',
+  medium: 'DMSans_500Medium',
+  semi: 'DMSans_600SemiBold',
+  bold: 'DMSans_700Bold',
+};
+
+export const ICON = {
+  today: 'M12 21V10 M12 14c-3 0-6-2-6-6 4 0 6 2 6 6z M12 11c0-4 3-6 6-6 0 4-3 6-6 6z',
+  habits: 'M4 12a8 8 0 1 0 3-6.2 M4 4v4h4 M9 12l2 2 4-4',
+  garden: 'M3 20h18 M7 20v-5 M12 20V9 M17 20v-7',
+  profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6',
+  plus: 'M12 5v14M5 12h14',
+  plusSm: 'M12 6v12M6 12h12',
+  left: 'M15 6l-6 6 6 6',
+  right: 'M9 6l6 6-6 6',
+  down: 'M6 9l6 6 6-6',
+  check: 'M3 8.5l3.2 3L13 4.5', // 16 box
+  edit: 'M4 20h4L19 9l-4-4L4 16v4Z M13.5 6.5l4 4',
+  lock: 'M7 11V8a5 5 0 0 1 10 0v3 M5 11h14v10H5z',
+  close: 'M6 6l12 12M18 6L6 18',
+  gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+};

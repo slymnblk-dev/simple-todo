@@ -10,6 +10,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,15 +20,33 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+
       - run: npm ci
-      - run: npx cap sync android
-      - name: Build debug APK
-        run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - name: Logic tests
+        run: npm test
+      - name: Type check
+        run: npx tsc --noEmit
+
+      # Generate the native Android project from app.json (it isn't committed)
+      - name: Expo prebuild
+        run: npx expo prebuild --platform android --no-install
+        env:
+          EXPO_NO_TELEMETRY: 1
+      # Same signing key as the previous Grow builds, so the new APK installs over the old app
+      - name: Use the Grow signing key
+        run: cp keystore/debug.keystore android/app/debug.keystore
+
+      - name: Build release APK (JS bundled in, no dev server needed)
+        run: cd android && chmod +x gradlew && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
+        env:
+          GRADLE_OPTS: -Xmx4g -Dorg.gradle.jvmargs=-Xmx4g
+
       - uses: actions/upload-artifact@v4
         with:
-          name: simple-todo-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: grow-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
 
       # Always-current download link:
       # https://github.com/<owner>/<repo>/releases/download/apk-latest/Grow.apk
@@ -35,7 +54,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk Grow.apk
+          cp android/app/build/outputs/apk/release/app-release.apk Grow.apk
           gh release delete apk-latest --yes --cleanup-tag || true
           gh release create apk-latest Grow.apk \
             --target "$GITHUB_SHA" \

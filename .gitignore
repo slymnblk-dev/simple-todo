@@ -1,10 +1,33 @@
+# dependencies
 node_modules/
-android/.gradle/
-android/build/
-android/app/build/
-android/local.properties
-android/capacitor-cordova-android-plugins/
-android/app/src/main/assets/public/
-android/app/src/main/assets/capacitor.*.json
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# generated native folders (made by `expo prebuild` in CI)
+/ios
+/android
+
+# Native
+.kotlin/
+*.orig.*
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+
+.DS_Store
+*.pem
+.env*.local
+*.tsbuildinfo
 .idea/
 .netlify

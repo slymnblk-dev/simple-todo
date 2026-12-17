@@ -1,0 +1,111 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { AppState, BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
+import { useFonts } from 'expo-font';
+import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque/800ExtraBold';
+import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
+import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium';
+import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
+import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
+import Svg, { Path } from 'react-native-svg';
+import { checkDay, loadState, useGrow } from './src/store';
+import { back, goTab, useNav, type Tab } from './src/nav';
+import { ToastHost } from './src/ui';
+import { C, ICON } from './src/theme';
+import Today from './src/screens/Today';
+import Win from './src/screens/Win';
+import Habits from './src/screens/Habits';
+import Garden from './src/screens/Garden';
+import Profile from './src/screens/Profile';
+import { HabitDetail, HabitSheet, Recap } from './src/screens/HabitOverlays';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+export default function App() {
+  const [fonts] = useFonts({ BricolageGrotesque_800ExtraBold, DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold });
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => { loadState().then(() => setLoaded(true)); }, []);
+  useEffect(() => { if (fonts && loaded) SplashScreen.hideAsync().catch(() => {}); }, [fonts, loaded]);
+  if (!fonts || !loaded) return null;
+  return (
+    <SafeAreaProvider style={{ backgroundColor: C.bg }}>
+      <StatusBar style="light" />
+      <Main />
+    </SafeAreaProvider>
+  );
+}
+
+function Main() {
+  const ins = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const { s } = useGrow();
+  const nav = useNav();
+  const [typing, setTyping] = useState(false);
+  const scroll = useRef<ScrollViewInstance>(null);
+
+  // Android back button
+  useEffect(() => { const sub = BackHandler.addEventListener('hardwareBackPress', back); return () => sub.remove(); }, []);
+  // hide the bottom bar while the keyboard is up
+  useEffect(() => {
+    const a = Keyboard.addListener('keyboardDidShow', () => setTyping(true)), b = Keyboard.addListener('keyboardDidHide', () => setTyping(false));
+    return () => { a.remove(); b.remove(); };
+  }, []);
+  // new day at midnight, or when the app comes back
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (v) => { if (v === 'active') checkDay(); });
+    const iv = setInterval(checkDay, 30e3);
+    return () => { sub.remove(); clearInterval(iv); };
+  }, []);
+  useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [nav.tabVisit, nav.settings]);
+  // Habits tab switched off while on it
+  useEffect(() => { if (!s.settings.habits && nav.tab === 'habits') goTab('today'); }, [s.settings.habits]);
+
+  const tabs: Tab[] = s.settings.habits ? ['today', 'habits', 'garden', 'profile'] : ['today', 'garden', 'profile'];
+  const navH = 72 + ins.bottom;
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingTop: 30 + ins.top, paddingHorizontal: 24, paddingBottom: 32 + navH }}>
+        {nav.tab === 'today' && <Today height={height} />}
+        {nav.tab === 'habits' && <Habits />}
+        {nav.tab === 'garden' && <Garden height={height} />}
+        {nav.tab === 'profile' && <Profile />}
+      </ScrollView>
+
+      {!typing && (
+        <View style={[a.nav, { paddingBottom: 10 + ins.bottom }]}>
+          {tabs.map((t) => {
+            const on = nav.tab === t;
+            return (
+              <Pressable key={t} style={a.navBtn} onPress={() => goTab(t)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t[0].toUpperCase() + t.slice(1)}>
+                <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+                  <Path d={ICON[t]} stroke={on ? C.ink : C.mut} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+                </Svg>
+                <View style={[a.dot, on && { backgroundColor: C.ink }]} />
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+
+      <ToastHost bottom={(typing ? 16 : navH) + 14} />
+      <Win open={nav.win} />
+      <HabitDetail />
+      <HabitSheet />
+      <Recap />
+    </View>
+  );
+}
+
+const a = StyleSheet.create({
+  nav: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', justifyContent: 'space-around', paddingTop: 8, paddingHorizontal: 10, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line },
+  navBtn: { flex: 1, height: 54, alignItems: 'center', justifyContent: 'center', gap: 7 },
+  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: 'transparent' },
+});
+
+if (Platform.OS === 'web') {
+  // web preview only: dark page behind the app
+  (globalThis as any).document?.documentElement?.style?.setProperty('background', C.bg);
+}
