@@ -7,7 +7,7 @@ import {
 import { getState, update, useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { play } from '../feedback';
-import { Bar, Check, Confirm, DashRing, Ico, Seg, Sheet, SheetHead, st as ui, toast } from '../ui';
+import { Bar, Check, Confirm, DashRing, Ico, oneLine, Seg, Sheet, SheetHead, st as ui, toast, WRAP } from '../ui';
 import { logHabit } from './Habits';
 import { C, F, ICON } from '../theme';
 
@@ -82,7 +82,7 @@ function DetailBody({ h, open, close, today, view, setView, month, setMonth, wee
     <Sheet open={open} onClose={close} tall>
       <View style={d.head}>
         <Pressable style={ui.sheetX} onPress={close} accessibilityLabel="Back"><Ico d={ICON.left} size={18} w={2} /></Pressable>
-        <Text style={d.title} numberOfLines={1}>{h.name}</Text>
+        <Text style={d.title} numberOfLines={2}>{h.name}</Text>
         <Pressable style={ui.sheetX} onPress={() => setNav({ sheet: { id: h.id } })} accessibilityLabel="Edit habit"><Ico d={ICON.edit} size={18} w={2} /></Pressable>
       </View>
       <View style={d.hero}>
@@ -236,8 +236,8 @@ export function HabitSheet() {
         <SheetHead title={editing ? 'Edit habit' : 'New habit'} onClose={close} />
         <View style={e.field}>
           {label('Habit')}
-          <TextInput ref={nameRef} value={name} onChangeText={setName} maxLength={40} placeholder="Read 20 min" placeholderTextColor={C.placeholder}
-            style={e.input} returnKeyType="done" onSubmitEditing={saveHabit} />
+          <TextInput ref={nameRef} value={name} onChangeText={(v) => setName(oneLine(v))} maxLength={40} placeholder="Read 20 min" placeholderTextColor={C.placeholder}
+            style={e.input} {...WRAP} submitBehavior="submit" onSubmitEditing={saveHabit} />
         </View>
         <View style={e.field}>
           {label('How often')}
@@ -301,7 +301,7 @@ export function Recap() {
             <View style={{ gap: 6 }}>
               {s.habits.items.map((h) => (
                 <View key={h.id} style={r_.row}>
-                  <Text style={r_.rowName} numberOfLines={1}>{h.name}</Text>
+                  <Text style={r_.rowName} numberOfLines={2}>{h.name}</Text>
                   <View style={r_.rowCells}>
                     {[0, 1, 2, 3, 4, 5, 6].map((i) => {
                       const k = shiftK(mon, i), l = hLvl(h, k), due = hDue(h, k);
@@ -316,7 +316,7 @@ export function Recap() {
               {!r.isNow && r.prev.due && r.diff > 0
                 ? <View style={{ flex: 1 }}><Text style={[r_.statN, { color: '#9FD3AE' }]}>{`+${r.diff}%`}</Text><Text style={r_.statL}>vs last week</Text></View>
                 : <View style={{ flex: 1 }}><Text style={r_.statN}>{`${r.sc.pct}%`}</Text><Text style={r_.statL}>{r.isNow ? 'Of the week' : 'Of due done'}</Text></View>}
-              <View style={{ flex: 1 }}><Text style={r_.statN}>{`🔥${r.top.cur}`}</Text><Text style={r_.statL} numberOfLines={1}>{r.top.label}</Text></View>
+              <View style={{ flex: 1 }}><Text style={r_.statN}>{`🔥${r.top.cur}`}</Text><Text style={r_.statL} numberOfLines={2}>{r.top.label}</Text></View>
             </View>
             <Text style={r_.tip}>{r.tip}</Text>
             <Pressable style={r_.btn} onPress={close}><Text style={r_.btnT}>{r.isNow ? 'Back to habits' : 'Start next week'}</Text></Pressable>

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Easing, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { C, F, ICON } from './theme';
@@ -20,6 +20,12 @@ export function DashRing({ size, color, w = 1.5, dash = '3 3.5' }: { size: numbe
     </Svg>
   );
 }
+// Text fields wrap onto more lines instead of scrolling sideways; Return still means "done" (no line breaks)
+export const WRAP = {
+  multiline: true, scrollEnabled: false, submitBehavior: 'blurAndSubmit' as const, returnKeyType: 'done' as const, textAlignVertical: 'top' as const,
+  ...(Platform.OS === 'web' ? { blurOnSubmit: true } : {}), // the web preview only knows the older prop
+};
+export const oneLine = (v: string) => v.replace(/\n/g, ' ');
 export const Check = ({ size = 16, color = C.on, w = 2.4 }: { size?: number; color?: string; w?: number }) => <Ico d={ICON.check} size={size} color={color} w={w} box={16} />;
 
 /* ───────── Toast (one at a time, optional Undo) ───────── */
@@ -40,7 +46,7 @@ export function ToastHost({ bottom }: { bottom: number }) {
   if (!t) return null;
   return (
     <Animated.View pointerEvents="box-none" style={[st.toast, { bottom, opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }, !t.undo && st.toastPlain]}>
-      <Text style={st.toastText} numberOfLines={2}>{t.msg}</Text>
+      <Text style={st.toastText} numberOfLines={3}>{t.msg}</Text>
       {t.undo ? <Pressable style={st.toastBtn} onPress={() => { const f = t.undo; hideToast(); f && f(); }}><Text style={st.toastBtnText}>Undo</Text></Pressable> : null}
     </Animated.View>
   );

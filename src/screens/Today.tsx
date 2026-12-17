@@ -6,7 +6,7 @@ import { getState, update, useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { play, tap, type Sound } from '../feedback';
 import { Plant, type FruitState } from '../Plant';
-import { Check, hideToast, Ico, toast } from '../ui';
+import { Check, hideToast, Ico, oneLine, toast, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
 
 const clamp = (lo: number, v: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -112,8 +112,8 @@ export default function Today({ height }: { height: number }) {
                 </Pressable>
                 <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
                   <Text style={t.label}>{LABEL[i] + (isNext ? ' · up next' : '')}</Text>
-                  <TextInput ref={(r) => { refs.current[i] = r; }} value={x.t} onChangeText={(v) => setText(i, v)} onBlur={() => tidy(i)}
-                    onSubmitEditing={() => next(i)} submitBehavior="submit" returnKeyType="done" maxLength={60} placeholder={PH[i]} placeholderTextColor={C.placeholder}
+                  <TextInput ref={(r) => { refs.current[i] = r; }} value={x.t} onChangeText={(v) => setText(i, oneLine(v))} onBlur={() => tidy(i)}
+                    {...WRAP} onSubmitEditing={() => next(i)} submitBehavior="submit" maxLength={60} placeholder={PH[i]} placeholderTextColor={C.placeholder}
                     style={[t.input, done && { color: C.mut }]} accessibilityLabel={`Priority ${i + 1}`} />
                 </View>
               </View>
@@ -137,7 +137,7 @@ export default function Today({ height }: { height: number }) {
                     accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={(done ? 'Mark backlog not done: ' : 'Mark backlog done: ') + x.t}>
                     <View style={[t.bRing, done && t.ringDone]}>{done ? <Check size={15} /> : null}</View>
                   </Pressable>
-                  <TextInput value={x.t} onChangeText={(v) => setBacklogText(x.id, v)} onBlur={() => tidyBacklog(x.id)} returnKeyType="done" maxLength={60}
+                  <TextInput value={x.t} onChangeText={(v) => setBacklogText(x.id, oneLine(v))} onBlur={() => tidyBacklog(x.id)} {...WRAP} maxLength={60}
                     style={[t.bInput, done && { color: C.mut }]} accessibilityLabel={`Backlog task: ${x.t}`} />
                 </View>
               );
@@ -145,8 +145,8 @@ export default function Today({ height }: { height: number }) {
             {canAdd ? (
               <View style={t.bRow}>
                 <View style={t.bCheck}><View style={[t.bRing, { borderStyle: 'solid', opacity: 0.6 }]} /></View>
-                <TextInput ref={addRef} value={draft} onChangeText={setDraft} onSubmitEditing={submitDraft} onBlur={() => { if (draft.trim()) submitDraft(); }}
-                  submitBehavior="submit" returnKeyType="done" maxLength={60} placeholder={list.length ? 'Add another' : 'Add a task for your backlog'} placeholderTextColor={C.placeholder}
+                <TextInput ref={addRef} value={draft} onChangeText={(v) => setDraft(oneLine(v))} onSubmitEditing={submitDraft} onBlur={() => { if (draft.trim()) submitDraft(); }}
+                  {...WRAP} submitBehavior="submit" maxLength={60} placeholder={list.length ? 'Add another' : 'Add a task for your backlog'} placeholderTextColor={C.placeholder}
                   style={t.bInput} accessibilityLabel="Add a backlog task" />
               </View>
             ) : null}

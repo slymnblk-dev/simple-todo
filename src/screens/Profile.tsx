@@ -7,7 +7,7 @@ import { addBacklog, BACKLOG_MAX, removeBacklog, setBacklogText, tidyBacklog } f
 import { getState, getToday, update, useGrow } from '../store';
 import { goTab, setNav, useNav } from '../nav';
 import { syncReminders } from '../reminders';
-import { Check, Ico, Switch, toast } from '../ui';
+import { Check, Ico, oneLine, Switch, toast, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
 
 const BADGE_ICON: Record<string, string> = {
@@ -43,7 +43,7 @@ function Main() {
       <View style={p.who}>
         <View style={p.avatar}><Sunny /></View>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <TextInput value={s.name} onChangeText={(v) => update((x) => { x.name = v; })} onBlur={() => update((x) => { x.name = x.name.replace(/\s+/g, ' ').trim(); })}
+          <TextInput {...WRAP} value={s.name} onChangeText={(v) => update((x) => { x.name = oneLine(v); })} onBlur={() => update((x) => { x.name = x.name.replace(/\s+/g, ' ').trim(); })}
             maxLength={24} placeholder="Your name" placeholderTextColor={C.placeholder} style={p.name} accessibilityLabel="Your name" />
           <Text style={p.whoSub}>{first ? `Growing since ${fmtShort(first)}` : `${st.total} ${st.total === 1 ? 'day' : 'days'} won`}</Text>
         </View>
@@ -179,7 +179,7 @@ function BacklogPage() {
           return (
             <View key={x.id} style={[p.blRow, i > 0 && p.setSep]}>
               <View style={[p.blRing, done && { backgroundColor: C.green, borderColor: C.green }]}>{done ? <Check size={13} /> : null}</View>
-              <TextInput value={x.t} onChangeText={(v) => setBacklogText(x.id, v)} onBlur={() => tidyBacklog(x.id)} maxLength={60} returnKeyType="done"
+              <TextInput value={x.t} onChangeText={(v) => setBacklogText(x.id, oneLine(v))} onBlur={() => tidyBacklog(x.id)} maxLength={60} {...WRAP}
                 style={[p.blInput, done && { color: C.mut }]} accessibilityLabel={`Backlog task: ${x.t}`} />
               <Pressable onPress={() => removeBacklog(x.id)} hitSlop={8} style={p.blX} accessibilityLabel={`Remove ${x.t}`}><Ico d={ICON.close} size={14} color={C.mut} w={2} /></Pressable>
             </View>
@@ -188,7 +188,7 @@ function BacklogPage() {
         {!full ? (
           <View style={[p.blRow, s.backlog.length > 0 && p.setSep]}>
             <View style={[p.blRing, { opacity: 0.6 }]} />
-            <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={submit} onBlur={() => { if (draft.trim()) submit(); }} submitBehavior="submit" returnKeyType="done"
+            <TextInput value={draft} onChangeText={(v) => setDraft(oneLine(v))} onSubmitEditing={submit} onBlur={() => { if (draft.trim()) submit(); }} {...WRAP} submitBehavior="submit"
               maxLength={60} placeholder={s.backlog.length ? 'Add another' : 'Something for later'} placeholderTextColor={C.placeholder} style={p.blInput} accessibilityLabel="Add a backlog task" />
           </View>
         ) : null}
