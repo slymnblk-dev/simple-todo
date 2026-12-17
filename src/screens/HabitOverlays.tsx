@@ -7,7 +7,7 @@ import {
 import { getState, update, useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { play } from '../feedback';
-import { Bar, Check, Confirm, Ico, Seg, Sheet, SheetHead, st as ui, toast } from '../ui';
+import { Bar, Check, Confirm, DashRing, Ico, Seg, Sheet, SheetHead, st as ui, toast } from '../ui';
 import { logHabit } from './Habits';
 import { C, F, ICON } from '../theme';
 
@@ -23,7 +23,17 @@ export function HabitDetail() {
   const [year, setYear] = useState(fromKey(today).getFullYear());
   useEffect(() => { if (detail) { setMonth(firstOfMonth(today)); setWeek(monOf(today)); setYear(fromKey(today).getFullYear()); } }, [detail, today]);
   const close = () => setNav({ detail: null });
-  if (!h) return <Sheet open={false} onClose={close}>{null}</Sheet>;
+  const lastId = useRef<string | null>(null);
+  if (detail) lastId.current = detail;
+  const shownH = h || s.habits.items.find((x) => x.id === lastId.current);
+  if (!shownH) return <Sheet open={false} onClose={close}>{null}</Sheet>;
+  return <DetailBody h={shownH} open={!!h} close={close} today={today} view={view} setView={setView} month={month} setMonth={setMonth} week={week} setWeek={setWeek} year={year} setYear={setYear} />;
+}
+
+function DetailBody({ h, open, close, today, view, setView, month, setMonth, week, setWeek, year, setYear }: {
+  h: Habit; open: boolean; close: () => void; today: string; view: View3; setView: (v: View3) => void;
+  month: string; setMonth: (m: string) => void; week: string; setWeek: (w: string) => void; year: number; setYear: (y: number) => void;
+}) {
 
   const sx = hStats(h, today), unit = sx.weekly ? 'week' : 'day', list = sx.weekly ? WBADGES : BADGES;
   const next = list.find((b) => b > sx.best), got = list.filter((b) => b <= sx.best).length;
@@ -60,6 +70,7 @@ export function HabitDetail() {
     return (
       <View key={b} style={d.badge}>
         <View style={[d.bCircle, state === 'got' && { backgroundColor: C.amber }, state === 'next' && d.bNext]}>
+          {state === 'next' ? <DashRing size={50} color={C.amber} w={2} dash="4 4" /> : null}
           {state === 'lock' ? <Ico d={ICON.lock} size={18} color={C.mut} w={2} /> : <Text style={[d.bNum, state === 'next' && { color: C.amber }]}>{b}</Text>}
         </View>
         <Text style={d.bLabel}>{state === 'next' ? `${b - sx.cur} to go` : b === 66 && !sx.weekly ? 'Habit!' : pl(b, unit)}</Text>
@@ -68,7 +79,7 @@ export function HabitDetail() {
   };
 
   return (
-    <Sheet open={!!detail} onClose={close} tall>
+    <Sheet open={open} onClose={close} tall>
       <View style={d.head}>
         <Pressable style={ui.sheetX} onPress={close} accessibilityLabel="Back"><Ico d={ICON.left} size={18} w={2} /></Pressable>
         <Text style={d.title} numberOfLines={1}>{h.name}</Text>
@@ -128,7 +139,7 @@ function DayCell({ h, k, sx, today }: { h: Habit; k: string; sx: HStats; today: 
   let body: React.ReactNode, style: object = {};
   if (pre) { body = <Text style={[d.num, { opacity: 0.35 }]}>{num}</Text>; }
   else if (sx.frozen.has(k)) { style = { backgroundColor: C.frost }; body = <Text style={{ color: C.frostText, fontSize: 15 }}>❄</Text>; }
-  else if (!due) { style = { borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.line }; body = <Text style={[d.num, { opacity: 0.6 }]}>{num}</Text>; }
+  else if (!due) { body = <><DashRing size={40} color={C.line} /><Text style={[d.num, { opacity: 0.6 }]}>{num}</Text></>; }
   else if (l >= 1) { style = { backgroundColor: C.green }; body = <Check size={17} />; }
   else if (l > 0) { style = { borderWidth: 2, borderColor: C.green, backgroundColor: 'rgba(98,182,127,0.18)' }; body = <Text style={[d.num, { color: C.ink, fontFamily: F.bold }]}>{isT ? `${n}/${hTarget(h)}` : num}</Text>; }
   else if (fut) { body = <Text style={[d.num, { opacity: 0.45 }]}>{num}</Text>; }
@@ -347,7 +358,7 @@ const d = StyleSheet.create({
   ladder: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 },
   badge: { width: '25%', alignItems: 'center', gap: 6 },
   bCircle: { width: 50, height: 50, borderRadius: 25, backgroundColor: C.line, alignItems: 'center', justifyContent: 'center' },
-  bNext: { backgroundColor: 'transparent', borderWidth: 2, borderStyle: 'dashed', borderColor: C.amber },
+  bNext: { backgroundColor: 'transparent' },
   bNum: { fontFamily: F.display, fontSize: 17, color: '#17261D' },
   bLabel: { fontFamily: F.body, fontSize: 11.5, color: C.mut },
   freeze: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', padding: 14, borderRadius: 18, backgroundColor: C.frostNote, marginTop: 8 },
@@ -382,7 +393,7 @@ const r_ = StyleSheet.create({
   rowName: { width: 76, fontFamily: F.body, fontSize: 12.5, color: '#C9D3C6' },
   rowCells: { flex: 1, flexDirection: 'row', gap: 5 },
   sq: { flex: 1, aspectRatio: 1, borderRadius: 99, backgroundColor: '#2C3B31' },
-  sqNd: { backgroundColor: 'transparent', borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#3A4A40' },
+  sqNd: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: '#2C3B31' },
   stats: { flexDirection: 'row', gap: 8 },
   statN: { fontFamily: F.display, fontSize: 26, lineHeight: 30, color: '#F3F5EF' },
   statL: { fontFamily: F.body, fontSize: 12, color: '#A9B8AC' },

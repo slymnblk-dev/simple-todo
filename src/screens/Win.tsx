@@ -58,7 +58,7 @@ export default function Win({ open }: { open: boolean }) {
                     <Text style={w.bSub}>{`Up to ${s.settings.bonusN} extras. Each one adds a golden fruit.`}</Text>
                   </View>
                 </View>
-                <Pressable style={[w.btn, { marginTop: 0, alignSelf: 'stretch' }]} onPress={() => close(() => { goTab('today'); setNav({ bonusFocus: getNav().bonusFocus + 1 }); })}>
+                <Pressable style={[w.btn, { marginTop: 0, alignSelf: 'stretch' }]} onPress={() => close(() => { goTab('today'); setNav({ bonusFocus: Date.now() }); })}>
                   <Text style={w.btnText}>Add bonus tasks</Text>
                 </Pressable>
               </View>
@@ -79,7 +79,7 @@ export default function Win({ open }: { open: boolean }) {
 const w = StyleSheet.create({
   wrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 32, backgroundColor: '#0A130E' },
   date: { fontFamily: F.medium, fontSize: 13, color: '#B9C7BC', marginTop: 4 },
-  title: { fontFamily: F.display, fontSize: 68, lineHeight: 64, letterSpacing: -2.7, color: '#F3F5EF', textAlign: 'center' },
+  title: { fontFamily: F.display, fontSize: 68, lineHeight: 70, marginVertical: -3, letterSpacing: -2.7, color: '#F3F5EF', textAlign: 'center' },
   sub: { fontFamily: F.body, fontSize: 16, lineHeight: 22, color: '#D6E0D0', maxWidth: 270, textAlign: 'center' },
   btn: { marginTop: 10, height: 52, paddingHorizontal: 26, borderRadius: 16, backgroundColor: '#E9A23B', alignItems: 'center', justifyContent: 'center' },
   btnText: { fontFamily: F.bold, fontSize: 16, color: '#17261D' },

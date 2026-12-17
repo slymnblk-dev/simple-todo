@@ -66,7 +66,7 @@ function Main() {
   const navH = 72 + ins.bottom;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingTop: 30 + ins.top, paddingHorizontal: 24, paddingBottom: 32 + navH }}>
         {nav.tab === 'today' && <Today height={height} />}
         {nav.tab === 'habits' && <Habits />}

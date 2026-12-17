@@ -65,7 +65,7 @@ const g_ = StyleSheet.create({
   title: { fontFamily: F.display, fontSize: 34, lineHeight: 36, letterSpacing: -1.2, color: C.ink },
   sub: { fontFamily: F.body, fontSize: 14, color: C.mut },
   streakRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 14 },
-  big: { fontFamily: F.display, fontSize: 88, lineHeight: 70, letterSpacing: -4.4, color: C.ink },
+  big: { fontFamily: F.display, fontSize: 88, lineHeight: 90, marginTop: -10, marginBottom: -10, letterSpacing: -4.4, color: C.ink },
   unit: { fontFamily: F.bold, fontSize: 16, color: C.ink },
   streakSub: { fontFamily: F.body, fontSize: 13.5, color: C.mut },
   mHead: { flexDirection: 'row', alignItems: 'center', gap: 2, marginBottom: 12 },

@@ -1,6 +1,6 @@
 {
   "name": "grow",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/bricolage-grotesque": "^0.4.2",
@@ -9,6 +9,7 @@
     "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "~58.1.4",
     "expo-audio": "~58.0.12",
+    "expo-constants": "~58.0.16",
     "expo-font": "~58.0.12",
     "expo-haptics": "~58.0.8",
     "expo-notifications": "~58.1.12",

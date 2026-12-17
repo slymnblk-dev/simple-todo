@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
+import Constants from 'expo-constants';
 import { BADGE_LIST, firstUsedKey, fmtShort, stats } from '../logic';
 import { getState, getToday, update, useGrow } from '../store';
 import { goTab, setNav, useNav } from '../nav';
@@ -136,7 +137,11 @@ function Settings() {
       <View style={p.panel}>
         <Pressable style={p.link} onPress={clearToday}><Text style={p.danger}>{armed ? 'Tap again to clear today' : 'Clear today'}</Text></Pressable>
       </View>
-      <Text style={p.foot}>Grow v2.0 · stored on this device</Text>
+      <Text style={p.group}>About</Text>
+      <View style={p.panel}>
+        <View style={p.setRow}><Text style={p.setName}>Version</Text><Text style={p.value}>{Constants.expoConfig?.version ?? '–'}</Text></View>
+      </View>
+      <Text style={p.foot}>Grow · your data stays on this device</Text>
     </View>
   );
 }
@@ -175,6 +180,7 @@ const p = StyleSheet.create({
   times: { flexDirection: 'row', gap: 6, paddingBottom: 14 },
   time: { flex: 1, height: 40, borderRadius: 12, borderWidth: 1, borderColor: C.fieldLine, backgroundColor: C.field, alignItems: 'center', justifyContent: 'center' },
   timeT: { fontFamily: F.medium, fontSize: 13, color: C.ink },
+  value: { fontFamily: F.body, fontSize: 15, color: C.mut },
   link: { minHeight: 48, justifyContent: 'center' },
   danger: { fontFamily: F.medium, fontSize: 15, color: C.danger },
   foot: { marginTop: 22, textAlign: 'center', fontFamily: F.body, fontSize: 12.5, color: C.mut },

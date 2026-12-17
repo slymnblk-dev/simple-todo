@@ -8,7 +8,7 @@ import {
 import { getState, getToday, update, useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { play, tap } from '../feedback';
-import { Check, Ico, toast } from '../ui';
+import { Check, DashRing, Ico, toast } from '../ui';
 import { C, F, ICON } from '../theme';
 
 // Log a habit for a day: count habits step +1 today, others toggle. Shared with the detail sheet.
@@ -32,7 +32,7 @@ export function Dot({ kind, lvl = 0, size, count, onPress, label }: { kind: Cell
   let body: React.ReactNode;
   const r = size / 2;
   if (kind === 'nd') body = <View style={{ width: 8, height: 1.5, backgroundColor: C.line }} />;
-  else if (kind === 'fut') body = <View style={{ width: size, height: size, borderRadius: r, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.line }} />;
+  else if (kind === 'fut') body = <View style={{ width: size, height: size }}><DashRing size={size} color={C.line} /></View>;
   else if (kind === 'done') body = <View style={{ width: size, height: size, borderRadius: r, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' }}><Check size={size > 30 ? 19 : 15} /></View>;
   else if (count) body = <Pie size={size} lvl={lvl} ring={4} inner={<Ico d={ICON.plusSm} size={16} w={2.2} />} />;
   else if (kind === 'part') body = <Pie size={size} lvl={lvl} ring={0} />;

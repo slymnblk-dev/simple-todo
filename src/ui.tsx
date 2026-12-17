@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { C, F, ICON } from './theme';
 
 /* ───────── Icons ───────── */
@@ -9,6 +9,14 @@ export function Ico({ d, size = 22, color = C.ink, w = 1.8, box = 24 }: { d: str
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${box} ${box}`} fill="none">
       <Path d={d} stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+// A dashed circle outline (SVG, so it looks the same on every Android version)
+export function DashRing({ size, color, w = 1.5, dash = '3 3.5' }: { size: number; color: string; w?: number; dash?: string }) {
+  return (
+    <Svg width={size} height={size} style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Circle cx={size / 2} cy={size / 2} r={size / 2 - w / 2} fill="none" stroke={color} strokeWidth={w} strokeDasharray={dash} />
     </Svg>
   );
 }

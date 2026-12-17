@@ -37,6 +37,7 @@ export default function Today({ height }: { height: number }) {
   useEffect(() => {
     if (!bonusFocus) return;
     const k = bonus.slice(0, rows).findIndex((x) => !x.t.trim());
+    setNav({ bonusFocus: 0 });
     setTimeout(() => bRefs.current[k >= 0 ? k : 0]?.focus(), 150);
   }, [bonusFocus]);
 
@@ -169,7 +170,7 @@ const t = StyleSheet.create({
   sub: { fontFamily: F.body, fontSize: 14, color: C.mut },
   plantRow: { flexDirection: 'row', alignItems: 'center', gap: 20, paddingTop: 8, paddingBottom: 4 },
   scoreCol: { flex: 1, minWidth: 0, gap: 8 },
-  count: { fontFamily: F.display, fontSize: 78, lineHeight: 74, letterSpacing: -3.1, color: C.ink },
+  count: { fontFamily: F.display, fontSize: 78, lineHeight: 80, marginVertical: -3, letterSpacing: -3.1, color: C.ink },
   of: { fontFamily: F.display, fontSize: 32, letterSpacing: -0.6, color: C.mut },
   chip: { alignSelf: 'flex-start', paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8, backgroundColor: C.amber },
   chipText: { fontFamily: F.body, fontSize: 13, color: '#17261D' },
