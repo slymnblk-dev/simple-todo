@@ -6,17 +6,20 @@ export type Day = { items: Item[]; bonus?: Item[] };
 export type Freq = { type: 'daily' | 'weekly' | 'days'; n: number; days: number[] };
 export type Habit = { id: string; name: string; color: HabitColor; freq: Freq; target: number; createdAt: string; log: Record<string, number> };
 export type HabitColor = 'forest' | 'amber' | 'clay' | 'sky' | 'plum';
-export type Settings = { morning: boolean; time: string; evening: boolean; bonus: boolean; bonusN: 3 | 5; habits: boolean };
+export type Settings = { morning: boolean; time: string; evening: boolean; backlog: boolean; habits: boolean; garden: boolean };
+// Backlog: up to 5 tasks kept for later. They show on Today only once the day's three are done.
+export type BacklogItem = { id: string; t: string; doneOn?: string };
 export type State = {
   days: Record<string, Day>;
   name: string;
   settings: Settings;
   habits: { items: Habit[] };
+  backlog: BacklogItem[];
   ui: { recapSeen?: string };
 };
 
-export const DEFAULT_SETTINGS: Settings = { morning: false, time: '08:00', evening: false, bonus: false, bonusN: 3, habits: false };
-export const freshState = (): State => ({ days: {}, name: '', settings: { ...DEFAULT_SETTINGS }, habits: { items: [] }, ui: {} });
+export const DEFAULT_SETTINGS: Settings = { morning: false, time: '08:00', evening: false, backlog: false, habits: false, garden: false };
+export const freshState = (): State => ({ days: {}, name: '', settings: { ...DEFAULT_SETTINGS }, habits: { items: [] }, backlog: [], ui: {} });
 
 /* ───────── Dates ───────── */
 export const keyOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -46,22 +49,29 @@ export const plural = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 /* ───────── Today ───────── */
 export const BMAX = 5;
 export const PH = ['The one that moves the needle', 'The one you keep putting off', 'The one just for you'];
-export const BPH = ['A bonus, if you feel like it', 'Another one, why not', 'One more for the road', 'Still going? Nice', 'The last golden one'];
 export const STATUS = ['Three to reach the sun.', 'First leaf. Keep going.', 'One more to reach the sun.', 'Sunlit. Day won.'];
 export const blankDay = (): Day => ({ items: [0, 1, 2].map(() => ({ t: '', d: false })) });
 export const doneCount = (day?: Day) => (day ? day.items.filter((x) => x.d && x.t.trim()).length : 0);
 export const isWon = (day?: Day) => doneCount(day) === 3;
 export const bonusDone = (day?: Day) => (day && day.bonus ? day.bonus.filter((x) => x.d && x.t.trim()).length : 0);
-export const padBonus = (b?: Item[]) => { const out = (b || []).slice(); while (out.length < BMAX) out.push({ t: '', d: false }); return out; };
-// rows shown: the chosen number, or more if later slots already hold something
-export const bonusRows = (bonus: Item[], n: number) => Math.max(n, ...bonus.map((x, i) => (x.t.trim() ? i + 1 : 0)));
+// Backlog: what's on the list today (still to do, or done today); finished ones leave the next day
+export const backlogToday = (s: State, todayKey: string) => s.backlog.filter((x) => !x.doneOn || x.doneOn === todayKey);
+export const backlogWaiting = (s: State) => s.backlog.filter((x) => !x.doneOn).length;
+export function pruneBacklog(s: State, todayKey: string) { s.backlog = s.backlog.filter((x) => x.t.trim() && (!x.doneOn || x.doneOn >= todayKey)); }
+// The day keeps a copy of the backlog tasks finished that day (golden fruits in Garden and the counts)
+export function syncDayBacklog(s: State, todayKey: string) {
+  const done = s.backlog.filter((x) => x.doneOn === todayKey).map((x) => ({ t: x.t, d: true }));
+  const d = (s.days[todayKey] ||= blankDay());
+  if (done.length) d.bonus = done; else delete d.bonus;
+}
 export const firstUsedKey = (s: State) => Object.keys(s.days).filter((k) => s.days[k].items.some((x) => x.t.trim())).sort()[0];
 
-export function statusText(day: Day, bonusOn: boolean, bonusN: number) {
+// total: backlog tasks on today's list (0 when the backlog is off)
+export function statusText(day: Day, total: number) {
   const n = doneCount(day), filled = day.items.filter((x) => x.t.trim()).length;
-  const b = bonusOn && n === 3 ? bonusDone(day) : 0;
+  const b = total && n === 3 ? bonusDone(day) : 0;
   if (filled === 0) return 'Name your three to plant today’s seed.';
-  if (b >= bonusN) return 'Sunlit, with a full harvest.';
+  if (b && b >= total) return 'Sunlit, with a full harvest.';
   if (b > 0) return `Sunlit. ${b} golden ${b === 1 ? 'fruit' : 'fruits'}.`;
   return STATUS[n];
 }
@@ -104,7 +114,7 @@ export function dayTitle(key: string, todayKey: string) {
 export function daySummary(s: State, key: string, todayKey: string) {
   const day = s.days[key], n = doneCount(day), b = n === 3 ? bonusDone(day) : 0;
   if (!(day && day.items.some((x) => x.t.trim()))) return key === todayKey ? 'Name today’s three first' : `${dayTitle(key, todayKey)} · nothing planted`;
-  return `${dayTitle(key, todayKey)} · ${n === 3 ? 'day won' + (b ? ` · +${b} bonus` : '') : `${n} of 3${key === todayKey ? ' so far' : ''}`}`;
+  return `${dayTitle(key, todayKey)} · ${n === 3 ? 'day won' + (b ? ` · +${b} backlog` : '') : `${n} of 3${key === todayKey ? ' so far' : ''}`}`;
 }
 
 export type MonthCell = { key: string; date: number; kind: 'future' | 'past'; n: number; today: boolean; before: boolean; bonus: number } | null;
@@ -200,27 +210,6 @@ export function weekScore(items: Habit[], mon: string, upto: string, todayKey: s
 export function habitsToday(items: Habit[], todayKey: string) {
   const due = items.filter((h) => hDue(h, todayKey) && (!isWeekly(h) || hDone(h, todayKey) || weekDone(h, monOf(todayKey)) < h.freq.n));
   return { done: due.filter((h) => hDone(h, todayKey)).length, due: due.length };
-}
-
-// The grey line under each habit name (roomy rows, 1–4 habits)
-export function habitMeta(h: Habit, s: HStats, week: string, todayKey: string) {
-  const isNow = week === monOf(todayKey), wEnd = shiftK(week, 6), t = hTarget(h);
-  const streak = isNow && s.cur > 1 ? `${s.cur}-${s.weekly ? 'week' : 'day'} streak` : '';
-  if (wEnd < h.createdAt) return 'Not started yet';
-  if (isWeekly(h)) { const d = weekDone(h, week); return [d >= h.freq.n ? (isNow ? 'Done this week' : 'Done that week') : `${d} of ${h.freq.n} this week`, streak].filter(Boolean).join(' · '); }
-  if (isNow && t > 1 && hDue(h, todayKey) && !hDone(h, todayKey)) return [`${h.log[todayKey] || 0} of ${t} today`, streak].filter(Boolean).join(' · ');
-  return streak || (s.total ? `${weekDone(h, week)} this week` : 'New');
-}
-// Same for the compact list (5+ habits)
-export function habitMetaCompact(h: Habit, s: HStats, week: string, todayKey: string) {
-  const isNow = week === monOf(todayKey), wEnd = shiftK(week, 6), t = hTarget(h);
-  let done = 0, due = 0;
-  for (let d = 0; d < 7; d++) { const k = shiftK(week, d); if (k <= todayKey && hDue(h, k)) { due++; if (hDone(h, k)) done++; } }
-  if (wEnd < h.createdAt) return 'Not started yet';
-  if (isWeekly(h)) return `${weekDone(h, week)} of ${h.freq.n} this week`;
-  if (isNow && t > 1 && hDue(h, todayKey) && !hDone(h, todayKey)) return `${h.log[todayKey] || 0} of ${t} today`;
-  if (!s.total) return 'New';
-  return isNow && s.cur > 1 ? `${s.cur}-day streak` : `${done} of ${due} this week`;
 }
 
 export type CellKind = 'nd' | 'fut' | 'done' | 'part' | 'today' | 'miss';

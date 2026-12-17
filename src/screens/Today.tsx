@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
-import { blankDay, bonusDone, bonusRows, BPH, daysBetween, doneCount, firstUsedKey, fmtShort, fmtWeekday, padBonus, PH, statusText, type Item } from '../logic';
+import { backlogToday, blankDay, bonusDone, daysBetween, doneCount, firstUsedKey, fmtShort, fmtWeekday, PH, statusText, type Item } from '../logic';
+import { addBacklog, BACKLOG_MAX, setBacklogText, tidyBacklog, toggleBacklog } from '../backlog';
 import { getState, update, useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { play, tap, type Sound } from '../feedback';
@@ -17,12 +18,13 @@ export default function Today({ height }: { height: number }) {
   const day = s.days[today] || blankDay();
   const n = doneCount(day);
   const nextIdx = day.items.findIndex((x) => !x.d && x.t.trim());
-  const bonusOn = s.settings.bonus, bN = s.settings.bonusN;
-  const active = bonusOn && n === 3;
-  const bonus = padBonus(day.bonus), rows = bonusRows(bonus, bN), b = bonusDone(day);
+  // Backlog: hidden until the three are done, then it's the round of golden fruits
+  const active = s.settings.backlog && n === 3;
+  const list = backlogToday(s, today), b = bonusDone(day), canAdd = s.backlog.length < BACKLOG_MAX;
+  const [draft, setDraft] = useState('');
   const [showThree, setShowThree] = useState(false);
   const refs = useRef<(TextInputInstance | null)[]>([]);
-  const bRefs = useRef<(TextInputInstance | null)[]>([]);
+  const addRef = useRef<TextInputInstance | null>(null);
   const winT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const first = firstUsedKey(s) || today;
 
@@ -33,13 +35,16 @@ export default function Today({ height }: { height: number }) {
   const bump = useRef(new Animated.Value(1)).current, lastN = useRef(n);
   useEffect(() => { if (lastN.current !== n) { bump.setValue(0); Animated.spring(bump, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 14 }).start(); } lastN.current = n; }, [n]);
 
-  // win screen → "Add bonus tasks": focus the first empty bonus row
+  // win screen → "Add backlog tasks": focus the add row
   useEffect(() => {
     if (!bonusFocus) return;
-    const k = bonus.slice(0, rows).findIndex((x) => !x.t.trim());
     setNav({ bonusFocus: 0 });
-    setTimeout(() => bRefs.current[k >= 0 ? k : 0]?.focus(), 150);
+    setTimeout(() => addRef.current?.focus(), 150);
   }, [bonusFocus]);
+  function submitDraft() {
+    if (addBacklog(draft)) { setDraft(''); if (getState().backlog.length >= BACKLOG_MAX) addRef.current?.blur(); }
+    else addRef.current?.blur();
+  }
 
   const ensure = (st = getState()) => (st.days[today] ||= blankDay());
   function setText(i: number, t: string) { update((st) => { const it = ensure(st).items[i]; it.t = t; if (!t.trim()) it.d = false; }); }
@@ -63,27 +68,7 @@ export default function Today({ height }: { height: number }) {
     } else { tap('tick'); hideToast(); }
   }
 
-  function setBonus(i: number, t: string) { update((st) => { const d = ensure(st); d.bonus = padBonus(d.bonus); d.bonus[i].t = t; if (!t.trim()) d.bonus[i].d = false; }); }
-  function tidyBonus(i: number) { update((st) => { const d = st.days[today]; if (d?.bonus) d.bonus[i].t = d.bonus[i].t.replace(/\s+/g, ' ').trim(); }); }
-  function nextBonus(i: number) {
-    const bb = padBonus((getState().days[today] || blankDay()).bonus);
-    for (let k = i + 1; k < bonusRows(bb, bN); k++) if (!bb[k].t.trim()) { bRefs.current[k]?.focus(); return; }
-    bRefs.current[i]?.blur();
-  }
-  function toggleBonus(i: number) {
-    const d = ensure(); d.bonus = padBonus(d.bonus);
-    const x = d.bonus[i]; if (!x.t.trim()) return;
-    const before: Item[] = JSON.parse(JSON.stringify(d.bonus));
-    update(() => { x.d = !x.d; });
-    const got = bonusDone(getState().days[today]);
-    if (x.d) {
-      const full = got >= bN;
-      play(`bonus${Math.min(got, 3)}` as Sound); tap(full ? 'win' : 'light');
-      toast(full ? `Full harvest · ${got} golden fruits` : 'Golden fruit grown', () => update((st) => { ensure(st).bonus = before; }));
-    } else { tap('tick'); hideToast(); }
-  }
-
-  const fruits: FruitState[] = bonus.map((x, i) => (!active ? 'none' : x.d && x.t.trim() ? 'on' : i < rows ? 'slot' : 'none'));
+  const fruits: FruitState[] = [0, 1, 2, 3, 4].map((i) => (!active || !list[i] ? 'none' : list[i].doneOn ? 'on' : 'slot'));
 
   return (
     <View style={{ gap: 18 }}>
@@ -99,8 +84,8 @@ export default function Today({ height }: { height: number }) {
             <Text style={t.count}>{n}</Text>
             <Text style={t.of}> of 3</Text>
           </Animated.View>
-          {active && b > 0 ? <View style={t.chip}><Text style={t.chipText}>{`+${b} bonus`}</Text></View> : null}
-          <Text style={t.status}>{statusText(day, bonusOn, bN)}</Text>
+          {active && b > 0 ? <View style={t.chip}><Text style={t.chipText}>{`+${b} backlog`}</Text></View> : null}
+          <Text style={t.status}>{statusText(day, active ? list.length : 0)}</Text>
         </View>
       </View>
 
@@ -140,24 +125,31 @@ export default function Today({ height }: { height: number }) {
       {active ? (
         <View style={{ gap: 10, marginTop: 8 }}>
           <View style={t.bonusHead}>
-            <Text style={t.bonusTitle}>Bonus round</Text>
-            <Text style={t.bonusCount}>{`${b} of ${rows} · optional`}</Text>
+            <Text style={t.bonusTitle}>Backlog</Text>
+            {list.length ? <Text style={t.bonusCount}>{`${b} of ${list.length} · optional`}</Text> : null}
           </View>
           <View>
-            {bonus.slice(0, rows).map((x, i) => {
-              const empty = !x.t.trim(), done = x.d && !empty;
+            {list.map((x) => {
+              const done = !!x.doneOn;
               return (
-                <View key={i} style={t.bRow}>
-                  <Pressable onPress={() => toggleBonus(i)} disabled={empty} style={t.bCheck}
-                    accessibilityRole="checkbox" accessibilityState={{ checked: done, disabled: empty }} accessibilityLabel={(done ? 'Mark bonus not done: ' : 'Mark bonus done: ') + (x.t || 'empty bonus')}>
+                <View key={x.id} style={t.bRow}>
+                  <Pressable onPress={() => toggleBacklog(x.id)} style={t.bCheck}
+                    accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={(done ? 'Mark backlog not done: ' : 'Mark backlog done: ') + x.t}>
                     <View style={[t.bRing, done && t.ringDone]}>{done ? <Check size={15} /> : null}</View>
                   </Pressable>
-                  <TextInput ref={(r) => { bRefs.current[i] = r; }} value={x.t} onChangeText={(v) => setBonus(i, v)} onBlur={() => tidyBonus(i)}
-                    onSubmitEditing={() => nextBonus(i)} submitBehavior="submit" returnKeyType="done" maxLength={60} placeholder={BPH[i]} placeholderTextColor={C.placeholder}
-                    style={[t.bInput, done && { color: C.mut }]} accessibilityLabel={`Bonus ${i + 1}`} />
+                  <TextInput value={x.t} onChangeText={(v) => setBacklogText(x.id, v)} onBlur={() => tidyBacklog(x.id)} returnKeyType="done" maxLength={60}
+                    style={[t.bInput, done && { color: C.mut }]} accessibilityLabel={`Backlog task: ${x.t}`} />
                 </View>
               );
             })}
+            {canAdd ? (
+              <View style={t.bRow}>
+                <View style={t.bCheck}><View style={[t.bRing, { borderStyle: 'solid', opacity: 0.6 }]} /></View>
+                <TextInput ref={addRef} value={draft} onChangeText={setDraft} onSubmitEditing={submitDraft} onBlur={() => { if (draft.trim()) submitDraft(); }}
+                  submitBehavior="submit" returnKeyType="done" maxLength={60} placeholder={list.length ? 'Add another' : 'Add a task for your backlog'} placeholderTextColor={C.placeholder}
+                  style={t.bInput} accessibilityLabel="Add a backlog task" />
+              </View>
+            ) : null}
           </View>
         </View>
       ) : null}

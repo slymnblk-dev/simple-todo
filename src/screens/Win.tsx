@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { fmtLong, stats } from '../logic';
+import { backlogWaiting, fmtLong, stats } from '../logic';
 import { useGrow } from '../store';
 import { goTab, setNav, getNav } from '../nav';
 import { play } from '../feedback';
@@ -18,7 +18,7 @@ export default function Win({ open }: { open: boolean }) {
     play('win');
   }, [open]);
   if (!open) return null;
-  const st = stats(s, today), bonusMode = s.settings.bonus;
+  const st = stats(s, today), bonusMode = s.settings.backlog, waiting = backlogWaiting(s);
   const rise = (i: number) => ({ opacity: anims[i], transform: [{ translateY: anims[i].interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] });
   const close = (then?: () => void) => { setNav({ win: false }); then && setTimeout(then, 50); };
 
@@ -54,20 +54,24 @@ export default function Win({ open }: { open: boolean }) {
                     <Svg width={26} height={26} viewBox="0 0 24 24"><Circle cx={8} cy={15} r={4} fill="#F0B14A" /><Circle cx={16} cy={15} r={4} fill="#F0B14A" opacity={0.7} /><Circle cx={12} cy={8} r={4} fill="#F0B14A" opacity={0.45} /></Svg>
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={w.bTitle}>Bonus round unlocked</Text>
-                    <Text style={w.bSub}>{`Up to ${s.settings.bonusN} extras. Each one adds a golden fruit.`}</Text>
+                    <Text style={w.bTitle}>Backlog unlocked</Text>
+                    <Text style={w.bSub}>{waiting ? `${waiting} ${waiting === 1 ? 'task is' : 'tasks are'} waiting. Each one adds a golden fruit.` : 'Add up to 5 extras. Each one adds a golden fruit.'}</Text>
                   </View>
                 </View>
-                <Pressable style={[w.btn, { marginTop: 0, alignSelf: 'stretch' }]} onPress={() => close(() => { goTab('today'); setNav({ bonusFocus: Date.now() }); })}>
-                  <Text style={w.btnText}>Add bonus tasks</Text>
+                <Pressable style={[w.btn, { marginTop: 0, alignSelf: 'stretch' }]} onPress={() => close(() => { goTab('today'); if (!waiting) setNav({ bonusFocus: Date.now() }); })}>
+                  <Text style={w.btnText}>{waiting ? 'See your backlog' : 'Add backlog tasks'}</Text>
                 </Pressable>
               </View>
               <Pressable style={w.done} onPress={() => close()}><Text style={w.doneText}>I’m done for today</Text></Pressable>
             </>
           ) : (
             <>
-              <Pressable style={w.btn} onPress={() => close(() => goTab('garden'))}><Text style={w.btnText}>See it in your garden</Text></Pressable>
-              <Pressable onPress={() => close()} style={{ padding: 10 }}><Text style={w.back}>Back to today</Text></Pressable>
+              {s.settings.garden ? (
+                <>
+                  <Pressable style={w.btn} onPress={() => close(() => goTab('garden'))}><Text style={w.btnText}>See it in your garden</Text></Pressable>
+                  <Pressable onPress={() => close()} style={{ padding: 10 }}><Text style={w.back}>Back to today</Text></Pressable>
+                </>
+              ) : <Pressable style={w.btn} onPress={() => close()}><Text style={w.btnText}>Back to today</Text></Pressable>}
             </>
           )}
         </Animated.View>

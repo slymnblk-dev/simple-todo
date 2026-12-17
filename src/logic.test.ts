@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  freshState, shiftK, monOf, dow, stats, gardenInfo, hStats, weekScore, habitMeta, habitMetaCompact, weekCell, nextLog, retarget,
-  statusText, bonusRows, padBonus, monthGrid, daySummary, habitsToday, recap, shouldRecap, monthKeys, fmtLong, fmtShort, weekLabel,
+  freshState, shiftK, monOf, dow, stats, gardenInfo, hStats, weekScore, weekCell, nextLog, retarget,
+  statusText, backlogToday, backlogWaiting, pruneBacklog, syncDayBacklog, monthGrid, daySummary, habitsToday, recap, shouldRecap, monthKeys, fmtLong, fmtShort, weekLabel,
   type Habit, type State,
 } from './logic.ts';
 
@@ -37,16 +37,27 @@ test('garden stage line', () => {
   assert.equal(gardenInfo(freshState(), T).sub, '0 days won · no sprout yet');
 });
 
-test('status line and bonus rows', () => {
+test('status line', () => {
   const d = { items: [{ t: 'a', d: true }, { t: 'b', d: false }, { t: '', d: false }] };
-  assert.equal(statusText(d, false, 3), 'First leaf. Keep going.');
-  assert.equal(statusText({ items: [{ t: '', d: false }, { t: '', d: false }, { t: '', d: false }] }, false, 3), 'Name your three to plant today’s seed.');
+  assert.equal(statusText(d, 0), 'First leaf. Keep going.');
+  assert.equal(statusText({ items: [{ t: '', d: false }, { t: '', d: false }, { t: '', d: false }] }, 0), 'Name your three to plant today’s seed.');
   const w = { ...won(), bonus: [{ t: 'x', d: true }, { t: 'y', d: true }, { t: 'z', d: true }] };
-  assert.equal(statusText(w, true, 3), 'Sunlit, with a full harvest.');
-  assert.equal(statusText(w, true, 5), 'Sunlit. 3 golden fruits.');
-  const b = padBonus([{ t: '', d: false }, { t: '', d: false }, { t: '', d: false }, { t: 'kept', d: false }]);
-  assert.equal(b.length, 5);
-  assert.equal(bonusRows(b, 3), 4);
+  assert.equal(statusText(w, 3), 'Sunlit, with a full harvest.');
+  assert.equal(statusText(w, 5), 'Sunlit. 3 golden fruits.');
+  assert.equal(statusText(won(), 0), 'Sunlit. Day won.');
+});
+
+test('backlog carries over until done, then leaves the next day', () => {
+  const s = freshState();
+  s.backlog = [{ id: 'a', t: 'Plan trip' }, { id: 'b', t: 'Fix bike', doneOn: '2026-12-16' }, { id: 'c', t: 'Read', doneOn: T }, { id: 'd', t: '  ' }];
+  pruneBacklog(s, T);
+  assert.deepEqual(s.backlog.map((x) => x.id), ['a', 'c']);
+  assert.deepEqual(backlogToday(s, T).map((x) => x.id), ['a', 'c']);
+  assert.equal(backlogWaiting(s), 1);
+  syncDayBacklog(s, T);
+  assert.deepEqual(s.days[T].bonus, [{ t: 'Read', d: true }]);
+  s.backlog[1].doneOn = undefined; syncDayBacklog(s, T);
+  assert.equal(s.days[T].bonus, undefined);
 });
 
 test('month grid and day summary', () => {
@@ -73,15 +84,12 @@ test('weekly habit streak counts weeks', () => {
   for (const mon of ['2026-11-30', '2026-12-07']) for (let i = 0; i < 3; i++) log[shiftK(mon, i)] = 1;
   const h = habit({ freq: { type: 'weekly', n: 3, days: [] }, createdAt: '2026-11-30', log });
   assert.equal(hStats(h, T).cur, 2);
-  assert.equal(habitMeta(h, hStats(h, T), monOf(T), T), '0 of 3 this week · 2-week streak');
 });
 
 test('week score and head line', () => {
   const water = habit({ name: 'Water', target: 8, createdAt: '2026-12-14', log: { '2026-12-14': 8, '2026-12-15': 4, [T]: 2 } });
   assert.equal(weekScore([water], '2026-12-14', '2026-12-20', T, true).pct, 25); // (1 + .5 + .25) / 7
   assert.deepEqual(habitsToday([water], T), { done: 0, due: 1 });
-  assert.equal(habitMeta(water, hStats(water, T), monOf(T), T), '2 of 8 today');
-  assert.equal(habitMetaCompact(water, hStats(water, T), monOf(T), T), '2 of 8 today');
 });
 
 test('week cells and tapping', () => {

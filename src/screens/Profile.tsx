@@ -2,11 +2,12 @@ import React, { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import Constants from 'expo-constants';
-import { BADGE_LIST, firstUsedKey, fmtShort, stats } from '../logic';
+import { BADGE_LIST, backlogWaiting, firstUsedKey, fmtShort, stats } from '../logic';
+import { addBacklog, BACKLOG_MAX, removeBacklog, setBacklogText, tidyBacklog } from '../backlog';
 import { getState, getToday, update, useGrow } from '../store';
 import { goTab, setNav, useNav } from '../nav';
 import { syncReminders } from '../reminders';
-import { Ico, Seg, Switch, toast } from '../ui';
+import { Check, Ico, Switch, toast } from '../ui';
 import { C, F, ICON } from '../theme';
 
 const BADGE_ICON: Record<string, string> = {
@@ -29,8 +30,8 @@ function Sunny() {
 }
 
 export default function Profile() {
-  const { settings } = useNav();
-  return settings ? <Settings /> : <Main />;
+  const { settings, backlog } = useNav();
+  return settings ? <Settings /> : backlog ? <BacklogPage /> : <Main />;
 }
 
 function Main() {
@@ -59,6 +60,16 @@ function Main() {
         <View style={p.rowHead}><Text style={p.muted}>Weekly goal</Text><Text style={p.strong}>{`${Math.min(st.week, 5)} of 5 days`}</Text></View>
         <View style={p.week}>{[0, 1, 2, 3, 4].map((k) => <View key={k} style={[p.weekBar, k < st.week && { backgroundColor: C.green }]} />)}</View>
       </View>
+
+      {s.settings.backlog ? (
+        <Pressable style={p.listRow} onPress={() => setNav({ backlog: true })} accessibilityRole="button">
+          <Text style={p.setName}>Backlog</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={p.value}>{backlogWaiting(s) ? `${backlogWaiting(s)} waiting` : 'Empty'}</Text>
+            <Ico d={ICON.right} size={16} color={C.mut} w={2} />
+          </View>
+        </Pressable>
+      ) : null}
 
       <View style={p.badges}>
         <View style={p.rowHead}><Text style={p.badgesTitle}>Milestones</Text><Text style={p.small}>{`${badges.filter((b) => b.got).length} of ${badges.length}`}</Text></View>
@@ -89,15 +100,18 @@ function Settings() {
     const ok = await syncReminders(getState().settings);
     if (!ok) { update((x) => { x.settings.morning = x.settings.evening = false; }); toast('Notifications are off for Grow · allow them in Android settings'); }
   }
-  const flip = (k: 'morning' | 'evening' | 'habits' | 'bonus') => {
+  const flip = (k: 'morning' | 'evening' | 'habits' | 'garden' | 'backlog') => {
     update((x) => { x.settings[k] = !x.settings[k]; });
-    if (k === 'habits') toast(getState().settings.habits ? 'Habits tab added' : 'Habits tab hidden · your habits are kept');
+    const on = getState().settings[k];
+    if (k === 'habits') toast(on ? 'Habits tab added' : 'Habits tab hidden · your habits are kept');
+    if (k === 'garden') toast(on ? 'Garden tab added' : 'Garden tab hidden · your history is kept');
+    if (k === 'backlog') toast(on ? 'Backlog on · add tasks from Profile' : 'Backlog off · your tasks are kept');
     if (k === 'morning' || k === 'evening') reminders();
   };
   function clearToday() {
     if (!armed) { setArmed(true); clearTimeout(armT.current); armT.current = setTimeout(() => setArmed(false), 3000); return; }
     setArmed(false);
-    update((x) => { delete x.days[getToday()]; });
+    update((x) => { const k = getToday(); delete x.days[k]; x.backlog.forEach((b) => { if (b.doneOn === k) b.doneOn = undefined; }); });
     goTab('today'); toast('Today cleared');
   }
 
@@ -124,13 +138,15 @@ function Settings() {
         {row('Evening review', <Switch on={st.evening} onPress={() => flip('evening')} label="Evening review" />)}
       </View>
 
-      <Text style={p.group}>Habits</Text>
-      <View style={p.panel}>{row('Habits tab', <Switch on={st.habits} onPress={() => flip('habits')} label="Habits tab" />, true)}</View>
+      <Text style={p.group}>Tabs</Text>
+      <View style={p.panel}>
+        {row('Habits tab', <Switch on={st.habits} onPress={() => flip('habits')} label="Habits tab" />, true)}
+        {row('Garden tab', <Switch on={st.garden} onPress={() => flip('garden')} label="Garden tab" />)}
+      </View>
 
       <Text style={p.group}>Daily goal</Text>
       <View style={p.panel}>
-        {row('Bonus tasks', <Switch on={st.bonus} onPress={() => flip('bonus')} label="Bonus tasks" />, true)}
-        {st.bonus ? row('How many', <Seg value={st.bonusN} onChange={(v) => update((x) => { x.settings.bonusN = v; })} options={[[3, '3'], [5, '5']]} />) : null}
+        {row('Backlog', <Switch on={st.backlog} onPress={() => flip('backlog')} label="Backlog" />, true)}
       </View>
 
       <Text style={p.group}>Data</Text>
@@ -142,6 +158,42 @@ function Settings() {
         <View style={p.setRow}><Text style={p.setName}>Version</Text><Text style={p.value}>{Constants.expoConfig?.version ?? '–'}</Text></View>
       </View>
       <Text style={p.foot}>Grow · your data stays on this device</Text>
+    </View>
+  );
+}
+
+// Profile › Backlog: up to 5 tasks for later; they show on Today once the three are done
+function BacklogPage() {
+  const { s, today } = useGrow();
+  const [draft, setDraft] = useState('');
+  const full = s.backlog.length >= BACKLOG_MAX;
+  const submit = () => { if (addBacklog(draft)) setDraft(''); };
+  return (
+    <View style={{ gap: 0 }}>
+      <Pressable style={p.back} onPress={() => setNav({ backlog: false })} accessibilityRole="button"><Ico d={ICON.left} size={20} color={C.mut} w={2} /><Text style={p.backT}>Profile</Text></Pressable>
+      <Text style={p.title}>Backlog</Text>
+      <Text style={p.note}>Up to 5 tasks for later. They show up on Today once your three are done, and each one you finish grows a golden fruit.</Text>
+      <View style={[p.panel, { marginTop: 22 }]}>
+        {s.backlog.map((x, i) => {
+          const done = x.doneOn === today;
+          return (
+            <View key={x.id} style={[p.blRow, i > 0 && p.setSep]}>
+              <View style={[p.blRing, done && { backgroundColor: C.green, borderColor: C.green }]}>{done ? <Check size={13} /> : null}</View>
+              <TextInput value={x.t} onChangeText={(v) => setBacklogText(x.id, v)} onBlur={() => tidyBacklog(x.id)} maxLength={60} returnKeyType="done"
+                style={[p.blInput, done && { color: C.mut }]} accessibilityLabel={`Backlog task: ${x.t}`} />
+              <Pressable onPress={() => removeBacklog(x.id)} hitSlop={8} style={p.blX} accessibilityLabel={`Remove ${x.t}`}><Ico d={ICON.close} size={14} color={C.mut} w={2} /></Pressable>
+            </View>
+          );
+        })}
+        {!full ? (
+          <View style={[p.blRow, s.backlog.length > 0 && p.setSep]}>
+            <View style={[p.blRing, { opacity: 0.6 }]} />
+            <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={submit} onBlur={() => { if (draft.trim()) submit(); }} submitBehavior="submit" returnKeyType="done"
+              maxLength={60} placeholder={s.backlog.length ? 'Add another' : 'Something for later'} placeholderTextColor={C.placeholder} style={p.blInput} accessibilityLabel="Add a backlog task" />
+          </View>
+        ) : null}
+      </View>
+      <Text style={p.foot}>{full ? 'Your backlog is full · finish one to add another' : `${s.backlog.length} of ${BACKLOG_MAX}`}</Text>
     </View>
   );
 }
@@ -182,6 +234,12 @@ const p = StyleSheet.create({
   timeT: { fontFamily: F.medium, fontSize: 13, color: C.ink },
   value: { fontFamily: F.body, fontSize: 15, color: C.mut },
   link: { minHeight: 48, justifyContent: 'center' },
+  listRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 56, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.line, marginTop: 6 },
+  note: { marginTop: 10, fontFamily: F.body, fontSize: 14, lineHeight: 20, color: C.mut },
+  blRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58 },
+  blRing: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: C.faint, alignItems: 'center', justifyContent: 'center' },
+  blInput: { flex: 1, fontFamily: F.body, fontSize: 16, color: C.ink, padding: 0, margin: 0 },
+  blX: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', marginRight: -6 },
   danger: { fontFamily: F.medium, fontSize: 15, color: C.danger },
   foot: { marginTop: 22, textAlign: 'center', fontFamily: F.body, fontSize: 12.5, color: C.mut },
 });

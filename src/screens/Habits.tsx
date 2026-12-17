@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import {
-  BADGES, WBADGES, dow, fmtLong, habitMeta, habitMetaCompact, habitsToday, hStats, hTarget, monOf, nextLog, shiftK, shouldRecap,
+  BADGES, WBADGES, dow, fmtLong, habitsToday, hStats, hTarget, monOf, nextLog, shiftK, shouldRecap,
   WD, weekCell, weekLabel, weekScore, type CellKind, type Habit,
 } from '../logic';
 import { getState, getToday, update, useGrow } from '../store';
@@ -113,7 +113,6 @@ export default function Habits() {
   );
 
   const isNow = week === monOf(today), sc = weekScore(items, week, shiftK(week, 6), today, true), ht = habitsToday(items, today);
-  const st = items.map((x) => hStats(x, today));
   const open = (x: Habit) => setNav({ detail: x.id });
   return (
     <View style={{ gap: 18 }}>
@@ -128,9 +127,8 @@ export default function Habits() {
           <View style={{ marginTop: 32 }}>
             {items.map((x, i) => (
               <View key={x.id} style={[h.roomy, i > 0 && h.roomySep]}>
-                <Pressable onPress={() => open(x)} style={{ gap: 4 }} accessibilityRole="button">
+                <Pressable onPress={() => open(x)} accessibilityRole="button">
                   <Text style={h.name}>{x.name}</Text>
-                  <Text style={h.meta}>{habitMeta(x, st[i], week, today)}</Text>
                 </Pressable>
                 <View style={h.strip}>
                   {[0, 1, 2, 3, 4, 5, 6].map((d) => {
@@ -152,9 +150,8 @@ export default function Habits() {
             <View style={h.cHead}>{WD.map((d, i) => <Text key={i} style={[h.cDay, isNow && i === dow(today) && h.dayNow]}>{d}</Text>)}</View>
             {items.map((x, i) => (
               <View key={x.id} style={[h.cRow, i > 0 && h.cSep]}>
-                <Pressable onPress={() => open(x)} style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                <Pressable onPress={() => open(x)} style={{ flex: 1, minWidth: 0 }}>
                   <Text style={h.cName} numberOfLines={2}>{x.name}</Text>
-                  <Text style={h.cMeta}>{habitMetaCompact(x, st[i], week, today)}</Text>
                 </Pressable>
                 <View style={{ flexDirection: 'row' }}>
                   {[0, 1, 2, 3, 4, 5, 6].map((d) => {
@@ -204,7 +201,6 @@ const h = StyleSheet.create({
   roomy: { paddingTop: 14, paddingBottom: 22 },
   roomySep: { borderTopWidth: 1, borderTopColor: C.line, paddingTop: 22 },
   name: { fontFamily: F.semi, fontSize: 19, lineHeight: 23, color: C.ink },
-  meta: { fontFamily: F.body, fontSize: 13.5, color: C.mut },
   strip: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16, marginHorizontal: -5 },
   col: { width: 40, alignItems: 'center', gap: 8 },
   dayL: { fontFamily: F.body, fontSize: 12, color: C.mut },
@@ -214,7 +210,6 @@ const h = StyleSheet.create({
   cRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 11 },
   cSep: { borderTopWidth: 1, borderTopColor: C.line },
   cName: { fontFamily: F.semi, fontSize: 15.5, lineHeight: 19, color: C.ink },
-  cMeta: { fontFamily: F.body, fontSize: 12.5, color: C.mut },
   cCell: { width: 30, height: 40, alignItems: 'center', justifyContent: 'center' },
   cDot: { width: 18, height: 18, borderRadius: 9 },
   futDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: C.faint },

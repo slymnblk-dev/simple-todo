@@ -60,9 +60,9 @@ function Main() {
   }, []);
   useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [nav.tabVisit, nav.settings]);
   // Habits tab switched off while on it
-  useEffect(() => { if (!s.settings.habits && nav.tab === 'habits') goTab('today'); }, [s.settings.habits]);
+  useEffect(() => { if ((!s.settings.habits && nav.tab === 'habits') || (!s.settings.garden && nav.tab === 'garden')) goTab('today'); }, [s.settings.habits, s.settings.garden]);
 
-  const tabs: Tab[] = s.settings.habits ? ['today', 'habits', 'garden', 'profile'] : ['today', 'garden', 'profile'];
+  const tabs = (['today', 'habits', 'garden', 'profile'] as Tab[]).filter((t) => (t === 'habits' ? s.settings.habits : t === 'garden' ? s.settings.garden : true));
   const navH = 72 + ins.bottom;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
@@ -102,7 +102,7 @@ function Main() {
 const a = StyleSheet.create({
   nav: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', justifyContent: 'space-around', paddingTop: 8, paddingHorizontal: 10, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line },
   navBtn: { flex: 1, height: 54, alignItems: 'center', justifyContent: 'center', gap: 7 },
-  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: 'transparent' },
+  dot: { width: 5, height: 5, borderRadius: 99, backgroundColor: 'transparent' },
 });
 
 if (Platform.OS === 'web') {
