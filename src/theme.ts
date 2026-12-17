@@ -1,4 +1,4 @@
-// Grow · the one look: dark, calm, minimal. Values match the web app's minimal CSS.
+// Grow · the one look: dark and calm.
 export const C = {
   bg: '#0E1611',
   ink: '#E6EDE5',

@@ -1,6 +1,6 @@
 {
   "name": "grow",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/bricolage-grotesque": "^0.4.2",

@@ -16,7 +16,10 @@ export async function loadState() {
     const raw = await AsyncStorage.getItem(KEY);
     const s = raw ? JSON.parse(raw) : null;
     if (s && s.days) {
-      state = { ...freshState(), ...s, settings: { ...DEFAULT_SETTINGS, ...s.settings }, habits: { items: s.habits?.items || [] }, ui: s.ui || {} };
+      // keep only what the app uses (older saves may hold fields from removed features)
+      const settings = { ...DEFAULT_SETTINGS };
+      for (const k of Object.keys(DEFAULT_SETTINGS) as (keyof typeof DEFAULT_SETTINGS)[]) if (s.settings && k in s.settings) (settings as any)[k] = s.settings[k];
+      state = { days: s.days, name: s.name || '', settings, habits: { items: s.habits?.items || [] }, ui: { recapSeen: s.ui?.recapSeen } };
     }
   } catch (e) {}
   emit();

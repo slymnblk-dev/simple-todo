@@ -29,5 +29,3 @@ npm-debug.*
 *.pem
 .env*.local
 *.tsbuildinfo
-.idea/
-.netlify

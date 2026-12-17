@@ -26,7 +26,7 @@ export default function Today({ height }: { height: number }) {
   const winT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const first = firstUsedKey(s) || today;
 
-  // spacing shrinks on shorter screens (same rules as the web app)
+  // spacing shrinks on shorter screens
   const gapTop = clamp(4, (height - 700) / 3, 32), rowPad = clamp(13, (height - 560) / 13, 21);
 
   // the score number slides up when it changes

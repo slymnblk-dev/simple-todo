@@ -1,5 +1,5 @@
-/* Grow · pure logic (no React, no storage). Ported from the web app's app.js so streaks,
-   freezes, badges and week scores behave exactly the same. Dates are 'YYYY-MM-DD' keys. */
+/* Grow · pure logic (no React, no storage): streaks, freezes, badges, week scores and the
+   weekly recap. Dates are 'YYYY-MM-DD' keys. */
 
 export type Item = { t: string; d: boolean };
 export type Day = { items: Item[]; bonus?: Item[] };
@@ -33,7 +33,7 @@ export const daysBetween = (a: string, b: string) => Math.round((fromKey(b).getT
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 export const MON3 = MONTHS.map((m) => m.slice(0, 3));
-// Fixed English formats (the web app used the phone's locale; these match en-US output)
+// Fixed English date formats
 export const fmtWeekday = (k: string) => WEEKDAYS[fromKey(k).getDay()];
 export const fmtShort = (k: string) => { const d = fromKey(k); return `${MON3[d.getMonth()]} ${d.getDate()}`; }; // Dec 14
 export const fmtLong = (k: string) => `${fmtWeekday(k)}, ${fmtShort(k)}`; // Monday, Dec 14
