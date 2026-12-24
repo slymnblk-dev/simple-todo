@@ -121,7 +121,8 @@ def projects():
     tap('This week'); shot('50-week'); tap('Later'); shot('51-later'); tap('Today', last=True)
     if not find('Langobear', part=True): tap('Projects')
     tap('Switch project', part=True); shot('52-picker'); tap('New project'); typing('53-new-project', ['Create project']); write('Redesign the company website'); tap('Create project', wait=1.5); shot('54-long-name')
-    tap('Switch project', part=True); tap('Redesign', part=True, hold=True, wait=1.5); typing('55-rename', ['Save', 'Delete']); tap('Delete', wait=1); shot('56-confirm'); tap('Delete', last=True, wait=1.5); shot('57-project-deleted')
+    tap('Switch project', part=True); tap('Redesign', part=True, hold=True, wait=1.5); typing('55-rename', ['Save', 'Delete']); tap('Delete', wait=1); shot('56-confirm'); tap('Delete', wait=1.5)  # the upper one: the question
+    ok(not find('Redesign', part=True) and find('Langobear', part=True), 'only that project is deleted'); shot('57-project-deleted')
 
 def focus():
     tap('Projects'); see('Langobear', part=True)
