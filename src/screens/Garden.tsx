@@ -48,7 +48,7 @@ export default function Garden({ height }: { height: number }) {
               {c ? (
                 <Pressable disabled={c.kind === 'future'} onPress={() => { setSel(c.key); toast(daySummary(s, c.key, today)); }}
                   accessibilityLabel={`${c.key}: ${c.n === 3 ? 'day won' : c.n + ' of 3'}`}
-                  style={[g_.day, c.n === 3 && g_.won, (c.n === 1 || c.n === 2) && g_.part, c.before && { opacity: 0.5 }, c.key === sel && g_.sel]}>
+                  style={[g_.day, c.n === 3 && g_.won, (c.n === 1 || c.n === 2) && g_.part, c.kind !== 'future' && !c.n && !c.before && !c.today && g_.miss, c.before && { opacity: 0.5 }, c.key === sel && g_.sel]}>
                   <Text style={[g_.dayT, c.kind === 'future' && { color: C.faint }, (c.n === 1 || c.n === 2) && { color: C.ink }, c.today && g_.todayT, c.n === 3 && g_.wonT]}>{c.date}</Text>
                   {c.bonus ? <View style={g_.bb}><Text style={g_.bbT}>{c.bonus}</Text></View> : null}
                 </Pressable>
@@ -78,6 +78,7 @@ const g_ = StyleSheet.create({
   cellBox: { width: `${100 / 7}%`, alignItems: 'center' },
   day: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   won: { backgroundColor: C.green },
+  miss: { borderWidth: 1.5, borderColor: C.pot },
   part: { borderWidth: 1.5, borderColor: C.green },
   sel: { outlineWidth: 2, outlineColor: C.ink, outlineOffset: 2, outlineStyle: 'solid' },
   dayT: { fontFamily: F.body, fontSize: 15, color: C.mut },

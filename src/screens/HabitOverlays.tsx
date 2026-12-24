@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
+import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import {
-  BADGES, WBADGES, MON3, WD, firstOfMonth, fmtMonthYear, fmtMonYear, freqText, fromKey, hDue, hLvl, hStats, hTarget, HCOL, lastOfMonth,
-  monOf, monthKeys, pl, rangePct, recap, retarget, shiftK, stepMonth, weekLabel, type Freq, type Habit, type HabitColor, type HStats,
+  BADGES, WBADGES, MON3, WD, firstOfMonth, fmtMonthYear, fmtMonYear, freqText, fromKey, hDue, hLvl, hStats, hTarget, lastOfMonth,
+  monOf, monthKeys, pl, rangePct, recap, retarget, shiftK, stepMonth, weekLabel, type Freq, type Habit, type HStats,
 } from '../logic';
-import { getState, update, useGrow } from '../store';
+import { update, useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { play } from '../feedback';
 import { Bar, Check, Confirm, DashRing, Ico, oneLine, Seg, Sheet, SheetHead, st as ui, toast, WRAP } from '../ui';
@@ -82,7 +82,7 @@ function DetailBody({ h, open, close, today, view, setView, month, setMonth, wee
     <Sheet open={open} onClose={close} tall>
       <View style={d.head}>
         <Pressable style={ui.sheetX} onPress={close} accessibilityLabel="Back"><Ico d={ICON.left} size={18} w={2} /></Pressable>
-        <Text style={d.title} numberOfLines={2}>{h.name}</Text>
+        <Text style={d.title}>{h.name}</Text>
         <Pressable style={ui.sheetX} onPress={() => setNav({ sheet: { id: h.id } })} accessibilityLabel="Edit habit"><Ico d={ICON.edit} size={18} w={2} /></Pressable>
       </View>
       <View style={d.hero}>
@@ -186,7 +186,6 @@ export function HabitSheet() {
   const [name, setName] = useState('');
   const [freq, setFreq] = useState<Freq>({ type: 'daily', n: 5, days: [0, 2, 4] });
   const [target, setTarget] = useState('');
-  const [color, setColor] = useState<HabitColor>('forest');
   const [err, setErr] = useState('');
   const [ask, setAsk] = useState(false);
   const nameRef = useRef<TextInputInstance>(null);
@@ -196,7 +195,6 @@ export function HabitSheet() {
     setName(h ? h.name : '');
     setFreq(h ? { type: h.freq.type, n: h.freq.n || 5, days: h.freq.days.length ? h.freq.days.slice() : [0, 2, 4] } : { type: 'daily', n: 5, days: [0, 2, 4] });
     setTarget(h && hTarget(h) > 1 ? String(hTarget(h)) : '');
-    setColor(h ? h.color : (Object.keys(HCOL) as HabitColor[])[s.habits.items.length % 5]);
     setErr('');
     const t = setTimeout(() => nameRef.current?.focus(), 400);
     return () => clearTimeout(t);
@@ -211,8 +209,8 @@ export function HabitSheet() {
     const f: Freq = { type: freq.type, n: freq.n, days: freq.type === 'days' ? freq.days : [] };
     update((st) => {
       const h = editing ? st.habits.items.find((x) => x.id === editing.id) : undefined;
-      if (h) { h.log = retarget(h.log, hTarget(h), tg); Object.assign(h, { name: nm, freq: f, target: tg, color }); }
-      else st.habits.items.push({ id: Date.now().toString(36), name: nm, color, freq: f, target: tg, createdAt: today, log: {} });
+      if (h) { h.log = retarget(h.log, hTarget(h), tg); Object.assign(h, { name: nm, freq: f, target: tg }); }
+      else st.habits.items.push({ id: Date.now().toString(36), name: nm, freq: f, target: tg, createdAt: today, log: {} });
     });
     close();
     toast(editing ? 'Habit saved' : 'Habit added · tap today’s circle to log it');
@@ -269,13 +267,6 @@ export function HabitSheet() {
           <TextInput value={target} onChangeText={(v) => setTarget(v.replace(/[^0-9]/g, '').slice(0, 2))} keyboardType="number-pad" placeholder="Like 8 glasses · empty for a simple tick"
             placeholderTextColor={C.placeholder} style={e.input} />
         </View>
-        <View style={e.colors}>
-          {label('Colour')}
-          {(Object.keys(HCOL) as HabitColor[]).map((c) => (
-            <Pressable key={c} onPress={() => setColor(c)} accessibilityLabel={c} accessibilityState={{ selected: c === color }}
-              style={[e.color, { backgroundColor: HCOL[c] }, c === color && e.colorOn]} />
-          ))}
-        </View>
         {err ? <Text style={e.err}>{err}</Text> : null}
       </Sheet>
     </>
@@ -298,10 +289,14 @@ export function Recap() {
           <Pressable onPress={() => {}} style={{ gap: 14 }}>
             <Text style={r_.kicker}>{r.kicker}</Text>
             <Text style={r_.title}>{r.title}</Text>
-            <View style={{ gap: 6 }}>
+            <View style={[r_.row, { marginTop: 6 }]}>
+              <View style={{ width: 104 }} />
+              <View style={r_.rowCells}>{WD.map((x, i) => <Text key={i} style={r_.day}>{x}</Text>)}</View>
+            </View>
+            <ScrollView style={{ flexGrow: 0, maxHeight: 300, marginTop: -8 }} contentContainerStyle={{ gap: 10 }} showsVerticalScrollIndicator={false}>
               {s.habits.items.map((h) => (
                 <View key={h.id} style={r_.row}>
-                  <Text style={r_.rowName} numberOfLines={2}>{h.name}</Text>
+                  <Text style={r_.rowName}>{h.name}</Text>
                   <View style={r_.rowCells}>
                     {[0, 1, 2, 3, 4, 5, 6].map((i) => {
                       const k = shiftK(mon, i), l = hLvl(h, k), due = hDue(h, k);
@@ -310,15 +305,8 @@ export function Recap() {
                   </View>
                 </View>
               ))}
-            </View>
-            <View style={r_.stats}>
-              <View style={{ flex: 1 }}><Text style={r_.statN}>{r.sc.checks}</Text><Text style={r_.statL}>Check-ins</Text></View>
-              {!r.isNow && r.prev.due && r.diff > 0
-                ? <View style={{ flex: 1 }}><Text style={[r_.statN, { color: '#9FD3AE' }]}>{`+${r.diff}%`}</Text><Text style={r_.statL}>vs last week</Text></View>
-                : <View style={{ flex: 1 }}><Text style={r_.statN}>{`${r.sc.pct}%`}</Text><Text style={r_.statL}>{r.isNow ? 'Of the week' : 'Of due done'}</Text></View>}
-              <View style={{ flex: 1 }}><Text style={r_.statN}>{`🔥${r.top.cur}`}</Text><Text style={r_.statL} numberOfLines={2}>{r.top.label}</Text></View>
-            </View>
-            <Text style={r_.tip}>{r.tip}</Text>
+            </ScrollView>
+            <Text style={r_.sum}>{r.sum}</Text>
             <Pressable style={r_.btn} onPress={close}><Text style={r_.btnT}>{r.isNow ? 'Back to habits' : 'Start next week'}</Text></Pressable>
           </Pressable>
         </Animated.View>
@@ -376,9 +364,6 @@ const e = StyleSheet.create({
   days: { flexDirection: 'row', gap: 6, marginTop: 4 },
   dayBtn: { flex: 1, height: 40, borderRadius: 12, borderWidth: 1, borderColor: C.fieldLine, backgroundColor: C.field, alignItems: 'center', justifyContent: 'center' },
   dayT: { fontFamily: F.bold, fontSize: 15, color: C.soft },
-  colors: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
-  color: { width: 34, height: 34, borderRadius: 17 },
-  colorOn: { borderWidth: 3, borderColor: C.ink },
   err: { fontFamily: F.body, fontSize: 13, color: C.danger },
   delete: { height: 52, paddingHorizontal: 18, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,143,117,0.35)', alignItems: 'center', justifyContent: 'center' },
   deleteT: { fontFamily: F.semi, fontSize: 15, color: C.danger },
@@ -386,18 +371,16 @@ const e = StyleSheet.create({
   saveT: { fontFamily: F.bold, fontSize: 16, color: C.on },
 });
 const r_ = StyleSheet.create({
-  card: { width: '100%', maxWidth: 400, borderRadius: 30, backgroundColor: '#17261D', paddingVertical: 22, paddingHorizontal: 20 },
-  kicker: { fontFamily: F.semi, fontSize: 13, color: '#E9A23B' },
+  card: { width: '100%', maxWidth: 400, borderRadius: 30, backgroundColor: C.sheet, paddingVertical: 26, paddingHorizontal: 22 },
+  kicker: { fontFamily: F.semi, fontSize: 13, color: C.mut },
   title: { fontFamily: F.display, fontSize: 32, lineHeight: 34, letterSpacing: -0.6, color: '#F3F5EF' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  rowName: { width: 76, fontFamily: F.body, fontSize: 12.5, color: '#C9D3C6' },
+  rowName: { width: 104, fontFamily: F.body, fontSize: 14, lineHeight: 18, color: '#C9D3C6' },
   rowCells: { flex: 1, flexDirection: 'row', gap: 5 },
   sq: { flex: 1, aspectRatio: 1, borderRadius: 99, backgroundColor: '#2C3B31' },
   sqNd: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: '#2C3B31' },
-  stats: { flexDirection: 'row', gap: 8 },
-  statN: { fontFamily: F.display, fontSize: 26, lineHeight: 30, color: '#F3F5EF' },
-  statL: { fontFamily: F.body, fontSize: 12, color: '#A9B8AC' },
-  tip: { fontFamily: F.body, fontSize: 14, lineHeight: 20, color: '#C9D3C6' },
-  btn: { height: 50, borderRadius: 16, backgroundColor: '#E9A23B', alignItems: 'center', justifyContent: 'center' },
+  day: { flex: 1, textAlign: 'center', fontFamily: F.body, fontSize: 12, color: C.mut },
+  sum: { fontFamily: F.body, fontSize: 15, color: C.mut, marginTop: 2 },
+  btn: { height: 52, borderRadius: 16, marginTop: 4, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
   btnT: { fontFamily: F.bold, fontSize: 15, color: '#17261D' },
 });

@@ -68,7 +68,7 @@ export default function Today({ height }: { height: number }) {
     } else { tap('tick'); hideToast(); }
   }
 
-  const fruits: FruitState[] = [0, 1, 2, 3, 4].map((i) => (!active || !list[i] ? 'none' : list[i].doneOn ? 'on' : 'slot'));
+  const fruits: FruitState[] = [0, 1, 2, 3, 4].map((i) => (!active || !list[i] ? 'none' : list[i].doneOn ? 'on' : 'none'));
 
   return (
     <View style={{ gap: 18 }}>
@@ -78,7 +78,7 @@ export default function Today({ height }: { height: number }) {
       </View>
 
       <View style={t.plantRow}>
-        <Plant leaves={n} fruits={fruits} width={140} />
+        <Plant leaves={n} fruits={fruits} width={active ? 122 : 140} />
         <View style={t.scoreCol}>
           <Animated.View style={{ flexDirection: 'row', alignItems: 'baseline', opacity: bump, transform: [{ translateY: bump.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}>
             <Text style={t.count}>{n}</Text>
@@ -94,7 +94,6 @@ export default function Today({ height }: { height: number }) {
           <View style={t.dsCheck}><Check size={14} /></View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={t.dsTitle}>Your three · all done</Text>
-            <Text style={t.dsSub} numberOfLines={1}>{day.items.map((x) => x.t).join(', ')}</Text>
           </View>
           <View style={{ transform: [{ rotate: showThree ? '180deg' : '0deg' }] }}><Ico d={ICON.down} size={16} color={C.mut} w={2.2} /></View>
         </Pressable>
@@ -123,7 +122,7 @@ export default function Today({ height }: { height: number }) {
       ) : null}
 
       {active ? (
-        <View style={{ gap: 10, marginTop: 8 }}>
+        <View style={{ gap: 6, marginTop: 4 }}>
           <View style={t.bonusHead}>
             <Text style={t.bonusTitle}>Backlog</Text>
             {list.length ? <Text style={t.bonusCount}>{`${b} of ${list.length} · optional`}</Text> : null}
@@ -175,14 +174,13 @@ const t = StyleSheet.create({
   ringDone: { backgroundColor: C.green, borderColor: C.green },
   label: { fontFamily: F.body, fontSize: 12.5, color: C.mut },
   input: { fontFamily: F.body, fontSize: 17.5, color: C.ink, padding: 0, margin: 0 },
-  summary: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.line },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, marginTop: 4 },
   dsCheck: { width: 26, height: 26, borderRadius: 13, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' },
-  dsTitle: { fontFamily: F.bold, fontSize: 15, color: C.ink },
-  dsSub: { fontFamily: F.body, fontSize: 12.5, color: C.mut },
+  dsTitle: { fontFamily: F.medium, fontSize: 17, color: C.ink },
   bonusHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   bonusTitle: { fontFamily: F.display, fontSize: 20, letterSpacing: -0.4, color: C.ink },
   bonusCount: { fontFamily: F.body, fontSize: 13, color: C.mut },
-  bRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
+  bRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
   bCheck: { width: 44, height: 44, marginLeft: -9, alignItems: 'center', justifyContent: 'center' },
   bRing: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: C.faint, alignItems: 'center', justifyContent: 'center' },
   bInput: { flex: 1, fontFamily: F.body, fontSize: 17, color: C.ink, padding: 0, margin: 0 },

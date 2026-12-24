@@ -29,6 +29,20 @@ function Sunny() {
   );
 }
 
+// Not earned yet: the target number inside a ring that fills as you get closer
+function Ring({ prog, icon }: { prog?: string; icon: string }) {
+  const [n, of] = (prog || '0/1').split('/').map(Number), L = 2 * Math.PI * 26.5;
+  return (
+    <>
+      <Svg width={56} height={56} style={StyleSheet.absoluteFill}>
+        <Circle cx={28} cy={28} r={26.5} fill="none" stroke={C.pot} strokeWidth={3} />
+        {n ? <Circle cx={28} cy={28} r={26.5} fill="none" stroke={C.green} strokeWidth={3} strokeLinecap="round" strokeDasharray={`${(L * n) / of} ${L}`} transform="rotate(-90 28 28)" /> : null}
+      </Svg>
+      {prog ? <Text style={{ fontFamily: F.display, fontSize: 18, color: C.soft }}>{of}</Text> : <Svg width={22} height={22} viewBox="0 0 16 16"><Path d={icon} fill={C.faint} /></Svg>}
+    </>
+  );
+}
+
 export default function Profile() {
   const { settings, backlog } = useNav();
   return settings ? <Settings /> : backlog ? <BacklogPage /> : <Main />;
@@ -76,11 +90,10 @@ function Main() {
         <View style={p.grid}>
           {badges.map((b) => (
             <View key={b.name} style={p.badge}>
-              <View style={[p.bCircle, b.got && { backgroundColor: C.chip, borderColor: C.chip }]}>
-                <Svg width={22} height={22} viewBox="0 0 16 16"><Path d={BADGE_ICON[b.icon]} fill={b.got ? C.amber : C.faint} /></Svg>
+              <View style={[p.bCircle, b.got && { backgroundColor: 'rgba(240,177,74,0.16)' }]}>
+                {b.got ? <Svg width={26} height={26} viewBox="0 0 16 16"><Path d={BADGE_ICON[b.icon]} fill={C.amber} /></Svg> : <Ring prog={b.prog} icon={BADGE_ICON[b.icon]} />}
               </View>
               <Text style={[p.bName, b.got && { color: C.ink, fontFamily: F.medium }]}>{b.name}</Text>
-              {!b.got && b.prog ? <Text style={p.bProg}>{b.prog}</Text> : null}
             </View>
           ))}
         </View>
@@ -115,8 +128,8 @@ function Settings() {
     goTab('today'); toast('Today cleared');
   }
 
-  const row = (name: string, right: React.ReactNode, first = false) => (
-    <View style={[p.setRow, !first && p.setSep]}><Text style={p.setName}>{name}</Text>{right}</View>
+  const row = (name: string, right: React.ReactNode) => (
+    <View style={p.setRow}><Text style={p.setName}>{name}</Text>{right}</View>
   );
   return (
     <View style={{ gap: 0 }}>
@@ -124,8 +137,8 @@ function Settings() {
       <Text style={p.title}>Settings</Text>
 
       <Text style={[p.group, { marginTop: 22 }]}>Reminders</Text>
-      <View style={p.panel}>
-        {row('Morning plan', <Switch on={st.morning} onPress={() => flip('morning')} label="Morning plan" />, true)}
+      <View>
+        {row('Morning plan', <Switch on={st.morning} onPress={() => flip('morning')} label="Morning plan" />)}
         {st.morning ? (
           <View style={p.times}>
             {TIMES.map((t) => (
@@ -138,26 +151,15 @@ function Settings() {
         {row('Evening review', <Switch on={st.evening} onPress={() => flip('evening')} label="Evening review" />)}
       </View>
 
-      <Text style={p.group}>Tabs</Text>
-      <View style={p.panel}>
-        {row('Habits tab', <Switch on={st.habits} onPress={() => flip('habits')} label="Habits tab" />, true)}
-        {row('Garden tab', <Switch on={st.garden} onPress={() => flip('garden')} label="Garden tab" />)}
+      <Text style={p.group}>Show in the app</Text>
+      <View>
+        {row('Habits', <Switch on={st.habits} onPress={() => flip('habits')} label="Habits tab" />)}
+        {row('Garden', <Switch on={st.garden} onPress={() => flip('garden')} label="Garden tab" />)}
+        {row('Backlog', <Switch on={st.backlog} onPress={() => flip('backlog')} label="Backlog" />)}
       </View>
 
-      <Text style={p.group}>Daily goal</Text>
-      <View style={p.panel}>
-        {row('Backlog', <Switch on={st.backlog} onPress={() => flip('backlog')} label="Backlog" />, true)}
-      </View>
-
-      <Text style={p.group}>Data</Text>
-      <View style={p.panel}>
-        <Pressable style={p.link} onPress={clearToday}><Text style={p.danger}>{armed ? 'Tap again to clear today' : 'Clear today'}</Text></Pressable>
-      </View>
-      <Text style={p.group}>About</Text>
-      <View style={p.panel}>
-        <View style={p.setRow}><Text style={p.setName}>Version</Text><Text style={p.value}>{Constants.expoConfig?.version ?? '–'}</Text></View>
-      </View>
-      <Text style={p.foot}>Grow · your data stays on this device</Text>
+      <Pressable style={[p.link, { marginTop: 22 }]} onPress={clearToday}><Text style={p.danger}>{armed ? 'Tap again to clear today' : 'Clear today'}</Text></Pressable>
+      <Text style={p.foot}>{`Version ${Constants.expoConfig?.version ?? '–'} · your data stays on this device`}</Text>
     </View>
   );
 }
@@ -173,11 +175,11 @@ function BacklogPage() {
       <Pressable style={p.back} onPress={() => setNav({ backlog: false })} accessibilityRole="button"><Ico d={ICON.left} size={20} color={C.mut} w={2} /><Text style={p.backT}>Profile</Text></Pressable>
       <Text style={p.title}>Backlog</Text>
       <Text style={p.note}>Up to 5 tasks for later. They show up on Today once your three are done, and each one you finish grows a golden fruit.</Text>
-      <View style={[p.panel, { marginTop: 22 }]}>
-        {s.backlog.map((x, i) => {
+      <View style={{ marginTop: 14 }}>
+        {s.backlog.map((x) => {
           const done = x.doneOn === today;
           return (
-            <View key={x.id} style={[p.blRow, i > 0 && p.setSep]}>
+            <View key={x.id} style={p.blRow}>
               <View style={[p.blRing, done && { backgroundColor: C.green, borderColor: C.green }]}>{done ? <Check size={13} /> : null}</View>
               <TextInput value={x.t} onChangeText={(v) => setBacklogText(x.id, oneLine(v))} onBlur={() => tidyBacklog(x.id)} maxLength={60} {...WRAP}
                 style={[p.blInput, done && { color: C.mut }]} accessibilityLabel={`Backlog task: ${x.t}`} />
@@ -186,7 +188,7 @@ function BacklogPage() {
           );
         })}
         {!full ? (
-          <View style={[p.blRow, s.backlog.length > 0 && p.setSep]}>
+          <View style={p.blRow}>
             <View style={[p.blRing, { opacity: 0.6 }]} />
             <TextInput value={draft} onChangeText={(v) => setDraft(oneLine(v))} onSubmitEditing={submit} onBlur={() => { if (draft.trim()) submit(); }} {...WRAP} submitBehavior="submit"
               maxLength={60} placeholder={s.backlog.length ? 'Add another' : 'Something for later'} placeholderTextColor={C.placeholder} style={p.blInput} accessibilityLabel="Add a backlog task" />
@@ -204,7 +206,7 @@ const p = StyleSheet.create({
   name: { fontFamily: F.display, fontSize: 24, letterSpacing: -0.5, color: C.ink, padding: 0, margin: 0 },
   whoSub: { fontFamily: F.body, fontSize: 14, color: C.mut },
   gear: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
-  stats: { flexDirection: 'row', marginTop: 8, paddingVertical: 20, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.line },
+  stats: { flexDirection: 'row', marginTop: 8, paddingVertical: 14 },
   statN: { fontFamily: F.display, fontSize: 40, lineHeight: 42, letterSpacing: -1.2, color: C.ink },
   statL: { fontFamily: F.body, fontSize: 13, color: C.mut },
   rowHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
@@ -212,29 +214,26 @@ const p = StyleSheet.create({
   strong: { fontFamily: F.bold, fontSize: 14, color: C.ink },
   small: { fontFamily: F.body, fontSize: 13, color: C.mut },
   week: { flexDirection: 'row', gap: 5, marginTop: 9 },
-  weekBar: { flex: 1, height: 4, borderRadius: 99, backgroundColor: C.line },
-  badges: { marginTop: 10, paddingTop: 16, borderTopWidth: 1, borderTopColor: C.line },
-  badgesTitle: { fontFamily: F.bold, fontSize: 15, color: C.ink },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12, marginTop: 12 },
+  weekBar: { flex: 1, height: 6, borderRadius: 99, backgroundColor: C.line },
+  badges: { marginTop: 8 },
+  badgesTitle: { fontFamily: F.medium, fontSize: 17, color: C.ink },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 20, marginTop: 18 },
   badge: { width: '33.33%', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
-  bCircle: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
-  bName: { fontFamily: F.body, fontSize: 12, lineHeight: 15, color: C.mut, textAlign: 'center' },
-  bProg: { fontFamily: F.body, fontSize: 11, color: C.mut, marginTop: -3 },
+  bCircle: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
+  bName: { fontFamily: F.body, fontSize: 13, lineHeight: 17, color: C.mut, textAlign: 'center' },
   // settings
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 40, alignSelf: 'flex-start', marginTop: -10, marginLeft: -8, paddingRight: 10 },
   backT: { fontFamily: F.body, fontSize: 15, color: C.mut },
   title: { fontFamily: F.display, fontSize: 34, lineHeight: 36, letterSpacing: -1.2, color: C.ink, marginTop: 4 },
-  group: { marginTop: 30, marginBottom: 8, fontFamily: F.body, fontSize: 13, color: C.mut },
-  panel: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.line },
+  group: { marginTop: 32, marginBottom: 6, fontFamily: F.body, fontSize: 13, color: C.mut },
   setRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingVertical: 14, minHeight: 58 },
-  setSep: { borderTopWidth: 1, borderTopColor: C.line },
-  setName: { fontFamily: F.medium, fontSize: 15, color: C.ink },
+  setName: { fontFamily: F.medium, fontSize: 17, color: C.ink },
   times: { flexDirection: 'row', gap: 6, paddingBottom: 14 },
   time: { flex: 1, height: 40, borderRadius: 12, borderWidth: 1, borderColor: C.fieldLine, backgroundColor: C.field, alignItems: 'center', justifyContent: 'center' },
   timeT: { fontFamily: F.medium, fontSize: 13, color: C.ink },
   value: { fontFamily: F.body, fontSize: 15, color: C.mut },
   link: { minHeight: 48, justifyContent: 'center' },
-  listRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 56, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.line, marginTop: 6 },
+  listRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 52, marginTop: 6 },
   note: { marginTop: 10, fontFamily: F.body, fontSize: 14, lineHeight: 20, color: C.mut },
   blRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58 },
   blRing: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: C.faint, alignItems: 'center', justifyContent: 'center' },

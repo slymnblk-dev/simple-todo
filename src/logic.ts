@@ -4,8 +4,7 @@
 export type Item = { t: string; d: boolean };
 export type Day = { items: Item[]; bonus?: Item[] };
 export type Freq = { type: 'daily' | 'weekly' | 'days'; n: number; days: number[] };
-export type Habit = { id: string; name: string; color: HabitColor; freq: Freq; target: number; createdAt: string; log: Record<string, number> };
-export type HabitColor = 'forest' | 'amber' | 'clay' | 'sky' | 'plum';
+export type Habit = { id: string; name: string; freq: Freq; target: number; createdAt: string; log: Record<string, number> };
 export type Settings = { morning: boolean; time: string; evening: boolean; backlog: boolean; habits: boolean; garden: boolean };
 // Backlog: up to 5 tasks kept for later. They show on Today only once the day's three are done.
 export type BacklogItem = { id: string; t: string; doneOn?: string };
@@ -146,8 +145,6 @@ export const BADGE_LIST = (st: ReturnType<typeof stats>) => [
 ];
 
 /* ───────── Habits ───────── */
-export const HCOL: Record<HabitColor, string> = { forest: '#2F6B45', amber: '#E9A23B', clay: '#A8653F', sky: '#4F8FB0', plum: '#8A6FA8' };
-export const HC = (h: Habit) => HCOL[h.color] || HCOL.forest;
 export const BADGES = [3, 7, 10, 21, 30, 66, 100, 365], WBADGES = [3, 8, 12, 26, 52];
 export const WD = ['M', 'T', 'W', 'T', 'F', 'S', 'S'], WDN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const hTarget = (h: Habit) => Math.max(1, h.target || 1);
@@ -261,23 +258,11 @@ export function recap(s: State, mon: string, todayKey: string, hour: number) {
   const isNow = mon === monOf(todayKey) && !(dow(todayKey) === 6 && hour >= 18);
   const sc = weekScore(items, mon, upto, todayKey, isNow), prev = weekScore(items, shiftK(mon, -7), shiftK(mon, -1), todayKey);
   const prev3 = [1, 2, 3].map((w) => weekScore(items, shiftK(mon, -7 * w), shiftK(mon, -7 * w + 6), todayKey)).filter((x) => x.due);
-  const title = prev3.length >= 3 && sc.pct > Math.max(...prev3.map((x) => x.pct)) ? 'Best week\nin a month 🌿' : prev.due && sc.pct > prev.pct ? 'Better than\nlast week 🌱' : 'Another week\nof showing up 🌿';
-  let top: { h: Habit; s: HStats } | null = null;
-  items.forEach((h) => { const st = hStats(h, todayKey); if (!top || st.cur > top.s.cur) top = { h, s: st }; });
-  let weak: { p: number; txt: string } | null = null;
-  items.forEach((h) => {
-    if (isWeekly(h)) { const d = weekDone(h, mon); if (d < h.freq.n && (!weak || d / h.freq.n < weak.p)) weak = { p: d / h.freq.n, txt: `${h.name} reached ${d} of ${h.freq.n} this week.` }; return; }
-    const p = rangePct(h, mon, upto, todayKey); if (p == null || p >= 0.8) return;
-    const missed: string[] = [];
-    for (let i = 0; i < 7; i++) { const k = shiftK(mon, i); if (k <= upto && hDue(h, k) && !hDone(h, k) && k !== todayKey) missed.push(WDN[i]); }
-    if (missed.length && (!weak || p < weak.p)) weak = { p, txt: `${h.name} slipped on ${missed.join(', ')}.` };
-  });
-  const w = weak as { p: number; txt: string } | null, tp = top as { h: Habit; s: HStats } | null;
+  const title = prev3.length >= 3 && sc.pct > Math.max(...prev3.map((x) => x.pct)) ? 'Best week\nin a month' : prev.due && sc.pct > prev.pct ? 'Better than\nlast week' : 'Another week\nof showing up';
   return {
-    isNow, sc, prev, diff: sc.pct - prev.pct,
+    isNow, sc,
     kicker: `${isNow ? 'This week so far' : 'Your week'} · ${fmtShort(mon)} – ${fmtShort(end)}`,
-    title: isNow ? `${sc.pct}% of the week 🌱` : title,
-    top: tp ? { cur: tp.s.cur, label: tp.h.name + (tp.s.weekly ? ' · weeks' : '') } : { cur: 0, label: '' },
-    tip: w ? `Tip: ${w.txt} Try a different time of day?` : 'Every habit at 80% or more. Keep the rhythm.',
+    title: isNow ? `${sc.pct}% of the week` : title,
+    sum: `${sc.checks} check-in${sc.checks === 1 ? '' : 's'}` + (isNow ? '' : ` · ${sc.pct}% done`),
   };
 }

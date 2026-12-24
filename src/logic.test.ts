@@ -8,7 +8,7 @@ import {
 
 const T = '2026-12-17'; // a Thursday
 const won = (t = 'x') => ({ items: [0, 1, 2].map(() => ({ t, d: true })) });
-const habit = (over: Partial<Habit> = {}): Habit => ({ id: 'h', name: 'Read', color: 'forest', freq: { type: 'daily', n: 5, days: [] }, target: 1, createdAt: '2026-11-01', log: {}, ...over });
+const habit = (over: Partial<Habit> = {}): Habit => ({ id: 'h', name: 'Read', freq: { type: 'daily', n: 5, days: [] }, target: 1, createdAt: '2026-11-01', log: {}, ...over });
 const withDays = (keys: string[]): State => { const s = freshState(); keys.forEach((k) => (s.days[k] = won())); return s; };
 
 test('dates', () => {
@@ -120,7 +120,7 @@ test('weekly recap', () => {
   const r = recap(s, '2026-12-07', '2026-12-14', 10);
   assert.equal(r.kicker, 'Your week · Dec 7 – Dec 13');
   assert.equal(r.sc.pct, 29);
-  assert.match(r.tip, /slipped on Wed, Thu, Fri, Sat, Sun/);
+  assert.equal(r.sum, '2 check-ins · 29% done');
 });
 
 test('detail month keys', () => {

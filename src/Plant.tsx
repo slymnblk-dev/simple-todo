@@ -18,7 +18,7 @@ const FRUITS = [
   { sx: 98, sy: 215, cx: 98, cy: 228 },
   { sx: 166, sy: 151, cx: 166, cy: 164 },
 ];
-export type FruitState = 'on' | 'slot' | 'none';
+export type FruitState = 'on' | 'none';
 
 function Leaf({ d, ox, oy, on }: { d: string; ox: number; oy: number; on: boolean }) {
   const s = useRef(new Animated.Value(on ? 1 : 0.8)).current;
@@ -34,13 +34,9 @@ function Fruit({ f, state }: { f: (typeof FRUITS)[number]; state: FruitState }) 
   if (state === 'none') return null;
   return (
     <AnimatedG scale={s.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] })} origin={`${f.cx}, ${f.sy}`}>
-      {state === 'on' ? (
-        <>
-          <Path d={`M${f.sx} ${f.sy} v5`} stroke={C.green} strokeWidth={2} strokeLinecap="round" />
-          <Circle cx={f.cx} cy={f.cy} r={9} fill={C.amber} />
-          <Circle cx={f.cx - 3} cy={f.cy - 3} r={2.6} fill="#FFF3D6" />
-        </>
-      ) : <Circle cx={f.cx} cy={f.cy} r={9} fill="none" stroke="#8A7548" strokeWidth={2} strokeDasharray="3 3" />}
+      <Path d={`M${f.sx} ${f.sy} v5`} stroke={C.green} strokeWidth={2} strokeLinecap="round" />
+      <Circle cx={f.cx} cy={f.cy} r={9} fill={C.amber} />
+      <Circle cx={f.cx - 3} cy={f.cy - 3} r={2.6} fill="#FFF3D6" />
     </AnimatedG>
   );
 }
