@@ -1,0 +1,176 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { countLetters, current, cutAfter, filledLetters, headLine, progress, tasksIn, type PList, type PTask } from '../projectLogic';
+import { useGrow } from '../store';
+import { setNav, useNav } from '../nav';
+import { openProject, saveProject, startFocus, toggleTask } from '../projects';
+import { Check, Ico, oneLine, WRAP } from '../ui';
+import { C, F, ICON } from '../theme';
+
+/* A name whose letters turn green one after another. share = null: plain. */
+export function FillName({ text, share, size, lines, start }: { text: string; share: number | null; size: number; lines?: number; start?: number }) {
+  const goal = share === null ? 0 : filledLetters(share, countLetters(text));
+  const [n, setN] = useState(start ?? goal);
+  const lastText = useRef(text);
+  useEffect(() => {
+    if (lastText.current !== text) { lastText.current = text; setN(goal); return; } // another name: no replay
+    if (n === goal) return;
+    const t = setTimeout(() => setN(n + Math.sign(goal - n)), 35);
+    return () => clearTimeout(t);
+  }, [n, goal, text]);
+  const [head, rest] = cutAfter(text, n);
+  // room below for letters like g and p, so Android never cuts them
+  const box = { fontSize: size, lineHeight: Math.round(size * 1.08), letterSpacing: -size * 0.04, paddingBottom: Math.round(size * 0.16), marginBottom: -Math.round(size * 0.16) };
+  return (
+    <Text allowFontScaling={false} numberOfLines={lines} style={[j.fill, box]}>
+      {share === null ? text : <><Text style={{ color: C.green }}>{head}</Text><Text style={{ color: C.unfilled }}>{rest}</Text></>}
+    </Text>
+  );
+}
+
+// The project's name as big as fits on one line; long names go smaller and wrap
+const BIG = 84, SMALL = 46;
+function BigName({ text, share }: { text: string; share: number | null }) {
+  const { width } = useWindowDimensions();
+  const [w, setW] = useState(0);
+  const room = width - 48 - 32;
+  const fit = w ? Math.floor(Math.min(BIG, (BIG * room) / (w + 2))) : 0, size = Math.max(SMALL, fit);
+  return (
+    <View style={{ flexShrink: 1, minWidth: 0 }}>
+      <View style={j.measure} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
+        <Text allowFontScaling={false} numberOfLines={1} onLayout={(e) => setW(e.nativeEvent.layout.width)} style={[j.fill, { fontSize: BIG, letterSpacing: -BIG * 0.04, alignSelf: 'flex-start' }]}>{text}</Text>
+      </View>
+      {w ? <FillName text={text} share={share} size={size} lines={fit < SMALL ? 3 : 1} /> : null}
+    </View>
+  );
+}
+
+export default function Projects({ height }: { height: number }) {
+  const { s } = useGrow();
+  const { picker, plist } = useNav();
+  const p = current(s.projects), week = s.settings.week;
+  if (!p) return <FirstProject height={height} />;
+  if (picker) return <Picker />;
+
+  const list: PList = plist === 'week' && !week ? 'today' : plist;
+  const tasks = tasksIn(p, list, week), { done, total } = progress(p);
+  const next = list === 'today' ? tasks.find((t) => !t.doneOn) : undefined;
+  const tabs: [PList, string][] = [['today', 'Today'], ...(week ? [['week', 'This week'] as [PList, string]] : []), ['later', 'Later']];
+  return (
+    <View>
+      <View style={j.top}>
+        <Text style={j.sub}>{headLine(p, list, week)}</Text>
+        <Pressable style={j.icon} onPress={() => setNav({ task: { id: null } })} accessibilityLabel="Add a task"><Ico d={ICON.plus} size={24} /></Pressable>
+      </View>
+      <View style={[j.nameBox, { minHeight: height < 700 ? 120 : 150 }]}>
+        <Pressable style={j.nameRow} onPress={() => setNav({ picker: true })} accessibilityRole="button" accessibilityLabel={`${p.name}, ${headLine(p, 'today', week)}. Switch project`}>
+          <BigName key={p.id} text={p.name} share={list === 'today' ? (total ? done / total : 0) : null} />
+          <View style={{ marginBottom: 12 }}><Ico d={ICON.down} size={20} color={C.mut} w={2.2} /></View>
+        </Pressable>
+      </View>
+      <View style={j.tabs} accessibilityRole="tablist">
+        {tabs.map(([k, label]) => (
+          <Pressable key={k} style={j.tab} onPress={() => setNav({ plist: k })} accessibilityState={{ selected: k === list }} accessibilityRole="button">
+            <Text style={[j.tabT, k === list && j.tabOn]}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {tasks.map((t) => <TaskRow key={t.id} t={t} next={t === next} onFocus={() => startFocus(p.id, t.id)} />)}
+      {!tasks.length ? (
+        <Pressable style={j.empty} onPress={() => setNav({ task: { id: null } })} accessibilityRole="button">
+          <View style={j.ring} />
+          <Text style={[j.task, { color: C.placeholder }]}>{list === 'today' ? 'Add a task for today' : list === 'week' ? 'Add a task for this week' : 'Add a task for later'}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+function TaskRow({ t, next, onFocus }: { t: PTask; next: boolean; onFocus: () => void }) {
+  const done = !!t.doneOn;
+  return (
+    <View style={j.row}>
+      <Pressable style={j.check} onPress={() => toggleTask(t.id)} accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={(done ? 'Mark not done: ' : 'Mark done: ') + t.t}>
+        <View style={[j.ring, next && j.ringNext, done && j.ringDone]}>{done ? <Check size={15} /> : null}</View>
+      </Pressable>
+      <Pressable style={j.taskBtn} onPress={() => setNav({ task: { id: t.id } })} accessibilityRole="button" accessibilityLabel={`Edit: ${t.t}`}>
+        <Text style={[j.task, done && { color: C.mut }]}>{t.t}</Text>
+      </Pressable>
+      {next ? <Pressable style={j.focus} onPress={onFocus} accessibilityRole="button" accessibilityLabel={`Focus on ${t.t}`}><Text style={j.focusT}>Focus</Text></Pressable> : null}
+    </View>
+  );
+}
+
+// Tap the name to get here
+function Picker() {
+  const { s } = useGrow();
+  return (
+    <View>
+      <View style={[j.top, { marginTop: 0 }]}>
+        <Text style={j.title}>Projects</Text>
+        <Pressable style={j.icon} onPress={() => setNav({ project: { id: null } })} accessibilityLabel="New project"><Ico d={ICON.plus} size={24} /></Pressable>
+      </View>
+      <View style={{ marginTop: 30 }}>
+        {s.projects.items.map((p) => {
+          const { done, total } = progress(p);
+          return (
+            <Pressable key={p.id} style={({ pressed }) => [j.pRow, pressed && { opacity: 0.6 }]} onPress={() => openProject(p.id)} onLongPress={() => setNav({ project: { id: p.id } })}
+              accessibilityRole="button" accessibilityLabel={`${p.name}, ${total ? `${done} of ${total}` : 'nothing today'}`} accessibilityHint="Hold to rename or delete">
+              <View style={{ flex: 1, minWidth: 0 }}><FillName text={p.name} share={total ? done / total : 0} size={34} /></View>
+              <Text style={j.sub}>{total ? `${done} of ${total}` : 'Nothing today'}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={j.hint}>Hold a project to rename or delete it</Text>
+    </View>
+  );
+}
+
+function FirstProject({ height }: { height: number }) {
+  const [name, setName] = useState('');
+  const [err, setErr] = useState('');
+  const save = () => setErr(saveProject(null, name) || '');
+  return (
+    <View style={{ paddingTop: Math.max(40, height * 0.22) }}>
+      <Text style={[j.sub, { fontSize: 15 }]}>What are you working on?</Text>
+      <TextInput value={name} onChangeText={(v) => { setName(oneLine(v)); setErr(''); }} {...WRAP} submitBehavior="submit" onSubmitEditing={save} maxLength={40}
+        placeholder="Name it" placeholderTextColor={C.unfilled} style={j.first} accessibilityLabel="Project name" />
+      <Text style={j.explain}>The name turns green, letter by letter, as you finish today’s tasks.</Text>
+      {err ? <Text style={j.err}>{err}</Text> : null}
+      <Pressable style={j.main} onPress={save} accessibilityRole="button"><Text style={j.mainT}>Create project</Text></Pressable>
+    </View>
+  );
+}
+
+const j = StyleSheet.create({
+  fill: { fontFamily: F.display, color: C.ink, includeFontPadding: false },
+  measure: { position: 'absolute', width: 4000, opacity: 0 },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', height: 44, marginTop: -8, marginRight: -10 },
+  title: { fontFamily: F.display, fontSize: 34, lineHeight: 40, letterSpacing: -1.2, color: C.ink },
+  sub: { fontFamily: F.body, fontSize: 14, color: C.mut },
+  icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  nameBox: { justifyContent: 'flex-end', marginBottom: 24 },
+  nameRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, alignSelf: 'flex-start', maxWidth: '100%' },
+  tabs: { flexDirection: 'row', gap: 22, marginBottom: 8 },
+  tab: { height: 44, justifyContent: 'center' },
+  tabT: { fontFamily: F.body, fontSize: 16, color: C.mut },
+  tabOn: { fontFamily: F.semi, color: C.ink },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 60 },
+  check: { width: 44, height: 44, marginLeft: -6, alignItems: 'center', justifyContent: 'center' },
+  ring: { width: 32, height: 32, borderRadius: 16, borderWidth: 1.5, borderColor: C.faint, alignItems: 'center', justifyContent: 'center' },
+  ringNext: { borderWidth: 2, borderColor: C.amber },
+  ringDone: { borderColor: C.green, backgroundColor: C.green },
+  taskBtn: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center', paddingVertical: 6 },
+  task: { fontFamily: F.body, fontSize: 17.5, lineHeight: 23, color: C.ink },
+  focus: { height: 44, justifyContent: 'center', paddingLeft: 12 },
+  focusT: { fontFamily: F.semi, fontSize: 15, color: C.green },
+  empty: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60 },
+  pRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, minHeight: 74, paddingVertical: 10 },
+  hint: { marginTop: 26, fontFamily: F.body, fontSize: 13, color: C.mut },
+  first: { fontFamily: F.display, fontSize: 56, lineHeight: 64, letterSpacing: -2.2, color: C.ink, padding: 0, margin: 0, marginTop: 10 },
+  explain: { marginTop: 12, marginBottom: 30, fontFamily: F.body, fontSize: 15, lineHeight: 22, color: C.mut },
+  err: { fontFamily: F.body, fontSize: 14, color: C.danger, marginTop: -16, marginBottom: 14 },
+  main: { height: 54, borderRadius: 16, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
+  mainT: { fontFamily: F.bold, fontSize: 16, color: C.on },
+});

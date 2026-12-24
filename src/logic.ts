@@ -1,11 +1,13 @@
 /* Grow · pure logic (no React, no storage): streaks, freezes, badges, week scores and the
    weekly recap. Dates are 'YYYY-MM-DD' keys. */
 
+import { freshProjects, type Projects } from './projectLogic.ts';
+
 export type Item = { t: string; d: boolean };
 export type Day = { items: Item[]; bonus?: Item[] };
 export type Freq = { type: 'daily' | 'weekly' | 'days'; n: number; days: number[] };
 export type Habit = { id: string; name: string; freq: Freq; target: number; createdAt: string; log: Record<string, number> };
-export type Settings = { morning: boolean; time: string; evening: boolean; backlog: boolean; habits: boolean; garden: boolean };
+export type Settings = { morning: boolean; time: string; evening: boolean; backlog: boolean; habits: boolean; garden: boolean; projects: boolean; week: boolean };
 // Backlog: up to 5 tasks kept for later. They show on Today only once the day's three are done.
 export type BacklogItem = { id: string; t: string; doneOn?: string };
 export type State = {
@@ -14,11 +16,12 @@ export type State = {
   settings: Settings;
   habits: { items: Habit[] };
   backlog: BacklogItem[];
+  projects: Projects;
   ui: { recapSeen?: string };
 };
 
-export const DEFAULT_SETTINGS: Settings = { morning: false, time: '08:00', evening: false, backlog: false, habits: false, garden: false };
-export const freshState = (): State => ({ days: {}, name: '', settings: { ...DEFAULT_SETTINGS }, habits: { items: [] }, backlog: [], ui: {} });
+export const DEFAULT_SETTINGS: Settings = { morning: false, time: '08:00', evening: false, backlog: false, habits: false, garden: false, projects: false, week: false };
+export const freshState = (): State => ({ days: {}, name: '', settings: { ...DEFAULT_SETTINGS }, habits: { items: [] }, backlog: [], projects: freshProjects(), ui: {} });
 
 /* ───────── Dates ───────── */
 export const keyOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

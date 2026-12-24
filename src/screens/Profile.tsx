@@ -113,9 +113,11 @@ function Settings() {
     const ok = await syncReminders(getState().settings);
     if (!ok) { update((x) => { x.settings.morning = x.settings.evening = false; }); toast('Notifications are off for Grow · allow them in Android settings'); }
   }
-  const flip = (k: 'morning' | 'evening' | 'habits' | 'garden' | 'backlog') => {
+  const flip = (k: 'morning' | 'evening' | 'projects' | 'week' | 'habits' | 'garden' | 'backlog') => {
     update((x) => { x.settings[k] = !x.settings[k]; });
     const on = getState().settings[k];
+    if (k === 'projects') toast(on ? 'Projects tab added' : 'Projects tab hidden · your projects are kept');
+    if (k === 'week') toast(on ? '“This week” list added to Projects' : '“This week” hidden · its tasks are under Later');
     if (k === 'habits') toast(on ? 'Habits tab added' : 'Habits tab hidden · your habits are kept');
     if (k === 'garden') toast(on ? 'Garden tab added' : 'Garden tab hidden · your history is kept');
     if (k === 'backlog') toast(on ? 'Backlog on · add tasks from Profile' : 'Backlog off · your tasks are kept');
@@ -153,6 +155,8 @@ function Settings() {
 
       <Text style={p.group}>Show in the app</Text>
       <View>
+        {row('Projects', <Switch on={st.projects} onPress={() => flip('projects')} label="Projects tab" />)}
+        {st.projects ? <View style={p.setSub}><Text style={p.setSubT}>This week list</Text><Switch on={st.week} onPress={() => flip('week')} label="This week list" /></View> : null}
         {row('Habits', <Switch on={st.habits} onPress={() => flip('habits')} label="Habits tab" />)}
         {row('Garden', <Switch on={st.garden} onPress={() => flip('garden')} label="Garden tab" />)}
         {row('Backlog', <Switch on={st.backlog} onPress={() => flip('backlog')} label="Backlog" />)}
@@ -225,8 +229,10 @@ const p = StyleSheet.create({
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 40, alignSelf: 'flex-start', marginTop: -10, marginLeft: -8, paddingRight: 10 },
   backT: { fontFamily: F.body, fontSize: 15, color: C.mut },
   title: { fontFamily: F.display, fontSize: 34, lineHeight: 36, letterSpacing: -1.2, color: C.ink, marginTop: 4 },
-  group: { marginTop: 32, marginBottom: 6, fontFamily: F.body, fontSize: 13, color: C.mut },
-  setRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingVertical: 14, minHeight: 58 },
+  group: { marginTop: 24, marginBottom: 6, fontFamily: F.body, fontSize: 13, color: C.mut },
+  setRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingVertical: 12, minHeight: 54 },
+  setSub: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, minHeight: 46, paddingLeft: 18 },
+  setSubT: { fontFamily: F.body, fontSize: 16, color: C.soft },
   setName: { fontFamily: F.medium, fontSize: 17, color: C.ink },
   times: { flexDirection: 'row', gap: 6, paddingBottom: 14 },
   time: { flex: 1, height: 40, borderRadius: 12, borderWidth: 1, borderColor: C.fieldLine, backgroundColor: C.field, alignItems: 'center', justifyContent: 'center' },

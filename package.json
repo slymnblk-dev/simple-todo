@@ -1,6 +1,6 @@
 {
   "name": "grow",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/bricolage-grotesque": "^0.4.2",
@@ -33,7 +33,7 @@
     "android": "expo start --android",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node --test src/logic.test.ts"
+    "test": "node --test src/logic.test.ts src/projectLogic.test.ts"
   },
   "private": true
 }

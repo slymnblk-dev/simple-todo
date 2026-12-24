@@ -1,7 +1,8 @@
 // Which tab is showing and which overlays are open. Kept apart from the saved data.
 import { useSyncExternalStore } from 'react';
+import type { PList } from './projectLogic';
 
-export type Tab = 'today' | 'habits' | 'garden' | 'profile';
+export type Tab = 'today' | 'projects' | 'habits' | 'garden' | 'profile';
 export type Nav = {
   tab: Tab;
   win: boolean;
@@ -10,13 +11,17 @@ export type Nav = {
   sheet: { id: string | null } | null; // null id = new habit
   settings: boolean;         // Profile › Settings page
   backlog: boolean;          // Profile › Backlog page
+  picker: boolean;           // Projects › all projects
+  plist: PList;              // Projects: which list is showing
+  task: { id: string | null } | null;    // task sheet, null id = new
+  project: { id: string | null } | null; // project sheet, null id = new
   bonusFocus: number;        // bumps to focus the first empty bonus row
   tabVisit: number;          // bumps on every tab change (scroll to top, replay the week bar)
 };
-let nav: Nav = { tab: 'today', win: false, recap: null, detail: null, sheet: null, settings: false, backlog: false, bonusFocus: 0, tabVisit: 0 };
+let nav: Nav = { tab: 'today', win: false, recap: null, detail: null, sheet: null, settings: false, backlog: false, picker: false, plist: 'today', task: null, project: null, bonusFocus: 0, tabVisit: 0 };
 const ls = new Set<() => void>();
 export function setNav(p: Partial<Nav>) { nav = { ...nav, ...p }; ls.forEach((l) => l()); }
-export function goTab(tab: Tab) { setNav({ tab, settings: false, backlog: false, tabVisit: nav.tabVisit + 1 }); }
+export function goTab(tab: Tab) { setNav({ tab, settings: false, backlog: false, picker: false, plist: 'today', tabVisit: nav.tabVisit + 1 }); }
 export const getNav = () => nav;
 export function useNav() { return useSyncExternalStore((l) => { ls.add(l); return () => ls.delete(l); }, () => nav); }
 
@@ -26,6 +31,9 @@ export function back() {
   if (nav.sheet) { setNav({ sheet: null }); return true; }
   if (nav.detail) { setNav({ detail: null }); return true; }
   if (nav.win) { setNav({ win: false }); return true; }
+  if (nav.task) { setNav({ task: null }); return true; }
+  if (nav.project) { setNav({ project: null }); return true; }
+  if (nav.picker) { setNav({ picker: false }); return true; }
   if (nav.settings) { setNav({ settings: false }); return true; }
   if (nav.backlog) { setNav({ backlog: false }); return true; }
   if (nav.tab !== 'today') { goTab('today'); return true; }

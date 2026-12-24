@@ -1,4 +1,4 @@
-// Morning plan and evening review: two daily local notifications.
+// Local notifications: morning plan, evening review, and "time's up" for Focus.
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import type { Settings } from './logic';
@@ -26,4 +26,24 @@ export async function syncReminders(st: Settings): Promise<boolean> {
   } catch (e) {
     return true;
   }
+}
+
+// "Time's up" uses Android's alarm clock, because phones delay normal alerts to save battery.
+// Asks for permission the first time only; after a no, Focus simply works without the alert.
+const FOCUS = 'grow-focus';
+let queue: Promise<unknown> = Promise.resolve();
+export function setFocusAlert(alert: { at: number; title: string } | null) {
+  if (Platform.OS === 'web') return;
+  queue = queue.then(async () => {
+    await Notifications.cancelScheduledNotificationAsync(FOCUS);
+    if (!alert) { await Notifications.dismissNotificationAsync(FOCUS); return; }
+    await Notifications.setNotificationChannelAsync(FOCUS, { name: 'Focus timer', importance: Notifications.AndroidImportance.HIGH });
+    let perm = await Notifications.getPermissionsAsync();
+    if (!perm.granted && perm.status === 'undetermined') perm = await Notifications.requestPermissionsAsync();
+    if (!perm.granted || alert.at <= Date.now()) return;
+    await Notifications.scheduleNotificationAsync({
+      identifier: FOCUS, content: { title: alert.title, body: 'Time’s up. Finish when you’re ready.', sound: true },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: alert.at, channelId: FOCUS, delivery: 'alarmClock' },
+    });
+  }).catch(() => {});
 }

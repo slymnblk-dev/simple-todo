@@ -5,6 +5,7 @@ export const C = {
   mut: '#8FA394',
   faint: '#4A5C50',
   line: '#1F2D25',
+  unfilled: '#53665A', // letters of a project's name that aren't green yet
   green: '#62B67F',
   amber: '#F0B14A',
   pot: '#26362C',
@@ -41,6 +42,7 @@ export const F = {
 
 export const ICON = {
   today: 'M12 21V10 M12 14c-3 0-6-2-6-6 4 0 6 2 6 6z M12 11c0-4 3-6 6-6 0 4-3 6-6 6z',
+  projects: 'M4 8a2.5 2.5 0 0 1 2.5-2.5h2.9c.7 0 1.3.3 1.8.8l1.2 1.4h5.1A2.5 2.5 0 0 1 20 10.2v6.3a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z',
   habits: 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17z M8.6 12.2l2.4 2.4 4.4-4.8',
   garden: 'M6.5 5h11A2.5 2.5 0 0 1 20 7.5v10a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-10A2.5 2.5 0 0 1 6.5 5z M4 10h16 M8.5 3v4 M15.5 3v4',
   profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6',

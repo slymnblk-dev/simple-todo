@@ -16,6 +16,8 @@ import { ToastHost } from './src/ui';
 import { C, ICON } from './src/theme';
 import Today from './src/screens/Today';
 import Win from './src/screens/Win';
+import Projects from './src/screens/Projects';
+import { FocusScreen, ProjectSheet, TaskSheet } from './src/screens/ProjectOverlays';
 import Habits from './src/screens/Habits';
 import Garden from './src/screens/Garden';
 import Profile from './src/screens/Profile';
@@ -58,17 +60,18 @@ function Main() {
     const iv = setInterval(checkDay, 30e3);
     return () => { sub.remove(); clearInterval(iv); };
   }, []);
-  useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [nav.tabVisit, nav.settings]);
-  // Habits tab switched off while on it
-  useEffect(() => { if ((!s.settings.habits && nav.tab === 'habits') || (!s.settings.garden && nav.tab === 'garden')) goTab('today'); }, [s.settings.habits, s.settings.garden]);
+  useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [nav.tabVisit, nav.settings, nav.picker]);
+  // a tab switched off while on it
+  useEffect(() => { if ((!s.settings.habits && nav.tab === 'habits') || (!s.settings.garden && nav.tab === 'garden') || (!s.settings.projects && nav.tab === 'projects')) goTab('today'); }, [s.settings.habits, s.settings.garden, s.settings.projects]);
 
-  const tabs = (['today', 'habits', 'garden', 'profile'] as Tab[]).filter((t) => (t === 'habits' ? s.settings.habits : t === 'garden' ? s.settings.garden : true));
+  const tabs = (['today', 'projects', 'habits', 'garden', 'profile'] as Tab[]).filter((t) => (t === 'today' || t === 'profile' ? true : s.settings[t]));
   const navH = 72 + ins.bottom;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingTop: 30 + ins.top, paddingHorizontal: 24, paddingBottom: 32 + navH }}>
         {nav.tab === 'today' && <Today height={height} />}
+        {nav.tab === 'projects' && <Projects height={height} />}
         {nav.tab === 'habits' && <Habits />}
         {nav.tab === 'garden' && <Garden height={height} />}
         {nav.tab === 'profile' && <Profile />}
@@ -95,6 +98,9 @@ function Main() {
       <HabitDetail />
       <HabitSheet />
       <Recap />
+      <TaskSheet />
+      <ProjectSheet />
+      <FocusScreen />
     </View>
   );
 }
