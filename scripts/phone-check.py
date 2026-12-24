@@ -60,7 +60,10 @@ def shot(name):
 
 def typing(name, buttons=()):
     """The keyboard is open: the field in use, and the named buttons, must be above it."""
-    time.sleep(1.0); k = kb_top(); shot(name)
+    for _ in range(12):  # the very first time, the keyboard needs a few seconds
+        time.sleep(1.0); k = kb_top()
+        if k: break
+    time.sleep(0.6); shot(name)
     if not k: ok(False, f'{name}: keyboard did not open'); return
     ns = nodes(); f = next((n for n in ns if n['f'] and 'EditText' in n['c']), None)
     ok(f and f['b'][3] <= k and f['b'][3] - f['b'][1] > 40, f'{name}: field visible above the keyboard {f and f["b"]} / {k}')
