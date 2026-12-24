@@ -155,10 +155,11 @@ def big_text():
 if __name__ == '__main__':
     subprocess.run(['adb', 'root']); time.sleep(4); subprocess.run(['adb', 'wait-for-device'])
     for c in ('wm size 1080x2340', 'wm density 450', 'settings put secure show_ime_with_hard_keyboard 1', 'settings put global auto_time 0', 'settings put secure stylus_handwriting_enabled 0',
+              'settings put global hide_error_dialogs 1',  # "Pixel Launcher isn't responding" would cover the app
               'cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural', 'settings put global window_animation_scale 0', 'settings put global transition_animation_scale 0'): sh(c)
     print(subprocess.run(['adb', 'install', '-r', sys.argv[1]], capture_output=True, text=True).stdout)
     sh('logcat -c'); start()
-    for f in (today, settings, backlog, win, projects, focus, habits, garden, big_text): section(f.__name__, f)
+    for f in sys.argv[2:] or 'today settings backlog win projects focus habits garden big_text'.split(): section(f, globals()[f])
     log = sh('logcat -d -s ReactNativeJS:W AndroidRuntime:E'); print('LOG', log[-3000:]); ok('FATAL' not in log, 'no crash')
     print(f'RESULT passed {passed}, failed {len(problems)}'); print('\n'.join('  - ' + p for p in problems))
     sys.exit(1 if problems else 0)

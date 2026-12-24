@@ -84,6 +84,9 @@ function Main() {
         {nav.tab === 'profile' && <Profile />}
       </ScrollView>
 
+      {/* what scrolls up stays out of the clock and battery icons */}
+      <View pointerEvents="none" style={[a.top, { height: ins.top }]} />
+
       {!typing && (
         <View importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} style={wide ? a.rail : [a.nav, roomy && a.navRoomy, { paddingBottom: 10 + ins.bottom }]}>
           {tabs.map((t) => {
@@ -119,6 +122,7 @@ const a = StyleSheet.create({
   page: { flexGrow: 1, width: '100%', alignSelf: 'center', maxWidth: 1500, paddingTop: 40, paddingBottom: 56, paddingLeft: SIDE, paddingRight: END },
   rail: { position: 'absolute', left: 0, top: 0, bottom: 0, width: RAIL, paddingVertical: 28, alignItems: 'center', gap: 14 },
   railBtn: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  top: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: C.bg },
   nav: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', justifyContent: 'space-around', paddingTop: 8, paddingHorizontal: 10, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line },
   navBtn: { flex: 1, height: 54, alignItems: 'center', justifyContent: 'center', gap: 7 },
   dot: { width: 5, height: 5, borderRadius: 99, backgroundColor: 'transparent' },
