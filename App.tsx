@@ -75,6 +75,9 @@ function Main() {
         {nav.tab === 'profile' && <Profile />}
       </ScrollView>
 
+      {/* what scrolls up stays out of the clock and battery icons */}
+      <View pointerEvents="none" style={[a.top, { height: ins.top }]} />
+
       {!typing && (
         <View importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} style={[a.nav, { paddingBottom: 10 + ins.bottom }]}>
           {tabs.map((t) => {
@@ -104,6 +107,7 @@ function Main() {
 }
 
 const a = StyleSheet.create({
+  top: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: C.bg },
   nav: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', justifyContent: 'space-around', paddingTop: 8, paddingHorizontal: 10, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line },
   navBtn: { flex: 1, height: 54, alignItems: 'center', justifyContent: 'center', gap: 7 },
   dot: { width: 5, height: 5, borderRadius: 99, backgroundColor: 'transparent' },
