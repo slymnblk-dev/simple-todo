@@ -2,14 +2,14 @@
   "expo": {
     "name": "Grow",
     "slug": "grow",
-    "version": "2.3.0",
+    "version": "2.3.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0E1611",
     "android": {
       "package": "com.simpletodo.app",
-      "versionCode": 8,
+      "versionCode": 9,
       "permissions": [
         "android.permission.USE_EXACT_ALARM"
       ],
@@ -17,7 +17,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#17261D"
       },
-      "softwareKeyboardLayoutMode": "pan",
+      "softwareKeyboardLayoutMode": "resize",
       "predictiveBackGestureEnabled": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",

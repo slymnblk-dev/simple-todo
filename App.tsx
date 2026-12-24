@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { AppState, BackHandler, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -12,7 +12,7 @@ import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
 import Svg, { Path } from 'react-native-svg';
 import { checkDay, loadState, useGrow } from './src/store';
 import { back, goTab, useNav, type Tab } from './src/nav';
-import { ToastHost } from './src/ui';
+import { ToastHost, useKeyboard, useReveal } from './src/ui';
 import { C, ICON } from './src/theme';
 import Today from './src/screens/Today';
 import Win from './src/screens/Win';
@@ -44,16 +44,13 @@ function Main() {
   const { height } = useWindowDimensions();
   const { s } = useGrow();
   const nav = useNav();
-  const [typing, setTyping] = useState(false);
-  const scroll = useRef<ScrollViewInstance>(null);
+  const kb = useKeyboard();
+  const scroll = useRef<ScrollViewInstance>(null), onScroll = useReveal(scroll, kb);
+  const covered = !!(nav.sheet || nav.detail || nav.task || nav.project); // a sheet is on top: screen readers skip what's behind
+  const typing = kb > 0 && !covered;
 
   // Android back button
   useEffect(() => { const sub = BackHandler.addEventListener('hardwareBackPress', back); return () => sub.remove(); }, []);
-  // hide the bottom bar while the keyboard is up
-  useEffect(() => {
-    const a = Keyboard.addListener('keyboardDidShow', () => setTyping(true)), b = Keyboard.addListener('keyboardDidHide', () => setTyping(false));
-    return () => { a.remove(); b.remove(); };
-  }, []);
   // new day at midnight, or when the app comes back
   useEffect(() => {
     const sub = AppState.addEventListener('change', (v) => { if (v === 'active') checkDay(); });
@@ -68,8 +65,9 @@ function Main() {
   const navH = 72 + ins.bottom;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: 30 + ins.top, paddingHorizontal: 24, paddingBottom: 32 + navH }}>
+      {/* ends above the keyboard; the bottom bar hides while you type */}
+      <ScrollView ref={scroll} onScroll={onScroll} scrollEventThrottle={16} style={{ flex: 1, marginBottom: typing ? kb : 0 }} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingTop: 30 + ins.top, paddingHorizontal: 24, paddingBottom: 32 + (typing ? 0 : navH) }}>
         {nav.tab === 'today' && <Today height={height} />}
         {nav.tab === 'projects' && <Projects height={height} />}
         {nav.tab === 'habits' && <Habits />}
@@ -78,7 +76,7 @@ function Main() {
       </ScrollView>
 
       {!typing && (
-        <View style={[a.nav, { paddingBottom: 10 + ins.bottom }]}>
+        <View importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} style={[a.nav, { paddingBottom: 10 + ins.bottom }]}>
           {tabs.map((t) => {
             const on = nav.tab === t;
             return (
@@ -93,7 +91,7 @@ function Main() {
         </View>
       )}
 
-      <ToastHost bottom={(typing ? 16 : navH) + 14} />
+      <ToastHost bottom={(kb || navH) + 14} />
       <Win open={nav.win} />
       <HabitDetail />
       <HabitSheet />

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, BackHandler, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { C, F, ICON } from './theme';
@@ -52,26 +52,75 @@ export function ToastHost({ bottom }: { bottom: number }) {
   );
 }
 
-/* ───────── Bottom sheet ───────── */
-export function Sheet({ open, onClose, children, tall, footer, overlay }: { open: boolean; onClose: () => void; children: React.ReactNode; tall?: boolean; footer?: React.ReactNode; overlay?: React.ReactNode }) {
+/* ───────── Keyboard ───────── */
+// How much of the screen's bottom the keyboard covers (0 = closed). The app draws edge to edge, so Android
+// doesn't move anything by itself: whatever holds a text field has to end above this.
+export function useKeyboard() {
   const ins = useSafeAreaInsets();
-  const y = useRef(new Animated.Value(600)).current;
-  const [shown, setShown] = useState(open);
+  const [h, setH] = useState(0);
   useEffect(() => {
-    if (open) { setShown(true); y.setValue(600); Animated.timing(y, { toValue: 0, duration: 380, easing: Easing.bezier(0.2, 0.9, 0.2, 1), useNativeDriver: true }).start(); }
-    else if (shown) { Keyboard.dismiss(); Animated.timing(y, { toValue: 700, duration: 220, useNativeDriver: true }).start(() => setShown(false)); }
+    const a = Keyboard.addListener('keyboardDidShow', (e) => setH(e.endCoordinates.height)), b = Keyboard.addListener('keyboardDidHide', () => setH(0));
+    return () => { a.remove(); b.remove(); };
+  }, []);
+  return h ? h + ins.bottom : 0; // the reported height leaves out the navigation bar
+}
+// Keeps the field you type in visible once the keyboard has taken its place
+export function useReveal(ref: React.RefObject<ScrollViewInstance | null>, kb: number) {
+  const y = useRef(0);
+  useEffect(() => {
+    if (!kb) return;
+    const t = setTimeout(() => {
+      const field = TextInput.State.currentlyFocusedInput(), box = ref.current?.getNativeScrollRef();
+      if (!field || !box) return;
+      field.measureInWindow((_x, fy, _w, fh) => box.measureInWindow((_bx, by, _bw, bh) => {
+        const over = fy + fh + 20 - (by + bh);
+        if (over > 0) ref.current?.scrollTo({ y: y.current + over, animated: true });
+      }));
+    }, 180);
+    return () => clearTimeout(t);
+  }, [kb]);
+  return (e: { nativeEvent: { contentOffset: { y: number } } }) => { y.current = e.nativeEvent.contentOffset.y; };
+}
+
+/* ───────── Bottom sheet ───────── */
+// Drawn inside the app's own window (not a Modal), so it can rise above the keyboard. Render it at the root, after the screens.
+export function Sheet({ open, onClose, children, tall, footer, overlay }: { open: boolean; onClose: () => void; children: React.ReactNode; tall?: boolean; footer?: React.ReactNode; overlay?: React.ReactNode }) {
+  const ins = useSafeAreaInsets(), kb = useKeyboard();
+  const y = useRef(new Animated.Value(600)).current, fade = useRef(new Animated.Value(0)).current, lift = useRef(new Animated.Value(0)).current;
+  const [shown, setShown] = useState(open);
+  const scroll = useRef<ScrollViewInstance>(null), onScroll = useReveal(scroll, shown ? kb : 0);
+  const closeRef = useRef(onClose); closeRef.current = onClose;
+  useEffect(() => {
+    if (open) {
+      setShown(true); y.setValue(600);
+      Animated.timing(y, { toValue: 0, duration: 380, easing: Easing.bezier(0.2, 0.9, 0.2, 1), useNativeDriver: true }).start();
+      Animated.timing(fade, { toValue: 1, duration: 220, useNativeDriver: true }).start();
+    } else if (shown) {
+      Keyboard.dismiss();
+      Animated.timing(fade, { toValue: 0, duration: 220, useNativeDriver: true }).start();
+      Animated.timing(y, { toValue: 700, duration: 220, useNativeDriver: true }).start(({ finished }) => { if (finished) setShown(false); });
+    }
+  }, [open]);
+  useEffect(() => { Animated.timing(lift, { toValue: kb, duration: 140, useNativeDriver: false }).start(); }, [kb]);
+  useEffect(() => {
+    if (!open) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { closeRef.current(); return true; });
+    return () => sub.remove();
   }, [open]);
   if (!shown) return null;
   return (
-    <Modal transparent visible statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={st.scrim} onPress={onClose} />
-      <Animated.View style={[st.sheet, tall && { height: '94%' }, { transform: [{ translateY: y }] }]}>
-        <View style={st.grip} />
-        <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: footer ? 12 : 24 + ins.bottom }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView>
-        {footer ? <View style={[st.footer, { paddingBottom: 14 + ins.bottom }]}>{footer}</View> : null}
+    <View style={[StyleSheet.absoluteFill, { zIndex: 20 }]} pointerEvents={open ? 'auto' : 'none'} accessibilityViewIsModal>
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}><Pressable style={st.scrim} onPress={onClose} accessibilityLabel="Close" /></Animated.View>
+      <Animated.View style={[st.sheetRoom, { paddingTop: ins.top + 12, paddingBottom: lift }]} pointerEvents="box-none">
+        <Animated.View style={[st.sheet, tall && { flex: 1 }, { transform: [{ translateY: y }] }]}>
+          <View style={st.grip} />
+          <ScrollView ref={scroll} onScroll={onScroll} scrollEventThrottle={16} style={{ flexGrow: tall ? 1 : 0, flexShrink: 1 }} contentContainerStyle={{ gap: 12, paddingBottom: footer ? 12 : 24 + ins.bottom }}
+            keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView>
+          {footer ? <View style={[st.footer, { paddingBottom: 14 + (kb ? 0 : ins.bottom) }]}>{footer}</View> : null}
+        </Animated.View>
       </Animated.View>
       {overlay}
-    </Modal>
+    </View>
   );
 }
 export function SheetHead({ title, onClose }: { title: string; onClose: () => void }) {
@@ -85,6 +134,7 @@ export function SheetHead({ title, onClose }: { title: string; onClose: () => vo
 
 /* ───────── Confirm ───────── */
 export function Confirm({ open, title, body, ok, onOk, onCancel }: { open: boolean; title: string; body: string; ok: string; onOk: () => void; onCancel: () => void }) {
+  useEffect(() => { if (open) Keyboard.dismiss(); }, [open]);
   if (!open) return null;
   return (
     <View style={StyleSheet.absoluteFill}>
@@ -150,7 +200,8 @@ export const st = StyleSheet.create({
   // sheets
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(8,14,10,0.5)' },
   center: { alignItems: 'center', justifyContent: 'center', padding: 24 },
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '92%', backgroundColor: C.sheet, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 10, paddingHorizontal: 20 },
+  sheetRoom: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
+  sheet: { flexShrink: 1, minHeight: 0, backgroundColor: C.sheet, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 10, paddingHorizontal: 20 },
   grip: { width: 40, height: 4, borderRadius: 99, backgroundColor: C.fieldLine, alignSelf: 'center', marginBottom: 12 },
   footer: { flexDirection: 'row', gap: 10, marginHorizontal: -20, paddingHorizontal: 20, paddingTop: 12, borderTopWidth: 1, borderTopColor: C.fieldLine, backgroundColor: C.sheet },
   sheetHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

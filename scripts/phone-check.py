@@ -1,0 +1,163 @@
+"""Uses the real app on an Android emulator like a person would: types with the keyboard open, taps, goes back.
+Fails when a field or a button hides behind the keyboard. Runs in .github/workflows/phone-check.yml."""
+import base64, io, re, subprocess, sys, time
+import xml.etree.ElementTree as ET
+from PIL import Image
+
+PKG = 'com.simpletodo.app'
+problems, passed = [], 0
+
+def sh(cmd, raw=False):
+    r = subprocess.run(['adb', 'shell', cmd] if not raw else ['adb', 'exec-out', cmd], capture_output=True, timeout=60)
+    return r.stdout if raw else r.stdout.decode(errors='replace')
+
+def nodes():
+    for _ in range(6):
+        sh('uiautomator dump /data/local/tmp/u.xml')
+        x = sh('cat /data/local/tmp/u.xml')
+        try:
+            out = []
+            for n in ET.fromstring(x[x.index('<?xml'):]).iter('node'):
+                b = list(map(int, re.findall(r'-?\d+', n.get('bounds'))))
+                if n.get('package') == PKG or 'permission' in n.get('package', ''):
+                    out.append({'t': n.get('text') or '', 'd': n.get('content-desc') or '', 'b': b, 'f': n.get('focused') == 'true', 'c': n.get('class', ''), 'k': n.get('clickable') == 'true'})
+            if out: return out
+        except (ValueError, ET.ParseError): pass
+        time.sleep(1)
+    return []
+
+def find(q, part=False, last=False):
+    hit = [n for n in nodes() if (q in n['t'] or q in n['d']) and part or n['t'] == q or n['d'] == q]
+    hit = [n for n in hit if n['b'][3] > n['b'][1] and n['b'][2] > n['b'][0]]
+    return (hit[-1] if last else hit[0]) if hit else None
+
+def ok(c, name):
+    global passed
+    if c: passed += 1
+    else: problems.append(name); print('FAIL', name, flush=True)
+
+def kb_top():
+    d = sh('dumpsys window displays')
+    m = re.search(r'type=ime[^\n]*?frame=\[\d+,(\d+)\]\[\d+,(\d+)\][^\n]*?visible=true', d)
+    return int(m[1]) if m and int(m[2]) > int(m[1]) else None
+
+def tap(q, part=False, last=False, wait=0.9, hold=False):
+    n = find(q, part, last)
+    if not n: ok(False, f'can’t find “{q}” to tap'); shot('missing-' + re.sub(r'\W+', '-', q)); return False
+    x, y = (n['b'][0] + n['b'][2]) // 2, (n['b'][1] + n['b'][3]) // 2
+    k = kb_top()
+    if k and y >= k: ok(False, f'“{q}” is behind the keyboard')
+    sh(f'input swipe {x} {y} {x} {y} 800' if hold else f'input tap {x} {y}'); time.sleep(wait); return True
+
+def write(text): sh("input text '%s'" % text.replace(' ', '%s')); time.sleep(0.8)
+def key(k): sh('input keyevent ' + k); time.sleep(0.9)
+def see(q, name=None, part=False): ok(find(q, part), name or f'shows “{q}”')
+
+def shot(name):
+    im = Image.open(io.BytesIO(sh('screencap -p', raw=True))).convert('RGB'); im.thumbnail((420, 940))
+    b = io.BytesIO(); im.save(b, 'JPEG', quality=62)
+    print(f'IMG {name} {base64.b64encode(b.getvalue()).decode()}', flush=True)
+
+def typing(name, buttons=()):
+    """The keyboard is open: the field in use, and the named buttons, must be above it."""
+    time.sleep(1.0); k = kb_top(); shot(name)
+    if not k: ok(False, f'{name}: keyboard did not open'); return
+    ns = nodes(); f = next((n for n in ns if n['f'] and 'EditText' in n['c']), None)
+    ok(f and f['b'][3] <= k and f['b'][3] - f['b'][1] > 40, f'{name}: field visible above the keyboard {f and f["b"]} / {k}')
+    for q in buttons:
+        n = next((n for n in ns if q in (n['t'], n['d'])), None)
+        ok(n and n['b'][3] <= k, f'{name}: “{q}” visible above the keyboard {n and n["b"]} / {k}')
+
+def field(i=0):
+    l = [n for n in nodes() if 'EditText' in n['c']]
+    if len(l) <= i: ok(False, f'field {i} missing'); return
+    b = l[i]['b']; sh(f'input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}'); time.sleep(0.9)
+
+def start():
+    sh(f'am force-stop {PKG}'); sh(f'monkey -p {PKG} -c android.intent.category.LAUNCHER 1'); time.sleep(5)
+
+def section(name, fn):
+    print('==', name, flush=True)
+    try: fn()
+    except Exception as e: ok(False, f'{name} crashed: {e!r}'); shot('crash-' + name)
+
+def today():
+    see('Name your three to plant today’s seed.'); shot('01-today')
+    field(2); typing('02-today-third-field'); write('Get outside for a walk')
+    key('KEYCODE_BACK'); field(0); typing('03-today-first-field'); write('Send five emails'); key('KEYCODE_ENTER'); typing('04-today-return-goes-to-second')
+    write('A rather long second priority that needs to wrap'); shot('05-today-long'); key('KEYCODE_BACK')
+    see('Today'); shot('06-today-filled')
+
+def settings():
+    tap('Profile'); shot('10-profile'); field(0); typing('11-name'); write('Suly'); key('KEYCODE_ENTER')
+    tap('Settings'); shot('12-settings')
+    for q in ('Projects tab', 'This week list', 'Habits tab', 'Garden tab', 'Backlog'): tap(q, last=True)
+    time.sleep(2.5); shot('13-settings-on'); tap('Morning plan', last=True, wait=2)
+    if find('Allow'): tap('Allow', wait=1.5)
+    shot('14-reminder'); see('07:00'); tap('Morning plan', last=True)
+    key('KEYCODE_BACK'); see('Milestones', 'back leaves Settings')
+
+def backlog():
+    tap('Backlog'); see('Something for later', 'backlog field')
+    field(0); typing('20-backlog-empty')
+    for i in range(1, 5): write(f'Backlog task number {i}'); key('KEYCODE_ENTER'); field(i)
+    typing('21-backlog-fifth'); write('The fifth one'); key('KEYCODE_ENTER'); shot('22-backlog-full'); key('KEYCODE_BACK')
+    if find('Backlog') and not find('Milestones'): key('KEYCODE_BACK')
+
+def win():
+    tap('Today')
+    for q in ('Send five emails', 'A rather long second priority that needs to wrap', 'Get outside for a walk'): tap('Mark done: ' + q)
+    time.sleep(3); see('Day won.'); shot('30-win'); tap('See your backlog', part=True, wait=1.5); shot('31-today-won')
+    tap('Mark backlog done: Backlog task number 1'); shot('32-fruit')
+
+def projects():
+    tap('Projects'); see('What are you working on?'); shot('40-first'); field(0); typing('41-first-typing', ['Create project']); write('Langobear'); tap('Create project', wait=1.5)
+    shot('42-project'); tap('Add a task'); typing('43-new-task', ['Add task', 'Today', 'Later', 'This week', '45']); write('Set up the contact form'); tap('45', wait=0.5); shot('44-new-task-typed'); tap('Add task', wait=1.5)
+    see('0 of 1 today'); see('Set up the contact form')
+    tap('Add a task'); time.sleep(0.8); write('Ask for feedback and then fix the things that came up'); key('KEYCODE_ENTER'); see('0 of 2 today', 'return key adds the task'); shot('45-two')
+    tap('Add a task'); time.sleep(1); key('KEYCODE_BACK'); see('Add task', 'first back closes only the keyboard'); key('KEYCODE_BACK'); ok(not find('Add task'), 'second back closes the sheet')
+    tap('Edit: Set up the contact form'); shot('46-edit'); field(0); typing('47-edit-typing', ['Save', 'Delete']); key('KEYCODE_BACK'); tap('Delete', wait=1.2); shot('48-deleted'); tap('Undo'); see('Set up the contact form', 'undo')
+    tap('Mark done: Set up the contact form', wait=1.5); see('1 of 2 today'); shot('49-half')
+    tap('This week'); shot('50-week'); tap('Later'); shot('51-later'); tap('Today', last=True)
+    if not find('Langobear', part=True): tap('Projects')
+    tap('Switch project', part=True); shot('52-picker'); tap('New project'); typing('53-new-project', ['Create project']); write('Redesign the company website'); tap('Create project', wait=1.5); shot('54-long-name')
+    tap('Switch project', part=True); tap('Redesign', part=True, hold=True, wait=1.5); typing('55-rename', ['Save', 'Delete']); tap('Delete', wait=1); shot('56-confirm'); tap('Delete', last=True, wait=1.5); shot('57-project-deleted')
+
+def focus():
+    tap('Projects'); see('Langobear', part=True)
+    if not find('1 of 2 today'): tap('Langobear', part=True)
+    tap('Focus on', part=True, wait=2)
+    if find('Allow'): tap('Allow', wait=1.5)
+    see('min left', part=True); shot('60-focus'); time.sleep(1)
+    al = sh('dumpsys alarm'); ok(re.search(PKG + r'[\s\S]{0,900}?Alarm clock', al) or 'grow-focus' in al or PKG in al, 'an alarm is set for the end of Focus')
+    now = int(sh('date +%s')); sh(f'date @{now + 26 * 60}'); time.sleep(8); shot('61-focus-up'); see('Time’s up. Finish when you’re ready.')
+    ok('Finish when you' in sh('dumpsys notification --noredact'), '“Time’s up” notification shown')
+    start(); see('Time’s up. Finish when you’re ready.', 'Focus is still there after a restart'); tap('Done', wait=3.5); tap('Projects'); see('2 of 2 · done for today'); shot('62-all-done')
+
+def habits():
+    tap('Habits'); shot('70-habits-empty'); tap('Add a habit'); typing('71-new-habit', ['Add habit']); write('Drink eight glasses of water'); shot('72-habit-typed')
+    field(1); typing('73-count', ['Add habit']); write('8'); tap('Times a week'); shot('74-weekly'); tap('Every day'); tap('Add habit', wait=1.5); shot('75-habit')
+    tap('Drink eight glasses of water, today'); shot('76-logged'); tap('Drink eight glasses of water', wait=1.5); shot('77-detail'); tap('Edit habit', wait=1.5); typing('78-edit-over-detail', ['Save changes', 'Delete'])
+    key('KEYCODE_BACK'); tap('Delete', wait=1); shot('79-confirm'); key('KEYCODE_BACK'); see('Save changes', 'back closes only the question'); key('KEYCODE_BACK'); ok(not find('Save changes') and find('Edit habit'), 'back closes only the edit sheet'); key('KEYCODE_BACK'); ok(not find('Edit habit'), 'back closes the detail')
+    for i in range(2, 6): tap('Add a habit', wait=1.2); write(f'Habit number {i}'); key('KEYCODE_ENTER')
+    time.sleep(1); shot('80-five-habits')
+
+def garden(): tap('Garden'); shot('85-garden'); tap('Profile'); shot('86-profile')
+
+def big_text():
+    sh('settings put system font_scale 1.3'); start(); shot('90-big-today')
+    for t, n in (('Projects', '91'), ('Habits', '92'), ('Garden', '93'), ('Profile', '94')): tap(t); shot(f'{n}-big-{t.lower()}')
+    tap('Settings'); shot('95-big-settings'); tap('Projects', last=True)
+    if find('Settings') and find('Reminders'): sh('input keyevent KEYCODE_BACK'); tap('Projects')
+    tap('Add a task'); typing('96-big-new-task', ['Add task']); sh('settings put system font_scale 1.0')
+
+if __name__ == '__main__':
+    subprocess.run(['adb', 'root']); time.sleep(4); subprocess.run(['adb', 'wait-for-device'])
+    for c in ('wm size 1080x2340', 'wm density 450', 'settings put secure show_ime_with_hard_keyboard 1', 'settings put global auto_time 0', 'settings put secure stylus_handwriting_enabled 0',
+              'cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural', 'settings put global window_animation_scale 0', 'settings put global transition_animation_scale 0'): sh(c)
+    print(subprocess.run(['adb', 'install', '-r', sys.argv[1]], capture_output=True, text=True).stdout)
+    sh('logcat -c'); start()
+    for f in (today, settings, backlog, win, projects, focus, habits, garden, big_text): section(f.__name__, f)
+    log = sh('logcat -d -s ReactNativeJS:W AndroidRuntime:E'); print('LOG', log[-3000:]); ok('FATAL' not in log, 'no crash')
+    print(f'RESULT passed {passed}, failed {len(problems)}'); print('\n'.join('  - ' + p for p in problems))
+    sys.exit(1 if problems else 0)
