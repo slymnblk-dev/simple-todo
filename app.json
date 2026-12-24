@@ -29,6 +29,12 @@
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ]
     },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "Grow",
+      "favicon": "./assets/icon.png"
+    },
     "plugins": [
       "expo-font",
       [

@@ -29,3 +29,6 @@ npm-debug.*
 *.pem
 .env*.local
 *.tsbuildinfo
+
+# the built web app
+/web/

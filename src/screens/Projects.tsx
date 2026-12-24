@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import { countLetters, current, cutAfter, filledLetters, headLine, progress, tasksIn, type PList, type PTask } from '../projectLogic';
+import { countLetters, current, cutAfter, filledLetters, headLine, progress, tasksIn, type PList, type Project, type PTask } from '../projectLogic';
 import { useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { openProject, saveProject, startFocus, toggleTask } from '../projects';
 import { tap } from '../feedback';
 import { Check, Ico, once, oneLine, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
+import { END, RAIL, SIDE, useHover, useWide, WEB } from '../wide';
 
 /* A name whose letters turn green one after another. share = null: plain. */
 export function FillName({ text, share, size, lines, start }: { text: string; share: number | null; size: number; lines?: number; start?: number }) {
@@ -21,7 +22,7 @@ export function FillName({ text, share, size, lines, start }: { text: string; sh
   }, [n, goal, text]);
   const [head, rest] = cutAfter(text, n);
   // room below for letters like g and p, so Android never cuts them
-  const box = { fontSize: size, lineHeight: Math.round(size * 1.08), letterSpacing: -size * 0.04, paddingBottom: Math.round(size * 0.16), marginBottom: -Math.round(size * 0.16) };
+  const box = { fontSize: size, lineHeight: Math.round(size * 1.08), letterSpacing: -size * 0.04, paddingBottom: Math.round(size * 0.16), marginBottom: -Math.round(size * 0.16), ...(WEB ? { paddingRight: Math.round(size * 0.05) } : null) }; // web: the tight spacing would clip the last letter
   return (
     <Text allowFontScaling={false} numberOfLines={lines} style={[j.fill, box]}>
       {share === null ? text : <><Text style={{ color: C.green }}>{head}</Text><Text style={{ color: C.unfilled }}>{rest}</Text></>}
@@ -30,12 +31,12 @@ export function FillName({ text, share, size, lines, start }: { text: string; sh
 }
 
 // The project's name as big as fits on one line; long names go smaller and wrap
-const BIG = 84, SMALL = 46;
 function BigName({ text, share }: { text: string; share: number | null }) {
-  const { width } = useWindowDimensions();
+  const { width } = useWindowDimensions(), wide = useWide();
   const [w, setW] = useState(0);
-  const room = width - 48 - 32;
-  const fit = w ? Math.floor(Math.min(BIG, (BIG * room) / (w + 2))) : 0, size = Math.max(SMALL, fit);
+  const BIG = wide ? 236 : 84, SMALL = wide ? 96 : 46;
+  const room = wide ? Math.min(width - RAIL, 1500) - SIDE - END - 50 : width - 48 - 32;
+  const fit = w ? Math.floor(Math.min(BIG, (BIG * room) / (w + 2 + (wide ? BIG * 0.05 : 0)))) : 0, size = Math.max(SMALL, fit);
   return (
     <View style={{ flexShrink: 1, minWidth: 0 }}>
       <View style={j.measure} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
@@ -48,7 +49,7 @@ function BigName({ text, share }: { text: string; share: number | null }) {
 
 export default function Projects({ height }: { height: number }) {
   const { s } = useGrow();
-  const { picker, plist } = useNav();
+  const { picker, plist } = useNav(), wide = useWide();
   const p = current(s.projects), week = s.settings.week;
   if (!p) return <FirstProject height={height} />;
   if (picker) return <Picker />;
@@ -63,10 +64,10 @@ export default function Projects({ height }: { height: number }) {
         <Text style={j.sub}>{headLine(p, list, week)}</Text>
         <Pressable style={j.icon} onPress={() => setNav({ task: { id: null } })} accessibilityLabel="Add a task"><Ico d={ICON.plus} size={24} /></Pressable>
       </View>
-      <View style={[j.nameBox, { minHeight: height < 700 ? 120 : 150 }]}>
+      <View style={[j.nameBox, { minHeight: height < 700 ? 120 : 150 }, wide && { minHeight: 0, marginTop: 20, marginBottom: 30 }]}>
         <Pressable style={j.nameRow} onPress={() => setNav({ picker: true })} accessibilityRole="button" accessibilityLabel={`${p.name}, ${headLine(p, 'today', week)}. Switch project`}>
           <BigName key={p.id} text={p.name} share={list === 'today' ? (total ? done / total : 0) : null} />
-          <View style={{ marginBottom: 12 }}><Ico d={ICON.down} size={20} color={C.mut} w={2.2} /></View>
+          <View style={{ marginBottom: wide ? 36 : 12 }}><Ico d={ICON.down} size={wide ? 28 : 20} color={C.mut} w={2.2} /></View>
         </Pressable>
       </View>
       <View style={j.tabs} accessibilityRole="tablist">
@@ -76,8 +77,8 @@ export default function Projects({ height }: { height: number }) {
           </Pressable>
         ))}
       </View>
-      {tasks.map((t) => <TaskRow key={t.id} t={t} next={t === next} onFocus={() => startFocus(p.id, t.id)} />)}
-      {!s.ui.swiped && tasks.some((t) => !t.doneOn) ? <Text style={[j.hint, { marginTop: 14 }]}>Swipe a task right to focus</Text> : null}
+      <View style={wide && { maxWidth: 620 }}>{tasks.map((t) => <TaskRow key={t.id} t={t} next={t === next} onFocus={() => startFocus(p.id, t.id)} />)}</View>
+      {!wide && !s.ui.swiped && tasks.some((t) => !t.doneOn) ? <Text style={[j.hint, { marginTop: 14 }]}>Swipe a task right to focus</Text> : null}
       {!tasks.length ? (
         <Pressable style={j.empty} onPress={() => setNav({ task: { id: null } })} accessibilityRole="button">
           <View style={j.ring} />
@@ -91,7 +92,7 @@ export default function Projects({ height }: { height: number }) {
 // Swipe an open task to the right: "Focus" shows behind it and turns green once letting go will start it
 const PULL = 84;
 function TaskRow({ t, next, onFocus }: { t: PTask; next: boolean; onFocus: () => void }) {
-  const done = !!t.doneOn;
+  const done = !!t.doneOn, wide = useWide(), [hover, hoverProps] = useHover();
   const x = useRef(new Animated.Value(0)).current, [armed, setArmed] = useState(false);
   const now = useRef({ done, onFocus, armed: false }); now.current.done = done; now.current.onFocus = onFocus;
   const dragged = useRef(false), press = (fn: () => void) => () => { if (!dragged.current) fn(); }; // a swipe is never also a tap
@@ -114,7 +115,8 @@ function TaskRow({ t, next, onFocus }: { t: PTask; next: boolean; onFocus: () =>
     onPanResponderTerminate: () => { dragged.current = false; now.current.armed = false; setArmed(false); Animated.spring(x, { toValue: 0, bounciness: 0, useNativeDriver: false }).start(); },
   })).current;
   return (
-    <View {...pan.panHandlers}>
+    // phone: swipe right · desktop: point at the task and "Focus" shows on its right
+    <View {...(wide ? hoverProps : pan.panHandlers)} style={wide && [j.wRow, hover && { backgroundColor: C.sheet }]}>
     <Animated.View style={[j.behind, { opacity: x.interpolate({ inputRange: [48, PULL], outputRange: [0, 1], extrapolate: 'clamp' }) }]} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
       <Text style={[j.focusT, armed && { color: C.green }]}>Focus</Text>
     </Animated.View>
@@ -126,14 +128,25 @@ function TaskRow({ t, next, onFocus }: { t: PTask; next: boolean; onFocus: () =>
         accessibilityActions={done ? [] : [{ name: 'focus', label: 'Focus' }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'focus') onFocus(); }}>
         <Text style={[j.task, done && { color: C.mut }]}>{t.t}</Text>
       </Pressable>
+      {wide && !done ? <HoverBtn shown={hover} label="Focus" name={`Focus on ${t.t}`} onPress={onFocus} color={C.green} /> : null}
     </Animated.View>
     </View>
   );
 }
 
+// Shows while the mouse is over its row, or when reached with the Tab key
+function HoverBtn({ shown, label, name, onPress, color }: { shown: boolean; label: string; name: string; onPress: () => void; color: string }) {
+  const [foc, setFoc] = useState(false);
+  return (
+    <Pressable onPress={onPress} onFocus={() => setFoc(true)} onBlur={() => setFoc(false)} accessibilityRole="button" accessibilityLabel={name} style={[j.hoverBtn, { opacity: shown || foc ? 1 : 0 }]}>
+      <Text style={[j.focusT, { color }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 // Tap the name to get here
 function Picker() {
-  const { s } = useGrow();
+  const { s } = useGrow(), wide = useWide();
   return (
     <View>
       <View style={[j.top, { marginTop: 0 }]}>
@@ -141,7 +154,7 @@ function Picker() {
         <Pressable style={j.icon} onPress={() => setNav({ project: { id: null } })} accessibilityLabel="New project"><Ico d={ICON.plus} size={24} /></Pressable>
       </View>
       <View style={{ marginTop: 30 }}>
-        {s.projects.items.map((p) => {
+        {wide ? s.projects.items.map((p) => <WideProject key={p.id} p={p} />) : s.projects.items.map((p) => {
           const { done, total } = progress(p);
           return (
             <Pressable key={p.id} style={({ pressed }) => [j.pRow, pressed && { opacity: 0.6 }]} onPress={() => openProject(p.id)} onLongPress={() => setNav({ project: { id: p.id } })}
@@ -152,17 +165,30 @@ function Picker() {
           );
         })}
       </View>
-      <Text style={j.hint}>Hold a project to rename or delete it</Text>
+      {wide ? null : <Text style={j.hint}>Hold a project to rename or delete it</Text>}
+    </View>
+  );
+}
+
+function WideProject({ p }: { p: Project }) {
+  const { done, total } = progress(p), [hover, hoverProps] = useHover();
+  return (
+    <View {...hoverProps} style={[j.wProject, hover && { backgroundColor: C.sheet }]}>
+      <Pressable style={j.wOpen} onPress={() => openProject(p.id)} accessibilityRole="button" accessibilityLabel={`${p.name}, ${total ? `${done} of ${total}` : 'nothing today'}`}>
+        <View style={{ flex: 1, minWidth: 0 }}><FillName text={p.name} share={total ? done / total : 0} size={76} /></View>
+      </Pressable>
+      <HoverBtn shown={hover} label="Edit" name={`Edit project ${p.name}`} onPress={() => setNav({ project: { id: p.id } })} color={C.ink} />
+      <Text style={[j.sub, { fontSize: 16 }]}>{total ? `${done} of ${total}` : 'Nothing today'}</Text>
     </View>
   );
 }
 
 function FirstProject({ height }: { height: number }) {
   const [name, setName] = useState('');
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(''), wide = useWide();
   const save = () => setErr(saveProject(null, name) || '');
   return (
-    <View style={{ paddingTop: Math.max(40, height * 0.22) }}>
+    <View style={[{ paddingTop: Math.max(40, height * 0.22) }, wide && { width: 520, alignSelf: 'center' }]}>
       <Text style={[j.sub, { fontSize: 15 }]}>What are you working on?</Text>
       <TextInput value={name} onChangeText={(v) => { setName(oneLine(v)); setErr(''); }} {...WRAP} submitBehavior="submit" onSubmitEditing={once(save)} maxLength={40}
         placeholder="Name it" placeholderTextColor={C.unfilled} style={j.first} accessibilityLabel="Project name" />
@@ -195,6 +221,10 @@ const j = StyleSheet.create({
   task: { fontFamily: F.body, fontSize: 17.5, lineHeight: 23, color: C.ink },
   behind: { ...StyleSheet.absoluteFill, justifyContent: 'center' },
   focusT: { fontFamily: F.semi, fontSize: 16, color: C.mut },
+  wRow: { borderRadius: 16, marginHorizontal: -14, paddingHorizontal: 14 },
+  hoverBtn: { height: 44, paddingHorizontal: 12, justifyContent: 'center' },
+  wProject: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 116, borderRadius: 24, marginHorizontal: -24, paddingHorizontal: 24, paddingVertical: 10 },
+  wOpen: { flex: 1, minWidth: 0, minHeight: 96, flexDirection: 'row', alignItems: 'center' },
   empty: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60 },
   pRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, minHeight: 74, paddingVertical: 10 },
   hint: { marginTop: 26, fontFamily: F.body, fontSize: 13, color: C.mut },

@@ -5,6 +5,7 @@ import { useGrow } from '../store';
 import { useNav } from '../nav';
 import { Bar, Ico, toast } from '../ui';
 import { C, F, ICON } from '../theme';
+import { useWide } from '../wide';
 
 const clamp = (lo: number, v: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -15,26 +16,17 @@ export default function Garden({ height }: { height: number }) {
   const [sel, setSel] = useState(today);
   useEffect(() => { setMonth(firstOfMonth(today)); setSel(today); }, [today, tabVisit]);
   const g = gardenInfo(s, today), m = monthGrid(s, month, today);
-  const rowGap = clamp(10, (height - 700) / 5, 26);
+  const wide = useWide();
+  const rowGap = wide ? 14 : clamp(10, (height - 700) / 5, 26);
 
-  return (
-    <View style={{ gap: 18 }}>
-      <View style={{ gap: 6 }}>
+  const head = (
+    <View style={{ gap: 6 }}>
         <Text style={g_.title}>Garden</Text>
         <Text style={g_.sub}>{g.sub}</Text>
       </View>
-      <View style={{ gap: 18, marginTop: 6 }}>
-        <View style={g_.streakRow}>
-          <Text style={g_.big}>{g.cur}</Text>
-          <View style={{ gap: 3, paddingBottom: 2, flex: 1 }}>
-            <Text style={g_.unit}>day streak</Text>
-            <Text style={g_.streakSub}>{g.streakSub}</Text>
-          </View>
-        </View>
-        <Bar pct={g.bar} />
-      </View>
-
-      <View style={{ marginTop: 14 }}>
+  );
+  const calendar = (
+    <View style={wide ? { flex: 1, maxWidth: 620 } : { marginTop: 14 }}>
         <View style={g_.mHead}>
           <Text style={g_.mName}>{fmtMonthYear(month)}</Text>
           <Text style={g_.mStat}>{m.stat}</Text>
@@ -48,8 +40,8 @@ export default function Garden({ height }: { height: number }) {
               {c ? (
                 <Pressable disabled={c.kind === 'future'} onPress={() => { setSel(c.key); toast(daySummary(s, c.key, today)); }}
                   accessibilityLabel={`${c.key}: ${c.n === 3 ? 'day won' : c.n + ' of 3'}`}
-                  style={[g_.day, c.n === 3 && g_.won, (c.n === 1 || c.n === 2) && g_.part, c.kind !== 'future' && !c.n && !c.before && !c.today && g_.miss, c.before && { opacity: 0.5 }, c.key === sel && g_.sel]}>
-                  <Text style={[g_.dayT, c.kind === 'future' && { color: C.faint }, (c.n === 1 || c.n === 2) && { color: C.ink }, c.today && g_.todayT, c.n === 3 && g_.wonT]}>{c.date}</Text>
+                  style={[g_.day, wide && g_.dayWide, c.n === 3 && g_.won, (c.n === 1 || c.n === 2) && g_.part, c.kind !== 'future' && !c.n && !c.before && !c.today && g_.miss, c.before && { opacity: 0.5 }, c.key === sel && g_.sel]}>
+                  <Text style={[g_.dayT, wide && { fontSize: 18 }, c.kind === 'future' && { color: C.faint }, (c.n === 1 || c.n === 2) && { color: C.ink }, c.today && g_.todayT, c.n === 3 && g_.wonT]}>{c.date}</Text>
                   {c.bonus ? <View style={g_.bb}><Text style={g_.bbT}>{c.bonus}</Text></View> : null}
                 </Pressable>
               ) : null}
@@ -57,11 +49,44 @@ export default function Garden({ height }: { height: number }) {
           ))}
         </View>
       </View>
+  );
+  // desktop: a big streak next to the month
+  if (wide) return (
+    <View style={{ flex: 1 }}>
+      {head}
+      <View style={g_.wide}>
+        <View style={{ width: 320 }}>
+          <Text style={g_.huge}>{g.cur}</Text>
+          <Text style={[g_.unit, { fontFamily: F.semi, fontSize: 24, marginTop: 26 }]}>day streak</Text>
+          <Text style={[g_.streakSub, { fontSize: 16, marginTop: 6, marginBottom: 26 }]}>{g.streakSub}</Text>
+          <Bar pct={g.bar} h={7} />
+        </View>
+        {calendar}
+      </View>
+    </View>
+  );
+  return (
+    <View style={{ gap: 18 }}>
+      {head}
+      <View style={{ gap: 18, marginTop: 6 }}>
+        <View style={g_.streakRow}>
+          <Text style={g_.big}>{g.cur}</Text>
+          <View style={{ gap: 3, paddingBottom: 2, flex: 1 }}>
+            <Text style={g_.unit}>day streak</Text>
+            <Text style={g_.streakSub}>{g.streakSub}</Text>
+          </View>
+        </View>
+        <Bar pct={g.bar} />
+      </View>
+      {calendar}
     </View>
   );
 }
 
 const g_ = StyleSheet.create({
+  wide: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 80, paddingTop: 24 },
+  huge: { fontFamily: F.display, fontSize: 220, lineHeight: 200, letterSpacing: -11, color: C.ink },
+  dayWide: { width: 60, height: 60, borderRadius: 30 },
   title: { fontFamily: F.display, fontSize: 34, lineHeight: 36, letterSpacing: -1.2, color: C.ink },
   sub: { fontFamily: F.body, fontSize: 14, color: C.mut },
   streakRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 14 },

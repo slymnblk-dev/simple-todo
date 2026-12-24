@@ -8,6 +8,7 @@ import { play, tap, type Sound } from '../feedback';
 import { Plant, type FruitState } from '../Plant';
 import { Check, hideToast, Ico, once, oneLine, toast, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
+import { useWide } from '../wide';
 
 const clamp = (lo: number, v: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const LABEL = ['First', 'Second', 'Third'];
@@ -26,7 +27,7 @@ export default function Today({ height }: { height: number }) {
   const refs = useRef<(TextInputInstance | null)[]>([]);
   const addRef = useRef<TextInputInstance | null>(null);
   const winT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const first = firstUsedKey(s) || today;
+  const first = firstUsedKey(s) || today, wide = useWide();
 
   // spacing shrinks on shorter screens
   const gapTop = clamp(4, (height - 700) / 3, 32), rowPad = clamp(13, (height - 560) / 13, 21);
@@ -70,25 +71,27 @@ export default function Today({ height }: { height: number }) {
 
   const fruits: FruitState[] = [0, 1, 2, 3, 4].map((i) => (!active || !list[i] ? 'none' : list[i].doneOn ? 'on' : 'none'));
 
-  return (
-    <View style={{ gap: 18 }}>
-      <View style={{ gap: 6 }}>
-        <Text style={t.title}>{fmtWeekday(today)}</Text>
-        <Text style={t.sub}>{`${fmtShort(today)} · Day ${daysBetween(first, today) + 1}`}</Text>
-      </View>
-
-      <View style={t.plantRow}>
-        <Plant leaves={n} fruits={fruits} width={active ? 122 : 140} />
-        <View style={t.scoreCol}>
-          <Animated.View style={{ flexDirection: 'row', alignItems: 'baseline', opacity: bump, transform: [{ translateY: bump.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}>
-            <Text style={t.count}>{n}</Text>
-            <Text style={t.of}> of 3</Text>
-          </Animated.View>
-          {active && b > 0 ? <View style={t.chip}><Text style={t.chipText}>{`+${b} backlog`}</Text></View> : null}
-          <Text style={t.status}>{statusText(day, active ? list.length : 0)}</Text>
-        </View>
-      </View>
-
+  const head = (
+    <View style={{ gap: 6 }}>
+    <Text style={t.title}>{fmtWeekday(today)}</Text>
+    <Text style={t.sub}>{`${fmtShort(today)} · Day ${daysBetween(first, today) + 1}`}</Text>
+  </View>
+  );
+  const score = (
+    <View style={[t.plantRow, wide && { gap: 44, paddingTop: 0 }]}>
+    <Plant leaves={n} fruits={fruits} width={wide ? 230 : active ? 122 : 140} />
+    <View style={[t.scoreCol, wide && { flex: 0, flexBasis: 'auto', width: 190 }]}>
+      <Animated.View style={{ flexDirection: 'row', alignItems: 'baseline', opacity: bump, transform: [{ translateY: bump.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}>
+        <Text style={t.count}>{n}</Text>
+        <Text style={t.of}> of 3</Text>
+      </Animated.View>
+      {active && b > 0 ? <View style={t.chip}><Text style={t.chipText}>{`+${b} backlog`}</Text></View> : null}
+      <Text style={t.status}>{statusText(day, active ? list.length : 0)}</Text>
+    </View>
+  </View>
+  );
+  const tasks = (
+    <>
       {active ? (
         <Pressable style={t.summary} onPress={() => setShowThree((v) => !v)} accessibilityState={{ expanded: showThree }}>
           <View style={t.dsCheck}><Check size={14} /></View>
@@ -100,11 +103,11 @@ export default function Today({ height }: { height: number }) {
       ) : null}
 
       {!active || showThree ? (
-        <View style={{ marginTop: active ? 8 : gapTop }}>
+        <View style={{ marginTop: active ? 8 : wide ? 0 : gapTop }}>
           {day.items.map((x, i) => {
             const empty = !x.t.trim(), done = x.d && !empty, isNext = i === nextIdx;
             return (
-              <View key={i} style={[t.row, { paddingVertical: rowPad }, i > 0 && t.sep]}>
+              <View key={i} style={[t.row, { paddingVertical: wide ? 22 : rowPad }, i > 0 && t.sep]}>
                 <Pressable onPress={() => toggle(i)} disabled={empty} hitSlop={4} style={t.check}
                   accessibilityRole="checkbox" accessibilityState={{ checked: done, disabled: empty }} accessibilityLabel={(done ? 'Mark not done: ' : 'Mark done: ') + (x.t || 'empty priority')}>
                   <View style={[t.ring, isNext && t.ringNext, done && t.ringDone]}>{done ? <Check size={17} /> : null}</View>
@@ -113,7 +116,7 @@ export default function Today({ height }: { height: number }) {
                   <Text style={t.label}>{LABEL[i] + (isNext ? ' · up next' : '')}</Text>
                   <TextInput ref={(r) => { refs.current[i] = r; }} value={x.t} onChangeText={(v) => setText(i, oneLine(v))} onBlur={() => tidy(i)}
                     {...WRAP} onSubmitEditing={() => next(i)} submitBehavior="submit" maxLength={60} placeholder={PH[i]} placeholderTextColor={C.placeholder}
-                    style={[t.input, done && { color: C.mut }]} accessibilityLabel={`Priority ${i + 1}`} />
+                    style={[t.input, wide && { fontSize: 20 }, done && { color: C.mut }]} accessibilityLabel={`Priority ${i + 1}`} />
                 </View>
               </View>
             );
@@ -152,11 +155,29 @@ export default function Today({ height }: { height: number }) {
           </View>
         </View>
       ) : null}
+    </>
+  );
+  // desktop: the plant on one side, your three on the other
+  if (wide) return (
+    <View style={{ flex: 1 }}>
+      {head}
+      <View style={t.wide}>
+        {score}
+        <View style={{ flex: 1, maxWidth: 430, gap: 14 }}>{tasks}</View>
+      </View>
+    </View>
+  );
+  return (
+    <View style={{ gap: 18 }}>
+      {head}
+      {score}
+      {tasks}
     </View>
   );
 }
 
 const t = StyleSheet.create({
+  wide: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 90, paddingBottom: 30 },
   title: { fontFamily: F.display, fontSize: 34, lineHeight: 36, letterSpacing: -1.2, color: C.ink },
   sub: { fontFamily: F.body, fontSize: 14, color: C.mut },
   plantRow: { flexDirection: 'row', alignItems: 'center', gap: 20, paddingTop: 8, paddingBottom: 4 },
