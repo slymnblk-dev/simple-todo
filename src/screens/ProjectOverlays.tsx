@@ -5,7 +5,7 @@ import { current, focusShare, focusTask, MINUTES, minutesLeft, nextOpen, shownLi
 import { useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { deleteProject, deleteTask, finishFocusTask, nextFocus, pauseFocus, saveProject, saveTask, stopFocus } from '../projects';
-import { Confirm, Ico, oneLine, Seg, Sheet, SheetHead, WRAP } from '../ui';
+import { Confirm, Ico, once, oneLine, Seg, Sheet, SheetHead, WRAP } from '../ui';
 import { FillName } from './Projects';
 import { C, F, ICON } from '../theme';
 
@@ -38,13 +38,13 @@ export function TaskSheet() {
     <Sheet open={!!task} onClose={close} footer={
       <>
         {isEdit ? <Pressable style={o.delete} onPress={() => { const id = task!.id!; close(); deleteTask(id); }}><Text style={o.deleteT}>Delete</Text></Pressable> : null}
-        <Pressable style={o.save} onPress={save}><Text style={o.saveT}>{isEdit ? 'Save' : 'Add task'}</Text></Pressable>
+        <Pressable style={o.save} onPress={once(save)}><Text style={o.saveT}>{isEdit ? 'Save' : 'Add task'}</Text></Pressable>
       </>
     }>
       <SheetHead title={isEdit ? 'Edit task' : 'New task'} onClose={close} />
       <View style={o.field}>
         <Text style={o.label}>Task</Text>
-        <TextInput ref={ref} value={t} onChangeText={(v) => { setT(oneLine(v)); setErr(''); }} {...WRAP} submitBehavior="submit" onSubmitEditing={save} maxLength={80}
+        <TextInput ref={ref} value={t} onChangeText={(v) => { setT(oneLine(v)); setErr(''); }} {...WRAP} submitBehavior="submit" onSubmitEditing={once(save)} maxLength={80}
           placeholder="What needs doing?" placeholderTextColor={C.placeholder} style={o.input} accessibilityLabel="Task" />
         {err ? <Text style={o.err}>{err}</Text> : null}
       </View>
@@ -73,19 +73,19 @@ export function ProjectSheet() {
   const save = () => { const e = saveProject(project?.id || null, name); if (e) setErr(e); else close(); };
   const n = editing?.tasks.length || 0;
   return (
-    <Sheet open={!!project} onClose={ask ? () => setAsk(false) : close} overlay={
+    <Sheet open={!!project} asking={ask} onClose={ask ? () => setAsk(false) : close} overlay={
       <Confirm open={ask} title="Delete this project?" body={n ? `Its ${n === 1 ? 'task goes' : `${n} tasks go`} with it.` : 'It has no tasks.'} ok="Delete" onCancel={() => setAsk(false)}
         onOk={() => { const id = project?.id; setAsk(false); close(); if (id) deleteProject(id); }} />
     } footer={
       <>
         {project?.id ? <Pressable style={o.delete} onPress={() => setAsk(true)}><Text style={o.deleteT}>Delete</Text></Pressable> : null}
-        <Pressable style={o.save} onPress={save}><Text style={o.saveT}>{project?.id ? 'Save' : 'Create project'}</Text></Pressable>
+        <Pressable style={o.save} onPress={once(save)}><Text style={o.saveT}>{project?.id ? 'Save' : 'Create project'}</Text></Pressable>
       </>
     }>
       <SheetHead title={project?.id ? 'Edit project' : 'New project'} onClose={close} />
       <View style={o.field}>
         <Text style={o.label}>Name</Text>
-        <TextInput ref={ref} value={name} onChangeText={(v) => { setName(oneLine(v)); setErr(''); }} {...WRAP} submitBehavior="submit" onSubmitEditing={save} maxLength={40}
+        <TextInput ref={ref} value={name} onChangeText={(v) => { setName(oneLine(v)); setErr(''); }} {...WRAP} submitBehavior="submit" onSubmitEditing={once(save)} maxLength={40}
           placeholder="Website" placeholderTextColor={C.placeholder} style={o.input} accessibilityLabel="Project name" />
         {err ? <Text style={o.err}>{err}</Text> : null}
       </View>

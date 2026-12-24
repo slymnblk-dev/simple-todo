@@ -7,7 +7,7 @@ import { addBacklog, BACKLOG_MAX, removeBacklog, setBacklogText, tidyBacklog } f
 import { getState, getToday, update, useGrow } from '../store';
 import { goTab, setNav, useNav } from '../nav';
 import { syncReminders } from '../reminders';
-import { Check, Ico, oneLine, Switch, toast, WRAP } from '../ui';
+import { Check, Ico, once, oneLine, Switch, toast, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
 
 const BADGE_ICON: Record<string, string> = {
@@ -194,7 +194,7 @@ function BacklogPage() {
         {!full ? (
           <View style={p.blRow}>
             <View style={[p.blRing, { opacity: 0.6 }]} />
-            <TextInput value={draft} onChangeText={(v) => setDraft(oneLine(v))} onSubmitEditing={submit} onBlur={() => { if (draft.trim()) submit(); }} {...WRAP} submitBehavior="submit"
+            <TextInput value={draft} onChangeText={(v) => setDraft(oneLine(v))} onSubmitEditing={once(submit)} onBlur={() => { if (draft.trim()) once(submit)(); }} {...WRAP} submitBehavior="submit"
               maxLength={60} placeholder={s.backlog.length ? 'Add another' : 'Something for later'} placeholderTextColor={C.placeholder} style={p.blInput} accessibilityLabel="Add a backlog task" />
           </View>
         ) : null}

@@ -25,7 +25,7 @@ export default function Win({ open }: { open: boolean }) {
   return (
     <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={() => close()}>
       <View style={w.wrap}>
-        <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
+        <View style={StyleSheet.absoluteFill}><Svg width="100%" height="100%">
           <Defs>
             <RadialGradient id="g" cx="50%" cy="28%" rx="110%" ry="60%" fx="50%" fy="28%">
               <Stop offset="0" stopColor="#2D5A3C" />
@@ -34,7 +34,7 @@ export default function Win({ open }: { open: boolean }) {
             </RadialGradient>
           </Defs>
           <Rect x="0" y="0" width="100%" height="100%" fill="url(#g)" />
-        </Svg>
+        </Svg></View>
         <Animated.View style={rise(0)}>
           <Svg width={170} height={170} viewBox="0 0 100 100">
             <Circle cx={50} cy={50} r={46} fill="#E9A23B" opacity={0.12} />

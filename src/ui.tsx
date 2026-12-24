@@ -28,6 +28,10 @@ export const WRAP = {
 export const oneLine = (v: string) => v.replace(/\n/g, ' ');
 export const Check = ({ size = 16, color = C.on, w = 2.4 }: { size?: number; color?: string; w?: number }) => <Ico d={ICON.check} size={size} color={color} w={w} box={16} />;
 
+// Saves once: Return can arrive twice on Android, and people double-tap
+let savedAt = 0;
+export const once = (fn: () => void) => () => { const now = Date.now(); if (now - savedAt < 400) return; savedAt = now; fn(); };
+
 /* ───────── Toast (one at a time, optional Undo) ───────── */
 type ToastMsg = { id: number; msg: string; undo?: () => void };
 let toastSet: ((t: ToastMsg | null) => void) | null = null;
@@ -35,7 +39,7 @@ let toastT: ReturnType<typeof setTimeout> | undefined;
 export function toast(msg: string, undo?: () => void) {
   clearTimeout(toastT);
   toastSet?.({ id: Date.now(), msg, undo });
-  toastT = setTimeout(() => toastSet?.(null), undo ? 3200 : 2200);
+  toastT = setTimeout(() => toastSet?.(null), undo ? 6000 : 2200);
 }
 export function hideToast() { clearTimeout(toastT); toastSet?.(null); }
 export function ToastHost({ bottom }: { bottom: number }) {
@@ -69,22 +73,27 @@ export function useReveal(ref: React.RefObject<ScrollViewInstance | null>, kb: n
   const y = useRef(0);
   useEffect(() => {
     if (!kb) return;
-    const t = setTimeout(() => {
+    let last = ''; // the field and its height: only a new field, or one that grew a line, moves the page
+    const look = () => {
       const field = TextInput.State.currentlyFocusedInput(), box = ref.current?.getNativeScrollRef();
       if (!field || !box) return;
       field.measureInWindow((_x, fy, _w, fh) => box.measureInWindow((_bx, by, _bw, bh) => {
+        const id = `${String((field as { __nativeTag?: number }).__nativeTag)}:${Math.round(fh)}`;
+        if (id === last) return;
+        last = id;
         const over = fy + fh + 20 - (by + bh);
         if (over > 0) ref.current?.scrollTo({ y: y.current + over, animated: true });
       }));
-    }, 180);
-    return () => clearTimeout(t);
+    };
+    const t = setInterval(look, 200);
+    return () => clearInterval(t);
   }, [kb]);
   return (e: { nativeEvent: { contentOffset: { y: number } } }) => { y.current = e.nativeEvent.contentOffset.y; };
 }
 
 /* ───────── Bottom sheet ───────── */
 // Drawn inside the app's own window (not a Modal), so it can rise above the keyboard. Render it at the root, after the screens.
-export function Sheet({ open, onClose, children, tall, footer, overlay }: { open: boolean; onClose: () => void; children: React.ReactNode; tall?: boolean; footer?: React.ReactNode; overlay?: React.ReactNode }) {
+export function Sheet({ open, onClose, children, tall, footer, overlay, asking }: { open: boolean; onClose: () => void; children: React.ReactNode; tall?: boolean; footer?: React.ReactNode; overlay?: React.ReactNode; asking?: boolean }) {
   const ins = useSafeAreaInsets(), kb = useKeyboard();
   const y = useRef(new Animated.Value(600)).current, fade = useRef(new Animated.Value(0)).current, lift = useRef(new Animated.Value(0)).current;
   const [shown, setShown] = useState(open);
@@ -111,7 +120,7 @@ export function Sheet({ open, onClose, children, tall, footer, overlay }: { open
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 20 }]} pointerEvents={open ? 'auto' : 'none'} accessibilityViewIsModal>
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}><Pressable style={st.scrim} onPress={onClose} accessibilityLabel="Close" /></Animated.View>
-      <Animated.View style={[st.sheetRoom, { paddingTop: ins.top + 12, paddingBottom: lift }]} pointerEvents="box-none">
+      <Animated.View style={[st.sheetRoom, { paddingTop: ins.top + 12, paddingBottom: lift }]} pointerEvents="box-none" importantForAccessibility={asking ? 'no-hide-descendants' : 'auto'}>
         <Animated.View style={[st.sheet, tall && { flex: 1 }, { transform: [{ translateY: y }] }]}>
           <View style={st.grip} />
           <ScrollView ref={scroll} onScroll={onScroll} scrollEventThrottle={16} style={{ flexGrow: tall ? 1 : 0, flexShrink: 1 }} contentContainerStyle={{ gap: 12, paddingBottom: footer ? 12 : 24 + ins.bottom }}

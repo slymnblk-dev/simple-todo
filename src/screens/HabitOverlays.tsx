@@ -7,7 +7,7 @@ import {
 import { update, useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { play } from '../feedback';
-import { Bar, Check, Confirm, DashRing, Ico, oneLine, Seg, Sheet, SheetHead, st as ui, toast, WRAP } from '../ui';
+import { Bar, Check, Confirm, DashRing, Ico, once, oneLine, Seg, Sheet, SheetHead, st as ui, toast, WRAP } from '../ui';
 import { logHabit } from './Habits';
 import { C, F, ICON } from '../theme';
 
@@ -225,17 +225,17 @@ export function HabitSheet() {
   const label = (t: string) => <Text style={e.label}>{t}</Text>;
   return (
     <>
-      <Sheet open={!!sheet} onClose={ask ? () => setAsk(false) : close} overlay={<Confirm open={ask} title="Delete this habit?" body="Its history goes with it. This can’t be undone." ok="Delete" onOk={remove} onCancel={() => setAsk(false)} />} footer={
+      <Sheet open={!!sheet} asking={ask} onClose={ask ? () => setAsk(false) : close} overlay={<Confirm open={ask} title="Delete this habit?" body="Its history goes with it. This can’t be undone." ok="Delete" onOk={remove} onCancel={() => setAsk(false)} />} footer={
         <>
           {editing ? <Pressable style={e.delete} onPress={() => setAsk(true)}><Text style={e.deleteT}>Delete</Text></Pressable> : null}
-          <Pressable style={e.save} onPress={saveHabit}><Text style={e.saveT}>{editing ? 'Save changes' : 'Add habit'}</Text></Pressable>
+          <Pressable style={e.save} onPress={once(saveHabit)}><Text style={e.saveT}>{editing ? 'Save changes' : 'Add habit'}</Text></Pressable>
         </>
       }>
         <SheetHead title={editing ? 'Edit habit' : 'New habit'} onClose={close} />
         <View style={e.field}>
           {label('Habit')}
           <TextInput ref={nameRef} value={name} onChangeText={(v) => setName(oneLine(v))} maxLength={40} placeholder="Read 20 min" placeholderTextColor={C.placeholder}
-            style={e.input} {...WRAP} submitBehavior="submit" onSubmitEditing={saveHabit} />
+            style={e.input} {...WRAP} submitBehavior="submit" onSubmitEditing={once(saveHabit)} />
         </View>
         <View style={e.field}>
           {label('How often')}

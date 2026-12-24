@@ -5,7 +5,7 @@ import { useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { openProject, saveProject, startFocus, toggleTask } from '../projects';
 import { tap } from '../feedback';
-import { Check, Ico, oneLine, WRAP } from '../ui';
+import { Check, Ico, once, oneLine, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
 
 /* A name whose letters turn green one after another. share = null: plain. */
@@ -164,11 +164,11 @@ function FirstProject({ height }: { height: number }) {
   return (
     <View style={{ paddingTop: Math.max(40, height * 0.22) }}>
       <Text style={[j.sub, { fontSize: 15 }]}>What are you working on?</Text>
-      <TextInput value={name} onChangeText={(v) => { setName(oneLine(v)); setErr(''); }} {...WRAP} submitBehavior="submit" onSubmitEditing={save} maxLength={40}
+      <TextInput value={name} onChangeText={(v) => { setName(oneLine(v)); setErr(''); }} {...WRAP} submitBehavior="submit" onSubmitEditing={once(save)} maxLength={40}
         placeholder="Name it" placeholderTextColor={C.unfilled} style={j.first} accessibilityLabel="Project name" />
       <Text style={j.explain}>The name turns green, letter by letter, as you finish today’s tasks.</Text>
       {err ? <Text style={j.err}>{err}</Text> : null}
-      <Pressable style={j.main} onPress={save} accessibilityRole="button"><Text style={j.mainT}>Create project</Text></Pressable>
+      <Pressable style={j.main} onPress={once(save)} accessibilityRole="button"><Text style={j.mainT}>Create project</Text></Pressable>
     </View>
   );
 }

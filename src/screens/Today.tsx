@@ -6,7 +6,7 @@ import { getState, update, useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { play, tap, type Sound } from '../feedback';
 import { Plant, type FruitState } from '../Plant';
-import { Check, hideToast, Ico, oneLine, toast, WRAP } from '../ui';
+import { Check, hideToast, Ico, once, oneLine, toast, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
 
 const clamp = (lo: number, v: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -144,7 +144,7 @@ export default function Today({ height }: { height: number }) {
             {canAdd ? (
               <View style={t.bRow}>
                 <View style={t.bCheck}><View style={[t.bRing, { borderStyle: 'solid', opacity: 0.6 }]} /></View>
-                <TextInput ref={addRef} value={draft} onChangeText={(v) => setDraft(oneLine(v))} onSubmitEditing={submitDraft} onBlur={() => { if (draft.trim()) submitDraft(); }}
+                <TextInput ref={addRef} value={draft} onChangeText={(v) => setDraft(oneLine(v))} onSubmitEditing={once(submitDraft)} onBlur={() => { if (draft.trim()) once(submitDraft)(); }}
                   {...WRAP} submitBehavior="submit" maxLength={60} placeholder={list.length ? 'Add another' : 'Add a task for your backlog'} placeholderTextColor={C.placeholder}
                   style={t.bInput} accessibilityLabel="Add a backlog task" />
               </View>
