@@ -9,6 +9,7 @@ import { goTab, setNav, useNav } from '../nav';
 import { syncReminders } from '../reminders';
 import { Check, Ico, once, oneLine, Switch, toast, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
+import { useWide } from '../wide';
 
 const BADGE_ICON: Record<string, string> = {
   leaf: 'M8 13 C4 11 3 7 4 3 C8 4 11 7 8 13Z',
@@ -45,11 +46,15 @@ function Ring({ prog, icon }: { prog?: string; icon: string }) {
 
 export default function Profile() {
   const { settings, backlog } = useNav();
+  const wide = useWide();
+  if (wide) return backlog ? <View style={{ width: '100%', maxWidth: 620 }}><BacklogPage /></View> : (
+    <View style={p.wide}><View style={{ flex: 1.25 }}><Main /></View><View style={{ flex: 1, paddingTop: 6 }}><Settings /></View></View>
+  );
   return settings ? <Settings /> : backlog ? <BacklogPage /> : <Main />;
 }
 
 function Main() {
-  const { s, today } = useGrow();
+  const { s, today } = useGrow(), wide = useWide();
   const st = stats(s, today), first = firstUsedKey(s);
   const badges = BADGE_LIST(st);
   return (
@@ -61,12 +66,12 @@ function Main() {
             maxLength={24} placeholder="Your name" placeholderTextColor={C.placeholder} style={p.name} accessibilityLabel="Your name" />
           <Text style={p.whoSub}>{first ? `Growing since ${fmtShort(first)}` : `${st.total} ${st.total === 1 ? 'day' : 'days'} won`}</Text>
         </View>
-        <Pressable style={p.gear} onPress={() => setNav({ settings: true })} accessibilityLabel="Settings"><Ico d={ICON.gear} size={22} w={1.7} /></Pressable>
+        {wide ? null : <Pressable style={p.gear} onPress={() => setNav({ settings: true })} accessibilityLabel="Settings"><Ico d={ICON.gear} size={22} w={1.7} /></Pressable>}
       </View>
 
       <View style={p.stats}>
         {[[st.cur, 'day streak'], [st.best, 'best streak'], [st.total, 'days won']].map(([n, l]) => (
-          <View key={String(l)} style={{ flex: 1, gap: 4 }}><Text style={p.statN}>{n}</Text><Text style={p.statL}>{l}</Text></View>
+          <View key={String(l)} style={{ flex: 1, gap: 4 }}><Text style={[p.statN, wide && { fontSize: 60, lineHeight: 64, letterSpacing: -2.4 }]}>{n}</Text><Text style={p.statL}>{l}</Text></View>
         ))}
       </View>
 
@@ -105,7 +110,7 @@ function Main() {
 const TIMES = ['07:00', '08:00', '09:00', '10:00'];
 function Settings() {
   const { s } = useGrow();
-  const st = s.settings;
+  const st = s.settings, wide = useWide();
   const [armed, setArmed] = useState(false);
   const armT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -135,25 +140,29 @@ function Settings() {
   );
   return (
     <View style={{ gap: 0 }}>
-      <Pressable style={p.back} onPress={() => setNav({ settings: false })} accessibilityRole="button"><Ico d={ICON.left} size={20} color={C.mut} w={2} /><Text style={p.backT}>Profile</Text></Pressable>
-      <Text style={p.title}>Settings</Text>
-
-      <Text style={[p.group, { marginTop: 22 }]}>Reminders</Text>
-      <View>
-        {row('Morning plan', <Switch on={st.morning} onPress={() => flip('morning')} label="Morning plan" />)}
-        {st.morning ? (
-          <View style={p.times}>
-            {TIMES.map((t) => (
-              <Pressable key={t} style={[p.time, st.time === t && { backgroundColor: C.ink, borderColor: C.ink }]} onPress={() => { update((x) => { x.settings.time = t; }); reminders(); }}>
-                <Text style={[p.timeT, st.time === t && { color: C.on }]}>{t}</Text>
-              </Pressable>
-            ))}
+      {wide ? null : (
+        <>
+          <Pressable style={p.back} onPress={() => setNav({ settings: false })} accessibilityRole="button"><Ico d={ICON.left} size={20} color={C.mut} w={2} /><Text style={p.backT}>Profile</Text></Pressable>
+          <Text style={p.title}>Settings</Text>
+    
+          <Text style={[p.group, { marginTop: 22 }]}>Reminders</Text>
+          <View>
+            {row('Morning plan', <Switch on={st.morning} onPress={() => flip('morning')} label="Morning plan" />)}
+            {st.morning ? (
+              <View style={p.times}>
+                {TIMES.map((t) => (
+                  <Pressable key={t} style={[p.time, st.time === t && { backgroundColor: C.ink, borderColor: C.ink }]} onPress={() => { update((x) => { x.settings.time = t; }); reminders(); }}>
+                    <Text style={[p.timeT, st.time === t && { color: C.on }]}>{t}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+            {row('Evening review', <Switch on={st.evening} onPress={() => flip('evening')} label="Evening review" />)}
           </View>
-        ) : null}
-        {row('Evening review', <Switch on={st.evening} onPress={() => flip('evening')} label="Evening review" />)}
-      </View>
+        </>
+      )}
 
-      <Text style={p.group}>Show in the app</Text>
+      <Text style={[p.group, wide && { marginTop: 0 }]}>Show in the app</Text>
       <View>
         {row('Projects', <Switch on={st.projects} onPress={() => flip('projects')} label="Projects tab" />)}
         {st.projects ? <View style={p.setSub}><Text style={p.setSubT}>This week list</Text><Switch on={st.week} onPress={() => flip('week')} label="This week list" /></View> : null}
@@ -162,8 +171,10 @@ function Settings() {
         {row('Backlog', <Switch on={st.backlog} onPress={() => flip('backlog')} label="Backlog" />)}
       </View>
 
-      <Pressable style={[p.link, { marginTop: 22 }]} onPress={clearToday}><Text style={p.danger}>{armed ? 'Tap again to clear today' : 'Clear today'}</Text></Pressable>
-      <Text style={p.foot}>{`Version ${Constants.expoConfig?.version ?? '–'} · your data stays on this device`}</Text>
+      {/* a closed browser can't send reminders */}
+      {wide ? <View style={[p.setRow, { marginTop: 22 }]}><Text style={p.setName}>Reminders</Text><Text style={p.value}>Set on your phone</Text></View> : null}
+      <Pressable style={[p.link, { marginTop: wide ? 0 : 22 }]} onPress={clearToday}><Text style={p.danger}>{armed ? 'Tap again to clear today' : 'Clear today'}</Text></Pressable>
+      <Text style={[p.foot, wide && { textAlign: 'left' }]}>{`Version ${Constants.expoConfig?.version ?? '–'} · your data stays on this ${wide ? 'computer' : 'device'}`}</Text>
     </View>
   );
 }
@@ -205,6 +216,7 @@ function BacklogPage() {
 }
 
 const p = StyleSheet.create({
+  wide: { flexDirection: 'row', gap: 120 },
   who: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: { width: 52, height: 52, borderRadius: 26, overflow: 'hidden', backgroundColor: '#F0B14A', alignItems: 'center', justifyContent: 'center' },
   name: { fontFamily: F.display, fontSize: 24, letterSpacing: -0.5, color: C.ink, padding: 0, margin: 0 },

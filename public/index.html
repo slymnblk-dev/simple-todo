@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>%WEB_TITLE%</title>
+    <meta name="description" content="Three priorities a day, and a plant that grows with them." />
+    <meta name="theme-color" content="#0E1611" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <style>
+      html, body { height: 100%; background: #0E1611; color-scheme: dark; }
+      body { overflow: hidden; }
+      #root { display: flex; height: 100%; flex: 1; }
+      /* fields grow with their text and show a calm focus line instead of the browser's */
+      input, textarea { outline: none !important; }
+      textarea { field-sizing: content; }
+      [role]:focus-visible { outline: 2px solid #62B67F; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <noscript>Grow needs JavaScript to run.</noscript>
+    <div id="root"></div>
+    <script>
+      if ('serviceWorker' in navigator && location.hostname !== 'localhost') addEventListener('load', () => navigator.serviceWorker.register('/sw.js'));
+    </script>
+  </body>
+</html>

@@ -6,10 +6,12 @@ import { useGrow } from '../store';
 import { goTab, setNav } from '../nav';
 import { play } from '../feedback';
 import { C, F } from '../theme';
+import { useKeys, useWide } from '../wide';
 
 // "Day won." — full screen, the sun rises, the lines follow one by one
 export default function Win({ open }: { open: boolean }) {
-  const { s, today } = useGrow();
+  const { s, today } = useGrow(), wide = useWide();
+  useKeys((k) => { if (k === 'Enter' || k === 'Escape') { setNav({ win: false }); return true; } }, open);
   const anims = useRef([0, 1, 2, 3, 4].map(() => new Animated.Value(0))).current;
   useEffect(() => {
     if (!open) return;
@@ -36,16 +38,16 @@ export default function Win({ open }: { open: boolean }) {
           <Rect x="0" y="0" width="100%" height="100%" fill="url(#g)" />
         </Svg></View>
         <Animated.View style={rise(0)}>
-          <Svg width={170} height={170} viewBox="0 0 100 100">
+          <Svg width={wide ? 230 : 170} height={wide ? 230 : 170} viewBox="0 0 100 100">
             <Circle cx={50} cy={50} r={46} fill="#E9A23B" opacity={0.12} />
             <Circle cx={50} cy={50} r={36} fill="#E9A23B" opacity={0.22} />
             <Circle cx={50} cy={50} r={24} fill="#E9A23B" />
           </Svg>
         </Animated.View>
         <Animated.Text style={[w.date, rise(1)]}>{`${fmtLong(today)} · 3 of 3`}</Animated.Text>
-        <Animated.Text style={[w.title, rise(2)]}>Day won.</Animated.Text>
-        <Animated.Text style={[w.sub, rise(3)]}>{st.cur > 1 ? `Your plant reached the sun. That’s ${st.cur} days in a row.` : 'Your plant reached the sun. First day of a new streak.'}</Animated.Text>
-        <Animated.View style={[rise(4), { alignItems: 'center', gap: 14, alignSelf: 'stretch' }]}>
+        <Animated.Text style={[w.title, wide && { fontSize: 128, lineHeight: 134, letterSpacing: -5 }, rise(2)]}>Day won.</Animated.Text>
+        <Animated.Text style={[w.sub, wide && { fontSize: 20, lineHeight: 28, maxWidth: 640 }, rise(3)]}>{st.cur > 1 ? `Your plant reached the sun. That’s ${st.cur} days in a row.` : 'Your plant reached the sun. First day of a new streak.'}</Animated.Text>
+        <Animated.View style={[rise(4), { alignItems: 'center', gap: 14, alignSelf: 'stretch' }, wide && { alignSelf: 'center', width: 320, marginTop: 20 }]}>
           {bonusMode ? (
             <>
               <Pressable style={w.btn} onPress={() => close()}><Text style={w.btnText}>Done for today</Text></Pressable>

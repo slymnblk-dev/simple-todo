@@ -10,10 +10,12 @@ import { play } from '../feedback';
 import { Bar, Check, Confirm, DashRing, Ico, once, oneLine, Seg, Sheet, SheetHead, st as ui, toast, WRAP } from '../ui';
 import { logHabit } from './Habits';
 import { C, F, ICON } from '../theme';
+import { useWide } from '../wide';
 
 /* ───────── Habit detail ───────── */
 type View3 = 'week' | 'month' | 'year';
-export function HabitDetail() {
+export function HabitDetail() { return useWide() ? null : <HabitPage />; } // desktop: Habits shows it as a page
+export function HabitPage() {
   const { detail } = useNav();
   const { s, today } = useGrow();
   const h = s.habits.items.find((x) => x.id === detail);
@@ -35,6 +37,7 @@ function DetailBody({ h, open, close, today, view, setView, month, setMonth, wee
   month: string; setMonth: (m: string) => void; week: string; setWeek: (w: string) => void; year: number; setYear: (y: number) => void;
 }) {
 
+  const wide = useWide();
   const sx = hStats(h, today), unit = sx.weekly ? 'week' : 'day', list = sx.weekly ? WBADGES : BADGES;
   const next = list.find((b) => b > sx.best), got = list.filter((b) => b <= sx.best).length;
   const pb = sx.cur > 2 && sx.cur === sx.best;
@@ -78,6 +81,40 @@ function DetailBody({ h, open, close, today, view, setView, month, setMonth, wee
     );
   };
 
+  // desktop: the streak next to the calendar
+  if (wide) return (
+    <View style={{ flex: 1 }}>
+      <View style={[d.head, { minHeight: 44, marginLeft: -8 }]}>
+        <Pressable style={d.navBtn} onPress={close} accessibilityLabel="Back to Habits"><Ico d={ICON.left} size={24} color={C.mut} w={2} /></Pressable>
+        <Text style={[d.title, { fontSize: 38, lineHeight: 44, letterSpacing: -1.4 }]}>{h.name}</Text>
+        <Pressable style={d.edit} onPress={() => setNav({ sheet: { id: h.id } })} accessibilityLabel="Edit habit"><Text style={d.editT}>Edit</Text></Pressable>
+      </View>
+      <View style={d.wide}>
+        <View style={{ width: 350, gap: 26 }}>
+          <View>
+            <Text style={d.huge}>{sx.cur}</Text>
+            <Text style={[d.heroT, { fontSize: 24, marginTop: 22 }]}>{`${sx.cur === 1 ? unit : unit + 's'} in a row`}</Text>
+            <Text style={[d.heroS, { fontSize: 16, marginTop: 4 }]}>{pb ? 'New personal best ✦' : freqText(h)[0] + freqText(h).slice(1).toLowerCase()}</Text>
+          </View>
+          <View style={{ flexDirection: 'row' }}>
+            {[[String(sx.best), 'Best streak'], [mp == null ? '–' : Math.round(mp * 100) + '%', mLabel], [String(sx.total), 'All time']].map(([n, l]) => (
+              <View key={l} style={d.stat}><Text style={[d.statN, { fontSize: 32, lineHeight: 36 }]}>{n}</Text><Text style={[d.statL, { fontSize: 14 }]}>{l}</Text></View>
+            ))}
+          </View>
+          {next ? (
+            <View style={{ gap: 12 }}>
+              <View style={d.nextRow}><Text style={[d.nextT, { fontSize: 15 }]}>{`Next: ${next}-${unit} badge`}</Text><Text style={[d.nextS, { fontSize: 15 }]}>{`${next - sx.cur} to go`}</Text></View>
+              <Bar pct={Math.min(100, Math.round((sx.cur / next) * 100))} h={7} color={C.amber} />
+            </View>
+          ) : null}
+        </View>
+        <View style={{ flex: 1, maxWidth: 560, gap: 14 }}>
+          <Seg wide value={view} onChange={setView} options={[['week', 'Week'], ['month', 'Month'], ['year', 'Year']]} />
+          {grid}
+        </View>
+      </View>
+    </View>
+  );
   return (
     <Sheet open={open} onClose={close} tall>
       <View style={d.head}>
@@ -134,17 +171,18 @@ function NavRow({ label, prevOff, nextOff, onStep, what }: { label: string; prev
 
 // One day in the detail calendar: number in a circle; done = green tick; partial = green ring part-filled; ❄ = frozen
 function DayCell({ h, k, sx, today }: { h: Habit; k: string; sx: HStats; today: string }) {
+  const wide = useWide();
   const fut = k > today, due = hDue(h, k), l = hLvl(h, k), n = h.log[k] || 0, isT = k === today, pre = k < h.createdAt;
   const num = fromKey(k).getDate();
   let body: React.ReactNode, style: object = {};
   if (pre) { body = <Text style={[d.num, { opacity: 0.35 }]}>{num}</Text>; }
   else if (sx.frozen.has(k)) { style = { backgroundColor: C.frost }; body = <Text style={{ color: C.frostText, fontSize: 15 }}>❄</Text>; }
-  else if (!due) { body = <><DashRing size={40} color={C.line} /><Text style={[d.num, { opacity: 0.6 }]}>{num}</Text></>; }
+  else if (!due) { body = <><DashRing size={wide ? 54 : 40} color={C.line} /><Text style={[d.num, { opacity: 0.6 }]}>{num}</Text></>; }
   else if (l >= 1) { style = { backgroundColor: C.green }; body = <Check size={17} />; }
   else if (l > 0) { style = { borderWidth: 2, borderColor: C.green, backgroundColor: 'rgba(98,182,127,0.18)' }; body = <Text style={[d.num, { color: C.ink, fontFamily: F.bold }]}>{isT ? `${n}/${hTarget(h)}` : num}</Text>; }
   else if (fut) { body = <Text style={[d.num, { opacity: 0.45 }]}>{num}</Text>; }
   else { style = { borderWidth: isT ? 2 : 1.5, borderColor: isT ? C.ink : C.faint }; body = <Text style={[d.num, isT && { color: C.ink, fontFamily: F.bold }]}>{num}</Text>; }
-  const inner = <View style={[d.cell, style]}>{body}</View>;
+  const inner = <View style={[d.cell, wide && d.cellWide, style]}>{body}</View>;
   if (pre || !due || fut) return inner;
   return <Pressable onPress={() => logHabit(h.id, k)} accessibilityLabel={`${h.name}, ${k}`} style={({ pressed }) => pressed && { transform: [{ scale: 0.9 }] }}>{inner}</Pressable>;
 }
@@ -316,6 +354,10 @@ export function Recap() {
 }
 
 const d = StyleSheet.create({
+  wide: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 80, paddingTop: 24 },
+  huge: { fontFamily: F.display, fontSize: 200, lineHeight: 184, letterSpacing: -10, color: C.ink },
+  edit: { height: 44, justifyContent: 'center', paddingHorizontal: 10, marginRight: -10 },
+  editT: { fontFamily: F.medium, fontSize: 16, color: C.mut },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   title: { flex: 1, minWidth: 0, fontFamily: F.display, fontSize: 22, color: C.ink, letterSpacing: -0.3 },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
@@ -331,6 +373,7 @@ const d = StyleSheet.create({
   cal: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 },
   calCell: { width: `${100 / 7}%`, alignItems: 'center' },
   cell: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  cellWide: { width: 54, height: 54, borderRadius: 27 },
   num: { fontFamily: F.body, fontSize: 13, color: C.mut },
   yr: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 1 },
   yrL: { width: 28, fontFamily: F.body, fontSize: 10, color: C.mut },

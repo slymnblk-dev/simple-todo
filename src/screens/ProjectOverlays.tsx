@@ -8,6 +8,7 @@ import { deleteProject, deleteTask, finishFocusTask, nextFocus, pauseFocus, save
 import { Confirm, Ico, once, oneLine, Seg, Sheet, SheetHead, WRAP } from '../ui';
 import { FillName } from './Projects';
 import { C, F, ICON } from '../theme';
+import { useKeys, useWide } from '../wide';
 
 /* ───────── Add / edit a task ───────── */
 export function TaskSheet() {
@@ -105,7 +106,7 @@ export function FocusScreen() {
   );
 }
 function FocusBody() {
-  const ins = useSafeAreaInsets();
+  const ins = useSafeAreaInsets(), wide = useWide();
   const { s } = useGrow();
   const f = s.projects.focus!, { p, t } = focusTask(s.projects)!;
   const [now, setNow] = useState(Date.now());
@@ -118,23 +119,30 @@ function FocusBody() {
   // done: every letter fills, a short pause, then the next one (also after a restart in between)
   useEffect(() => { if (!done) return; const h = setTimeout(nextFocus, 1600); return () => clearTimeout(h); }, [done]);
   const at = Math.max(now, f.start || 0), left = minutesLeft(f, t.min, at), share = focusShare(f, t.min, at), paused = f.start === null;
-  const size = t.t.length > 34 ? 44 : 58;
+  const size = wide ? (t.t.length > 34 ? 96 : 128) : t.t.length > 34 ? 44 : 58;
+  useKeys((k) => {
+    if (k === 'Escape') { stopFocus(); return true; }
+    if (done) return;
+    if (k === ' ' && share < 1) { pauseFocus(); return true; }
+    if (k === 'Enter') { finishFocusTask(); return true; }
+  });
   return (
-    <View style={[o.focus, { paddingTop: 22 + ins.top, paddingBottom: 26 + ins.bottom }]}>
+    <View style={[o.focus, { paddingTop: 22 + ins.top, paddingBottom: 26 + ins.bottom }, wide && o.focusWide]}>
       <View style={o.fTop}>
         <Text style={[o.label, { fontSize: 14, flex: 1 }]} numberOfLines={1}>{p.name}</Text>
         <Pressable style={o.x} onPress={stopFocus} accessibilityLabel="Leave Focus"><Ico d={ICON.close} size={20} color={C.mut} w={2} /></Pressable>
       </View>
       <ScrollView contentContainerStyle={o.fMid} showsVerticalScrollIndicator={false}>
         <FillName text={t.t} share={done ? 1 : Math.min(share, 0.999)} size={size} />
-        <Text style={o.left}>{done ? 'Done' : share >= 1 ? 'Time’s up. Finish when you’re ready.' : `${left} min left${paused ? ' · paused' : ''}`}</Text>
+        <Text style={[o.left, wide && { fontSize: 26, lineHeight: 34 }]}>{done ? 'Done' : share >= 1 ? 'Time’s up. Finish when you’re ready.' : `${left} min left${paused ? ' · paused' : ''}`}</Text>
       </ScrollView>
-      <View style={{ gap: 6, opacity: done ? 0 : 1 }} pointerEvents={done ? 'none' : 'auto'}>
-        <Pressable style={o.big} onPress={finishFocusTask} accessibilityRole="button"><Text style={o.saveT}>Done</Text></Pressable>
-        <View style={{ flexDirection: 'row' }}>
+      <View style={[{ gap: 6, opacity: done ? 0 : 1 }, wide && { flexDirection: 'row', alignItems: 'center', gap: 12 }]} pointerEvents={done ? 'none' : 'auto'}>
+        <Pressable style={[o.big, wide && { width: 220 }]} onPress={finishFocusTask} accessibilityRole="button"><Text style={o.saveT}>Done</Text></Pressable>
+        <View style={[{ flexDirection: 'row' }, wide && { width: 220 }]}>
           {share < 1 ? <Pressable style={o.quiet} onPress={pauseFocus} accessibilityRole="button"><Text style={o.quietT}>{paused ? 'Resume' : 'Pause'}</Text></Pressable> : null}
           {nextOpen(p, t.id, s.settings.week) ? <Pressable style={o.quiet} onPress={nextFocus} accessibilityRole="button"><Text style={o.quietT}>Skip</Text></Pressable> : null}
         </View>
+        {wide ? <Text style={[o.label, { fontSize: 15, marginLeft: 'auto' }]}>{share < 1 ? `Space to ${paused ? 'resume' : 'pause'} · Enter when done` : 'Enter when done'}</Text> : null}
       </View>
     </View>
   );
@@ -151,6 +159,7 @@ const o = StyleSheet.create({
   big: { height: 54, borderRadius: 16, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
   saveT: { fontFamily: F.bold, fontSize: 16, color: C.on },
   focus: { flex: 1, backgroundColor: C.bg, paddingHorizontal: 24 },
+  focusWide: { paddingTop: 40, paddingBottom: 48, paddingHorizontal: 72 },
   fTop: { flexDirection: 'row', alignItems: 'center', height: 44, marginRight: -10 },
   x: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   fMid: { flexGrow: 1, justifyContent: 'center', gap: 22, paddingVertical: 20 },

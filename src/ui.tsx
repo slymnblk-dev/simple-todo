@@ -3,6 +3,7 @@ import { Animated, BackHandler, Easing, Keyboard, Platform, Pressable, ScrollVie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { C, F, ICON } from './theme';
+import { useRoomy } from './wide';
 
 /* ───────── Icons ───────── */
 export function Ico({ d, size = 22, color = C.ink, w = 1.8, box = 24 }: { d: string; size?: number; color?: string; w?: number; box?: number }) {
@@ -44,12 +45,12 @@ export function toast(msg: string, undo?: () => void) {
 export function hideToast() { clearTimeout(toastT); toastSet?.(null); }
 export function ToastHost({ bottom }: { bottom: number }) {
   const [t, setT] = useState<ToastMsg | null>(null);
-  const a = useRef(new Animated.Value(0)).current;
+  const a = useRef(new Animated.Value(0)).current, wide = useRoomy();
   useEffect(() => { toastSet = setT; return () => { toastSet = null; }; }, []);
   useEffect(() => { if (t) { a.setValue(0); Animated.spring(a, { toValue: 1, useNativeDriver: true, speed: 18, bounciness: 8 }).start(); } }, [t?.id]);
   if (!t) return null;
   return (
-    <Animated.View pointerEvents="box-none" style={[st.toast, { bottom, opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }, !t.undo && st.toastPlain]}>
+    <Animated.View pointerEvents="box-none" style={[st.toast, wide && st.toastWide, { bottom, opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }, !t.undo && st.toastPlain]}>
       <Text style={st.toastText} numberOfLines={3}>{t.msg}</Text>
       {t.undo ? <Pressable style={st.toastBtn} onPress={() => { const f = t.undo; hideToast(); f && f(); }}><Text style={st.toastBtnText}>Undo</Text></Pressable> : null}
     </Animated.View>
@@ -94,20 +95,20 @@ export function useReveal(ref: React.RefObject<ScrollViewInstance | null>, kb: n
 /* ───────── Bottom sheet ───────── */
 // Drawn inside the app's own window (not a Modal), so it can rise above the keyboard. Render it at the root, after the screens.
 export function Sheet({ open, onClose, children, tall, footer, overlay, asking }: { open: boolean; onClose: () => void; children: React.ReactNode; tall?: boolean; footer?: React.ReactNode; overlay?: React.ReactNode; asking?: boolean }) {
-  const ins = useSafeAreaInsets(), kb = useKeyboard();
+  const ins = useSafeAreaInsets(), kb = useKeyboard(), wide = useRoomy();
   const y = useRef(new Animated.Value(600)).current, fade = useRef(new Animated.Value(0)).current, lift = useRef(new Animated.Value(0)).current;
   const [shown, setShown] = useState(open);
   const scroll = useRef<ScrollViewInstance>(null), onScroll = useReveal(scroll, shown ? kb : 0);
   const closeRef = useRef(onClose); closeRef.current = onClose;
   useEffect(() => {
     if (open) {
-      setShown(true); y.setValue(600);
+      setShown(true); y.setValue(wide ? 24 : 600);
       Animated.timing(y, { toValue: 0, duration: 380, easing: Easing.bezier(0.2, 0.9, 0.2, 1), useNativeDriver: true }).start();
       Animated.timing(fade, { toValue: 1, duration: 220, useNativeDriver: true }).start();
     } else if (shown) {
       Keyboard.dismiss();
       Animated.timing(fade, { toValue: 0, duration: 220, useNativeDriver: true }).start();
-      Animated.timing(y, { toValue: 700, duration: 220, useNativeDriver: true }).start(({ finished }) => { if (finished) setShown(false); });
+      Animated.timing(y, { toValue: wide ? 24 : 700, duration: 220, useNativeDriver: true }).start(({ finished }) => { if (finished) setShown(false); });
     }
   }, [open]);
   useEffect(() => { Animated.timing(lift, { toValue: kb, duration: 140, useNativeDriver: false }).start(); }, [kb]);
@@ -119,13 +120,13 @@ export function Sheet({ open, onClose, children, tall, footer, overlay, asking }
   if (!shown) return null;
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 20 }]} pointerEvents={open ? 'auto' : 'none'} accessibilityViewIsModal>
-      <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}><Pressable style={st.scrim} onPress={onClose} accessibilityLabel="Close" /></Animated.View>
-      <Animated.View style={[st.sheetRoom, { paddingTop: ins.top + 12, paddingBottom: lift }]} pointerEvents="box-none" importantForAccessibility={asking ? 'no-hide-descendants' : 'auto'}>
-        <Animated.View style={[st.sheet, tall && { flex: 1 }, { transform: [{ translateY: y }] }]}>
-          <View style={st.grip} />
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}><Pressable style={[st.scrim, wide && { backgroundColor: 'rgba(8,14,10,0.72)' }]} onPress={onClose} accessibilityLabel="Close" /></Animated.View>
+      <Animated.View style={[st.sheetRoom, wide && st.dialogRoom, { paddingTop: ins.top + 12, paddingBottom: lift }]} pointerEvents="box-none" importantForAccessibility={asking ? 'no-hide-descendants' : 'auto'}>
+        <Animated.View style={[st.sheet, tall && { flex: 1 }, wide && [st.dialog, { opacity: fade }], { transform: [{ translateY: y }] }]}>
+          {wide ? null : <View style={st.grip} />}
           <ScrollView ref={scroll} onScroll={onScroll} scrollEventThrottle={16} style={{ flexGrow: tall ? 1 : 0, flexShrink: 1 }} contentContainerStyle={{ gap: 12, paddingBottom: footer ? 12 : 24 + ins.bottom }}
             keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView>
-          {footer ? <View style={[st.footer, { paddingBottom: 14 + (kb ? 0 : ins.bottom) }]}>{footer}</View> : null}
+          {footer ? <View style={[st.footer, wide && { borderTopWidth: 0, marginHorizontal: -28, paddingHorizontal: 28, paddingTop: 10 }, { paddingBottom: (wide ? 26 : 14) + (kb ? 0 : ins.bottom) }]}>{footer}</View> : null}
         </Animated.View>
       </Animated.View>
       {overlay}
@@ -202,6 +203,7 @@ export function Bar({ pct, h = 4, color = C.green, track = C.line, from, duratio
 export const st = StyleSheet.create({
   // toast
   toast: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingVertical: 6, paddingRight: 6, paddingLeft: 16, borderRadius: 16, backgroundColor: C.toastBg, zIndex: 50, elevation: 12, shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 15, shadowOffset: { width: 0, height: 12 } },
+  toastWide: { left: undefined, right: undefined, alignSelf: 'center', minWidth: 300, maxWidth: 460 },
   toastPlain: { paddingVertical: 14, paddingHorizontal: 16 },
   toastText: { flex: 1, fontFamily: F.body, fontSize: 14, color: C.toastText },
   toastBtn: { height: 40, paddingHorizontal: 14, borderRadius: 12, backgroundColor: C.toastBtn, justifyContent: 'center' },
@@ -210,6 +212,8 @@ export const st = StyleSheet.create({
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(8,14,10,0.5)' },
   center: { alignItems: 'center', justifyContent: 'center', padding: 24 },
   sheetRoom: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
+  dialogRoom: { justifyContent: 'center', alignItems: 'center' },
+  dialog: { width: 500, borderRadius: 28, paddingTop: 26, paddingHorizontal: 28, overflow: 'hidden' },
   sheet: { flexShrink: 1, minHeight: 0, backgroundColor: C.sheet, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 10, paddingHorizontal: 20 },
   grip: { width: 40, height: 4, borderRadius: 99, backgroundColor: C.fieldLine, alignSelf: 'center', marginBottom: 12 },
   footer: { flexDirection: 'row', gap: 10, marginHorizontal: -20, paddingHorizontal: 20, paddingTop: 12, borderTopWidth: 1, borderTopColor: C.fieldLine, backgroundColor: C.sheet },
