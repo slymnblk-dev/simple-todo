@@ -126,7 +126,8 @@ def projects():
 def focus():
     tap('Projects'); see('Langobear', part=True)
     if not find('1 of 2 today'): tap('Langobear', part=True)
-    tap('Focus on', part=True, wait=2)
+    see('Swipe a task right to focus'); n = find('Edit: Ask for feedback', part=True)
+    if n: y = (n['b'][1] + n['b'][3]) // 2; sh(f'input swipe 400 {y} 480 {y} 300'); time.sleep(1); ok(not find('min left', part=True), 'a short swipe does nothing'); sh(f'input swipe 300 {y} 800 {y} 500'); time.sleep(2)
     if find('Allow'): tap('Allow', wait=1.5)
     see('min left', part=True); shot('60-focus'); time.sleep(1)
     al = sh('dumpsys alarm'); ok(re.search(PKG + r'[\s\S]{0,900}?Alarm clock', al) or 'grow-focus' in al or PKG in al, 'an alarm is set for the end of Focus')

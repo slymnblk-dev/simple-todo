@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Animated, PanResponder, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { countLetters, current, cutAfter, filledLetters, headLine, progress, tasksIn, type PList, type PTask } from '../projectLogic';
 import { useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { openProject, saveProject, startFocus, toggleTask } from '../projects';
+import { tap } from '../feedback';
 import { Check, Ico, oneLine, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
 
@@ -76,6 +77,7 @@ export default function Projects({ height }: { height: number }) {
         ))}
       </View>
       {tasks.map((t) => <TaskRow key={t.id} t={t} next={t === next} onFocus={() => startFocus(p.id, t.id)} />)}
+      {!s.ui.swiped && tasks.some((t) => !t.doneOn) ? <Text style={[j.hint, { marginTop: 14 }]}>Swipe a task right to focus</Text> : null}
       {!tasks.length ? (
         <Pressable style={j.empty} onPress={() => setNav({ task: { id: null } })} accessibilityRole="button">
           <View style={j.ring} />
@@ -86,17 +88,45 @@ export default function Projects({ height }: { height: number }) {
   );
 }
 
+// Swipe an open task to the right: "Focus" shows behind it and turns green once letting go will start it
+const PULL = 84;
 function TaskRow({ t, next, onFocus }: { t: PTask; next: boolean; onFocus: () => void }) {
   const done = !!t.doneOn;
+  const x = useRef(new Animated.Value(0)).current, [armed, setArmed] = useState(false);
+  const now = useRef({ done, onFocus, armed: false }); now.current.done = done; now.current.onFocus = onFocus;
+  const dragged = useRef(false), press = (fn: () => void) => () => { if (!dragged.current) fn(); }; // a swipe is never also a tap
+  const pan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_e, g) => g.dx > 10 && g.dx > Math.abs(g.dy) * 1.5,
+    onPanResponderTerminationRequest: () => false, // the page doesn't scroll away with it
+    onPanResponderGrant: () => { dragged.current = true; },
+    onPanResponderMove: (_e, g) => {
+      if (now.current.done) return; // finished tasks stay put
+      const d = Math.max(0, g.dx), on = d >= PULL;
+      x.setValue(on ? PULL + (d - PULL) * 0.25 : d);
+      if (on !== now.current.armed) { now.current.armed = on; setArmed(on); if (on) tap('tick'); }
+    },
+    onPanResponderRelease: () => {
+      setTimeout(() => { dragged.current = false; }, 60);
+      const go = now.current.armed; now.current.armed = false; setArmed(false);
+      Animated.spring(x, { toValue: 0, bounciness: 0, speed: 20, useNativeDriver: false }).start();
+      if (go) now.current.onFocus();
+    },
+    onPanResponderTerminate: () => { dragged.current = false; now.current.armed = false; setArmed(false); Animated.spring(x, { toValue: 0, bounciness: 0, useNativeDriver: false }).start(); },
+  })).current;
   return (
-    <View style={j.row}>
-      <Pressable style={j.check} onPress={() => toggleTask(t.id)} accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={(done ? 'Mark not done: ' : 'Mark done: ') + t.t}>
+    <View {...pan.panHandlers}>
+    <Animated.View style={[j.behind, { opacity: x.interpolate({ inputRange: [48, PULL], outputRange: [0, 1], extrapolate: 'clamp' }) }]} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
+      <Text style={[j.focusT, armed && { color: C.green }]}>Focus</Text>
+    </Animated.View>
+    <Animated.View style={[j.row, { transform: [{ translateX: x }] }]}>
+      <Pressable style={j.check} onPress={press(() => toggleTask(t.id))} accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={(done ? 'Mark not done: ' : 'Mark done: ') + t.t}>
         <View style={[j.ring, next && j.ringNext, done && j.ringDone]}>{done ? <Check size={15} /> : null}</View>
       </Pressable>
-      <Pressable style={j.taskBtn} onPress={() => setNav({ task: { id: t.id } })} accessibilityRole="button" accessibilityLabel={`Edit: ${t.t}`}>
+      <Pressable style={j.taskBtn} onPress={press(() => setNav({ task: { id: t.id } }))} accessibilityRole="button" accessibilityLabel={`Edit: ${t.t}`}
+        accessibilityActions={done ? [] : [{ name: 'focus', label: 'Focus' }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'focus') onFocus(); }}>
         <Text style={[j.task, done && { color: C.mut }]}>{t.t}</Text>
       </Pressable>
-      {next ? <Pressable style={j.focus} onPress={onFocus} accessibilityRole="button" accessibilityLabel={`Focus on ${t.t}`}><Text style={j.focusT}>Focus</Text></Pressable> : null}
+    </Animated.View>
     </View>
   );
 }
@@ -163,8 +193,8 @@ const j = StyleSheet.create({
   ringDone: { borderColor: C.green, backgroundColor: C.green },
   taskBtn: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center', paddingVertical: 6 },
   task: { fontFamily: F.body, fontSize: 17.5, lineHeight: 23, color: C.ink },
-  focus: { height: 44, justifyContent: 'center', paddingLeft: 12 },
-  focusT: { fontFamily: F.semi, fontSize: 15, color: C.green },
+  behind: { ...StyleSheet.absoluteFill, justifyContent: 'center' },
+  focusT: { fontFamily: F.semi, fontSize: 16, color: C.mut },
   empty: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60 },
   pRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, minHeight: 74, paddingVertical: 10 },
   hint: { marginTop: 26, fontFamily: F.body, fontSize: 13, color: C.mut },

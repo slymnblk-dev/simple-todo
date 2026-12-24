@@ -22,7 +22,7 @@ export async function loadState() {
       for (const k of Object.keys(DEFAULT_SETTINGS) as (keyof typeof DEFAULT_SETTINGS)[]) if (s.settings && k in s.settings) (settings as any)[k] = s.settings[k];
       if (s.settings && !('backlog' in s.settings) && s.settings.bonus) settings.backlog = true; // Bonus tasks became Backlog
       const backlog = Array.isArray(s.backlog) ? s.backlog.filter((x: any) => x && typeof x.t === 'string').slice(0, 5) : [];
-      state = { days: s.days, name: s.name || '', settings, habits: { items: s.habits?.items || [] }, backlog, projects: readProjects(s.projects), ui: { recapSeen: s.ui?.recapSeen } };
+      state = { days: s.days, name: s.name || '', settings, habits: { items: s.habits?.items || [] }, backlog, projects: readProjects(s.projects), ui: { recapSeen: s.ui?.recapSeen, swiped: s.ui?.swiped } };
       pruneBacklog(state, todayKey); pruneProjects(state.projects, todayKey);
     }
   } catch (e) {}

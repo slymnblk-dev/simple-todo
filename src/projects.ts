@@ -66,7 +66,7 @@ function syncAlert() {
 }
 export function startFocus(pid: string, tid: string) {
   hideToast();
-  update((s) => { s.projects.focus = { pid, tid, start: Date.now(), ms: 0 }; });
+  update((s) => { s.projects.focus = { pid, tid, start: Date.now(), ms: 0 }; s.ui.swiped = true; });
   syncAlert();
 }
 export function pauseFocus() {

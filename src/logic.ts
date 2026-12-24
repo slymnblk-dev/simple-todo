@@ -17,7 +17,7 @@ export type State = {
   habits: { items: Habit[] };
   backlog: BacklogItem[];
   projects: Projects;
-  ui: { recapSeen?: string };
+  ui: { recapSeen?: string; swiped?: boolean };
 };
 
 export const DEFAULT_SETTINGS: Settings = { morning: false, time: '08:00', evening: false, backlog: false, habits: false, garden: false, projects: false, week: false };
