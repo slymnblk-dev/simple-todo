@@ -2,20 +2,14 @@ import React, { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import Constants from 'expo-constants';
-import { BADGE_LIST, backlogWaiting, firstUsedKey, fmtShort, stats } from '../logic';
+import { backlogWaiting, firstUsedKey, fmtShort, nextMilestone, stats } from '../logic';
 import { addBacklog, BACKLOG_MAX, removeBacklog, setBacklogText, tidyBacklog } from '../backlog';
 import { getState, getToday, update, useGrow } from '../store';
 import { goTab, setNav, useNav } from '../nav';
 import { syncReminders } from '../reminders';
-import { Check, Ico, once, oneLine, Switch, toast, WRAP } from '../ui';
+import { Check, Ico, Line, once, oneLine, Switch, toast, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
 import { useWide } from '../wide';
-
-const BADGE_ICON: Record<string, string> = {
-  leaf: 'M8 13 C4 11 3 7 4 3 C8 4 11 7 8 13Z',
-  sun: 'M8 4.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z',
-  flame: 'M8 1.5c1 2.5 4 4 4 7.5a4 4 0 0 1-8 0c0-1.6.8-2.7 1.8-3.6C6 7 7 7.5 7.5 6 7.8 4.6 7.6 3 8 1.5z',
-};
 
 function Sunny() {
   return (
@@ -27,20 +21,6 @@ function Sunny() {
       <Path d="M20.6 24.4 q3.4 3 6.8 0" fill="none" stroke="#5A3A08" strokeWidth={1.5} strokeLinecap="round" />
       <Circle cx={17.6} cy={23.4} r={1.6} fill="#F29A8E" opacity={0.8} /><Circle cx={30.4} cy={23.4} r={1.6} fill="#F29A8E" opacity={0.8} />
     </Svg>
-  );
-}
-
-// Not earned yet: the target number inside a ring that fills as you get closer
-function Ring({ prog, icon }: { prog?: string; icon: string }) {
-  const [n, of] = (prog || '0/1').split('/').map(Number), L = 2 * Math.PI * 26.5;
-  return (
-    <>
-      <Svg width={56} height={56} style={StyleSheet.absoluteFill}>
-        <Circle cx={28} cy={28} r={26.5} fill="none" stroke={C.pot} strokeWidth={3} />
-        {n ? <Circle cx={28} cy={28} r={26.5} fill="none" stroke={C.green} strokeWidth={3} strokeLinecap="round" strokeDasharray={`${(L * n) / of} ${L}`} transform="rotate(-90 28 28)" /> : null}
-      </Svg>
-      {prog ? <Text style={{ fontFamily: F.display, fontSize: 18, color: C.soft }}>{of}</Text> : <Svg width={22} height={22} viewBox="0 0 16 16"><Path d={icon} fill={C.faint} /></Svg>}
-    </>
   );
 }
 
@@ -56,9 +36,9 @@ export default function Profile() {
 function Main() {
   const { s, today } = useGrow(), wide = useWide();
   const st = stats(s, today), first = firstUsedKey(s);
-  const badges = BADGE_LIST(st);
+  const next = nextMilestone(st);
   return (
-    <View style={{ gap: 18 }}>
+    <View>
       <View style={p.who}>
         <View style={p.avatar}><Sunny /></View>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -66,42 +46,27 @@ function Main() {
             maxLength={24} placeholder="Your name" placeholderTextColor={C.placeholder} style={p.name} accessibilityLabel="Your name" />
           <Text style={p.whoSub}>{first ? `Growing since ${fmtShort(first)}` : `${st.total} ${st.total === 1 ? 'day' : 'days'} won`}</Text>
         </View>
-        {wide ? null : <Pressable style={p.gear} onPress={() => setNav({ settings: true })} accessibilityLabel="Settings"><Ico d={ICON.gear} size={22} w={1.7} /></Pressable>}
+        {wide ? null : <Pressable style={p.gear} onPress={() => setNav({ settings: true })} accessibilityLabel="Settings"><Ico d={ICON.gear} size={23} color={C.mut} w={1.7} /></Pressable>}
       </View>
 
       <View style={p.stats}>
         {[[st.cur, 'day streak'], [st.best, 'best streak'], [st.total, 'days won']].map(([n, l]) => (
-          <View key={String(l)} style={{ flex: 1, gap: 4 }}><Text style={[p.statN, wide && { fontSize: 60, lineHeight: 64, letterSpacing: -2.4 }]}>{n}</Text><Text style={p.statL}>{l}</Text></View>
+          <View key={String(l)} style={{ flex: 1, gap: 6 }}><Text allowFontScaling={false} style={[p.statN, wide && { fontSize: 64, lineHeight: 70, letterSpacing: -2.6 }]}>{n}</Text><Text style={p.statL}>{l}</Text></View>
         ))}
       </View>
 
-      <View style={{ marginTop: 6 }}>
-        <View style={p.rowHead}><Text style={p.muted}>Weekly goal</Text><Text style={p.strong}>{`${Math.min(st.week, 5)} of 5 days`}</Text></View>
-        <View style={p.week}>{[0, 1, 2, 3, 4].map((k) => <View key={k} style={[p.weekBar, k < st.week && { backgroundColor: C.green }]} />)}</View>
-      </View>
-
-      {s.settings.backlog ? (
-        <Pressable style={p.listRow} onPress={() => setNav({ backlog: true })} accessibilityRole="button">
-          <Text style={p.setName}>Backlog</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text style={p.value}>{backlogWaiting(s) ? `${backlogWaiting(s)} waiting` : 'Empty'}</Text>
-            <Ico d={ICON.right} size={16} color={C.mut} w={2} />
-          </View>
-        </Pressable>
-      ) : null}
-
-      <View style={p.badges}>
-        <View style={p.rowHead}><Text style={p.badgesTitle}>Milestones</Text><Text style={p.small}>{`${badges.filter((b) => b.got).length} of ${badges.length}`}</Text></View>
-        <View style={p.grid}>
-          {badges.map((b) => (
-            <View key={b.name} style={p.badge}>
-              <View style={[p.bCircle, b.got && { backgroundColor: 'rgba(240,177,74,0.16)' }]}>
-                {b.got ? <Svg width={26} height={26} viewBox="0 0 16 16"><Path d={BADGE_ICON[b.icon]} fill={C.amber} /></Svg> : <Ring prog={b.prog} icon={BADGE_ICON[b.icon]} />}
-              </View>
-              <Text style={[p.bName, b.got && { color: C.ink, fontFamily: F.medium }]}>{b.name}</Text>
+      <View style={{ gap: 38 }}>
+        <Line strong left="Weekly goal" right={`${Math.min(st.week, 5)} of 5 days`} pct={Math.min(st.week, 5) * 20} />
+        {next ? <Line strong {...next} color={C.amber} /> : null}
+        {s.settings.backlog ? (
+          <Pressable style={p.listRow} onPress={() => setNav({ backlog: true })} accessibilityRole="button">
+            <Text style={p.listT}>Backlog</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={p.value}>{backlogWaiting(s) ? `${backlogWaiting(s)} waiting` : 'Empty'}</Text>
+              <Ico d={ICON.right} size={16} color={C.mut} w={2} />
             </View>
-          ))}
-        </View>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -222,21 +187,9 @@ const p = StyleSheet.create({
   name: { fontFamily: F.display, fontSize: 24, letterSpacing: -0.5, color: C.ink, padding: 0, margin: 0 },
   whoSub: { fontFamily: F.body, fontSize: 14, color: C.mut },
   gear: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
-  stats: { flexDirection: 'row', marginTop: 8, paddingVertical: 14 },
-  statN: { fontFamily: F.display, fontSize: 40, lineHeight: 42, letterSpacing: -1.2, color: C.ink },
-  statL: { fontFamily: F.body, fontSize: 13, color: C.mut },
-  rowHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  muted: { fontFamily: F.body, fontSize: 14, color: C.mut },
-  strong: { fontFamily: F.bold, fontSize: 14, color: C.ink },
-  small: { fontFamily: F.body, fontSize: 13, color: C.mut },
-  week: { flexDirection: 'row', gap: 5, marginTop: 9 },
-  weekBar: { flex: 1, height: 6, borderRadius: 99, backgroundColor: C.line },
-  badges: { marginTop: 8 },
-  badgesTitle: { fontFamily: F.medium, fontSize: 17, color: C.ink },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 20, marginTop: 18 },
-  badge: { width: '33.33%', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
-  bCircle: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
-  bName: { fontFamily: F.body, fontSize: 13, lineHeight: 17, color: C.mut, textAlign: 'center' },
+  stats: { flexDirection: 'row', marginTop: 58, marginBottom: 58 },
+  statN: { fontFamily: F.display, fontSize: 52, lineHeight: 58, letterSpacing: -2, color: C.ink },
+  statL: { fontFamily: F.body, fontSize: 14, color: C.mut },
   // settings
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 40, alignSelf: 'flex-start', marginTop: -10, marginLeft: -8, paddingRight: 10 },
   backT: { fontFamily: F.body, fontSize: 15, color: C.mut },
@@ -251,7 +204,8 @@ const p = StyleSheet.create({
   timeT: { fontFamily: F.medium, fontSize: 13, color: C.ink },
   value: { fontFamily: F.body, fontSize: 15, color: C.mut },
   link: { minHeight: 48, justifyContent: 'center' },
-  listRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 52, marginTop: 6 },
+  listRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 48, marginTop: -14 },
+  listT: { fontFamily: F.medium, fontSize: 15, color: C.ink },
   note: { marginTop: 10, fontFamily: F.body, fontSize: 14, lineHeight: 20, color: C.mut },
   blRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58 },
   blRing: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: C.faint, alignItems: 'center', justifyContent: 'center' },

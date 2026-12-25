@@ -98,14 +98,14 @@ def settings():
     time.sleep(2.5); shot('13-settings-on'); tap('Morning plan', last=True, wait=2)
     if find('Allow'): tap('Allow', wait=1.5)
     shot('14-reminder'); see('07:00'); tap('Morning plan', last=True)
-    key('KEYCODE_BACK'); see('Milestones', 'back leaves Settings')
+    key('KEYCODE_BACK'); see('Weekly goal', 'back leaves Settings')
 
 def backlog():
     tap('Backlog'); see('Something for later', 'backlog field')
     field(0); typing('20-backlog-empty')
     for i in range(1, 5): write(f'Backlog task number {i}'); key('KEYCODE_ENTER'); field(i)
     typing('21-backlog-fifth'); write('The fifth one'); key('KEYCODE_ENTER'); shot('22-backlog-full'); key('KEYCODE_BACK')
-    if find('Backlog') and not find('Milestones'): key('KEYCODE_BACK')
+    if find('Backlog') and not find('Weekly goal'): key('KEYCODE_BACK')
 
 def win():
     tap('Today')
@@ -119,6 +119,8 @@ def projects():
     see('0 of 1 today'); see('Set up the contact form')
     tap('Add a task'); time.sleep(0.8); write('Ask for feedback and then fix the things that came up'); key('KEYCODE_ENTER'); see('0 of 2 today', 'return key adds the task'); shot('45-two')
     tap('Add a task'); time.sleep(1); key('KEYCODE_BACK'); see('Add task', 'first back closes only the keyboard'); key('KEYCODE_BACK'); ok(not find('Add task'), 'second back closes the sheet')
+    tap('Add a task'); time.sleep(1.2); key('KEYCODE_BACK'); n = find('When')
+    if n: y = n['b'][1]; sh(f'input swipe 700 {y} 720 {y + 700} 350'); time.sleep(1); ok(not find('Add task'), 'pulling the window down closes it')
     tap('Edit: Set up the contact form'); shot('46-edit'); field(0); typing('47-edit-typing', ['Save', 'Delete']); key('KEYCODE_BACK'); tap('Delete', wait=1.2); shot('48-deleted'); tap('Undo'); see('Set up the contact form', 'undo')
     tap('Mark done: Set up the contact form', wait=1.5); see('1 of 2 today'); shot('49-half')
     tap('This week'); shot('50-week'); tap('Later'); shot('51-later'); tap('Today', last=True)
@@ -133,7 +135,10 @@ def focus():
     see('Swipe a task right to focus'); n = find('Edit: Ask for feedback', part=True)
     if n: y = (n['b'][1] + n['b'][3]) // 2; sh(f'input swipe 400 {y} 480 {y} 300'); time.sleep(1); ok(not find('min left', part=True), 'a short swipe does nothing'); sh(f'input swipe 300 {y} 800 {y} 500'); time.sleep(2)
     if find('Allow'): tap('Allow', wait=1.5)
-    see('min left', part=True); shot('60-focus'); time.sleep(1)
+    see('min left', part=True); shot('60-focus'); time.sleep(5); shot('60b-focus-faded')
+    ok(not find('Leave Focus') and find('Ask for feedback', part=True) and find('min left', part=True), 'after 3 seconds only the name and time are left')
+    sh('input tap 540 1990'); shot('60c-focus-back'); ok(find('min left', part=True), 'the first tap presses nothing')  # where Done is
+    time.sleep(4); sh('input tap 540 700; sleep 0.6; input tap 300 2110'); time.sleep(5); see('Resume', 'the buttons stay while paused'); shot('60d-paused'); tap('Resume')
     al = sh('dumpsys alarm'); ok(re.search(PKG + r'[\s\S]{0,900}?Alarm clock', al) or 'grow-focus' in al or PKG in al, 'an alarm is set for the end of Focus')
     now = int(sh('date +%s')); sh(f'date @{now + 26 * 60}'); time.sleep(8); shot('61-focus-up'); see('Time’s up. Finish when you’re ready.')
     ok('Finish when you' in sh('dumpsys notification --noredact'), '“Time’s up” notification shown')

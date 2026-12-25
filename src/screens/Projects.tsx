@@ -35,7 +35,7 @@ function BigName({ text, share }: { text: string; share: number | null }) {
   const { width } = useWindowDimensions(), wide = useWide();
   const [w, setW] = useState(0);
   const BIG = wide ? 236 : 84, SMALL = wide ? 96 : 46;
-  const room = wide ? Math.min(width - RAIL, 1500) - SIDE - END - 50 : width - 48 - 32;
+  const room = wide ? Math.min(width - RAIL, 1500) - SIDE - END - 8 : width - 48 - 2;
   const fit = w ? Math.floor(Math.min(BIG, (BIG * room) / (w + 2 + (wide ? BIG * 0.05 : 0)))) : 0, size = Math.max(SMALL, fit);
   return (
     <View style={{ flexShrink: 1, minWidth: 0 }}>
@@ -67,7 +67,6 @@ export default function Projects({ height }: { height: number }) {
       <View style={[j.nameBox, { minHeight: height < 700 ? 120 : 150 }, wide && { minHeight: 0, marginTop: 20, marginBottom: 30 }]}>
         <Pressable style={j.nameRow} onPress={() => setNav({ picker: true })} accessibilityRole="button" accessibilityLabel={`${p.name}, ${headLine(p, 'today', week)}. Switch project`}>
           <BigName key={p.id} text={p.name} share={list === 'today' ? (total ? done / total : 0) : null} />
-          <View style={{ marginBottom: wide ? 36 : 12 }}><Ico d={ICON.down} size={wide ? 28 : 20} color={C.mut} w={2.2} /></View>
         </Pressable>
       </View>
       <View style={j.tabs} accessibilityRole="tablist">
@@ -207,7 +206,7 @@ const j = StyleSheet.create({
   sub: { fontFamily: F.body, fontSize: 14, color: C.mut },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   nameBox: { justifyContent: 'flex-end', marginBottom: 24 },
-  nameRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, alignSelf: 'flex-start', maxWidth: '100%' },
+  nameRow: { alignSelf: 'flex-start', maxWidth: '100%' },
   tabs: { flexDirection: 'row', gap: 22, marginBottom: 8 },
   tab: { height: 44, justifyContent: 'center' },
   tabT: { fontFamily: F.body, fontSize: 16, color: C.mut },

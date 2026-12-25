@@ -44,8 +44,6 @@ export const fmtShort = (k: string) => { const d = fromKey(k); return `${MON3[d.
 export const fmtLong = (k: string) => `${fmtWeekday(k)}, ${fmtShort(k)}`; // Monday, Dec 14
 export const fmtDayShort = (k: string) => `${fmtWeekday(k).slice(0, 3)}, ${fmtShort(k)}`; // Mon, Dec 14
 export const fmtMonthYear = (k: string) => { const d = fromKey(k); return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
-export const fmtMonYear = (k: string) => { const d = fromKey(k); return `${MON3[d.getMonth()]} ${d.getFullYear()}`; };
-export const pl = (n: number, w: string) => `${n} ${n === 1 ? w : w + (w === w.toUpperCase() ? 'S' : 's')}`;
 export const plural = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
 /* ───────── Today ───────── */
@@ -101,8 +99,7 @@ export function gardenInfo(s: State, todayKey: string) {
   const nx = STAGES[cur + 1], lo = cur < 0 ? 0 : STAGES[cur][1];
   return {
     ...st,
-    sub: `${plural(st.total)} won · ${cur < 0 ? 'no sprout yet' : STAGES[cur][0]}`,
-    streakSub: `Best ${st.best} · ${nx ? `${nx[0]} in ${plural(nx[1] - st.cur)}` : 'the top. Keep going.'}`,
+    next: nx ? { left: `Next: ${nx[0].toLowerCase()}`, right: `${plural(nx[1] - st.cur)} to go` } : null, // null at the top
     bar: Math.max(2, Math.round((nx ? (st.cur - lo) / (nx[1] - lo) : 1) * 100)),
   };
 }
@@ -125,27 +122,26 @@ export function monthGrid(s: State, first: string, todayKey: string) {
   const daysIn = new Date(y, m + 1, 0).getDate(), lead = dow(first);
   const firstKey = Object.keys(s.days).filter((k) => doneCount(s.days[k]) || s.days[k].items.some((x) => x.t.trim())).sort()[0] || todayKey;
   const cells: MonthCell[] = Array(lead).fill(null);
-  let won = 0, past = 0;
   for (let d = 1; d <= daysIn; d++) {
     const key = keyOf(new Date(y, m, d)), n = doneCount(s.days[key]);
     if (key > todayKey) { cells.push({ key, date: d, kind: 'future', n: 0, today: false, before: false, bonus: 0 }); continue; }
-    if ((key < todayKey || n === 3) && key >= firstKey) { past++; if (n === 3) won++; }
     cells.push({ key, date: d, kind: 'past', n, today: key === todayKey, before: key < firstKey, bonus: n === 3 ? bonusDone(s.days[key]) : 0 });
   }
   return {
-    cells, stat: past ? `${won} of ${past} won` : 'Nothing yet',
+    cells,
     prevOff: first <= firstOfMonth(firstKey), nextOff: first >= firstOfMonth(todayKey),
   };
 }
 
-export const BADGE_LIST = (st: ReturnType<typeof stats>) => [
-  { name: 'First leaf', got: st.anyDone, icon: 'leaf', prog: '' },
-  { name: 'First day won', got: st.total >= 1, icon: 'sun', prog: '' },
-  { name: '7-day streak', got: st.best >= 7, icon: 'flame', prog: `${st.best}/7` },
-  { name: 'Full week', got: st.week >= 5, icon: 'sun', prog: `${st.week}/5` },
-  { name: '30 days won', got: st.total >= 30, icon: 'sun', prog: `${st.total}/30` },
-  { name: '100 days won', got: st.total >= 100, icon: 'sun', prog: `${st.total}/100` },
-];
+// Profile: the one milestone to reach next, or null once all are reached
+export function nextMilestone(st: ReturnType<typeof stats>) {
+  const at = (left: string, n: number, of: number, unit = '') => ({ left: `Next: ${left}`, right: `${of - n}${unit} to go`, pct: Math.round((n / of) * 100) });
+  if (!st.anyDone) return at('first leaf', 0, 1, ' task');
+  if (!st.total) return at('first day won', 0, 1, ' day');
+  if (st.best < 7) return at('7-day streak', st.cur, 7);
+  for (const n of [30, 100]) if (st.total < n) return at(`${n} days won`, st.total, n);
+  return null;
+}
 
 /* ───────── Habits ───────── */
 export const BADGES = [3, 7, 10, 21, 30, 66, 100, 365], WBADGES = [3, 8, 12, 26, 52];
@@ -156,7 +152,7 @@ export const hDone = (h: Habit, k: string) => hLvl(h, k) >= 1;
 export const isWeekly = (h: Habit) => h.freq.type === 'weekly';
 export const hDue = (h: Habit, k: string) => k >= h.createdAt && (h.freq.type !== 'days' || h.freq.days.includes(dow(k)));
 export const weekDone = (h: Habit, mon: string) => { let n = 0; for (let i = 0; i < 7; i++) if (hDone(h, shiftK(mon, i))) n++; return n; };
-export const freqText = (h: Habit) => (h.freq.type === 'daily' ? 'DAILY' : h.freq.type === 'weekly' ? `${h.freq.n}× A WEEK` : h.freq.days.slice().sort((a, b) => a - b).map((d) => WD[d]).join(' '));
+export const freqText = (h: Habit) => (h.freq.type === 'daily' ? 'Every day' : h.freq.type === 'weekly' ? (h.freq.n === 1 ? 'Once a week' : `${h.freq.n} times a week`) : h.freq.days.slice().sort((a, b) => a - b).map((d) => WDN[d]).join(', '));
 export const weekLabel = (mon: string, todayKey: string) => (mon === monOf(todayKey) ? 'This week' : `${fmtShort(mon)} – ${fmtShort(shiftK(mon, 6))}`);
 
 export type HStats = { cur: number; best: number; freezes: number; frozen: Set<string>; total: number; weekly: boolean };
@@ -178,15 +174,6 @@ export function hStats(h: Habit, todayKey: string): HStats {
   }
   if (hDue(h, todayKey) && hDone(h, todayKey)) { s.cur++; s.best = Math.max(s.best, s.cur); }
   return s;
-}
-// share of due days done between two keys (today only counts once logged)
-export function rangePct(h: Habit, a: string, b: string, todayKey: string) {
-  let got = 0, due = 0;
-  for (let k = a < h.createdAt ? h.createdAt : a; k <= b && k <= todayKey; k = shiftK(k, 1)) {
-    if (!hDue(h, k) || (k === todayKey && !h.log[k])) continue;
-    due++; got += hLvl(h, k);
-  }
-  return due ? got / due : null;
 }
 // full: score against the whole week (every due day, whole weekly target); otherwise pace up to `upto`
 export function weekScore(items: Habit[], mon: string, upto: string, todayKey: string, full = false) {

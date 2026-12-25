@@ -71,7 +71,7 @@ function Main() {
   useEffect(() => { if ((!s.settings.habits && nav.tab === 'habits') || (!s.settings.garden && nav.tab === 'garden') || (!s.settings.projects && nav.tab === 'projects')) goTab('today'); }, [s.settings.habits, s.settings.garden, s.settings.projects]);
 
   const tabs = (['today', 'projects', 'habits', 'garden', 'profile'] as Tab[]).filter((t) => (t === 'today' || t === 'profile' ? true : s.settings[t]));
-  const navH = wide ? 24 : 72 + ins.bottom;
+  const navH = wide ? 24 : 80 + ins.bottom;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       {/* ends above the keyboard; the bottom bar hides while you type */}
@@ -93,10 +93,9 @@ function Main() {
             const on = nav.tab === t;
             return (
               <Pressable key={t} style={wide ? [a.railBtn, t === 'profile' && { marginTop: 'auto' }] : a.navBtn} onPress={() => goTab(t)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t[0].toUpperCase() + t.slice(1)}>
-                <Svg width={wide ? 24 : 22} height={wide ? 24 : 22} viewBox="0 0 24 24" fill="none">
-                  <Path d={ICON[t]} stroke={on ? C.ink : C.mut} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+                <Svg width={30} height={30} viewBox="0 0 24 24" fill="none">
+                  <Path d={ICON[t]} stroke={on ? C.ink : C.navOff} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
                 </Svg>
-                <View style={[a.dot, on && { backgroundColor: C.ink }]} />
               </Pressable>
             );
           })}
@@ -121,11 +120,10 @@ const a = StyleSheet.create({
   navRoomy: { justifyContent: 'center', paddingHorizontal: '25%' },
   page: { flexGrow: 1, width: '100%', alignSelf: 'center', maxWidth: 1500, paddingTop: 40, paddingBottom: 56, paddingLeft: SIDE, paddingRight: END },
   rail: { position: 'absolute', left: 0, top: 0, bottom: 0, width: RAIL, paddingVertical: 28, alignItems: 'center', gap: 14 },
-  railBtn: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  railBtn: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
   top: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: C.bg },
   nav: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', justifyContent: 'space-around', paddingTop: 8, paddingHorizontal: 10, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line },
-  navBtn: { flex: 1, height: 54, alignItems: 'center', justifyContent: 'center', gap: 7 },
-  dot: { width: 5, height: 5, borderRadius: 99, backgroundColor: 'transparent' },
+  navBtn: { flex: 1, height: 60, alignItems: 'center', justifyContent: 'center' },
 });
 
 if (Platform.OS === 'web') {

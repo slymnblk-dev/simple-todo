@@ -8,7 +8,7 @@ import {
 import { getState, getToday, update, useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { play, tap } from '../feedback';
-import { Check, DashRing, Ico, toast } from '../ui';
+import { Check, Ico, toast } from '../ui';
 import { C, F, ICON } from '../theme';
 import { useHover, useWide } from '../wide';
 import { HabitPage } from './HabitOverlays';
@@ -29,29 +29,31 @@ export function logHabit(id: string, k: string) {
   else if (c >= t && !n) toast(`Cleared · ${h.name}`, () => update(() => { h.log[k] = c; }));
 }
 
-// One circle of the week strip
-export function Dot({ kind, lvl = 0, size, count, onPress, label }: { kind: CellKind; lvl?: number; size: number; count?: boolean; onPress?: () => void; label?: string }) {
+// One circle of the week strip: soft ticks for past days, bright green for today, a small dot for a missed or coming day
+export function Dot({ kind, lvl = 0, size, count, now, onPress, label }: { kind: CellKind; lvl?: number; size: number; count?: boolean; now?: boolean; onPress?: () => void; label?: string }) {
   let body: React.ReactNode;
-  const r = size / 2;
+  const box = { width: size, height: size, borderRadius: size / 2, alignItems: 'center' as const, justifyContent: 'center' as const };
   if (kind === 'nd') body = <View style={{ width: 8, height: 1.5, backgroundColor: C.line }} />;
-  else if (kind === 'fut') body = <View style={{ width: size, height: size }}><DashRing size={size} color={C.line} /></View>;
-  else if (kind === 'done') body = <View style={{ width: size, height: size, borderRadius: r, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' }}><Check size={size > 30 ? 19 : 15} /></View>;
-  else if (count) body = <Pie size={size} lvl={lvl} ring={4} inner={<Ico d={ICON.plusSm} size={16} w={2.2} />} />;
-  else if (kind === 'part') body = <Pie size={size} lvl={lvl} ring={0} />;
-  else body = <View style={{ width: size, height: size, borderRadius: r, borderWidth: kind === 'today' ? 2 : 1.5, borderColor: kind === 'today' ? C.ink : C.faint }} />;
-  if (!onPress) return <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>{body}</View>;
-  return <Pressable onPress={onPress} accessibilityLabel={label} style={({ pressed }) => [{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }, pressed && { transform: [{ scale: 0.88 }] }]}>{body}</Pressable>;
+  else if (kind === 'fut') body = <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: C.fieldLine }} />;
+  else if (kind === 'done') body = <View style={[box, { backgroundColor: now ? C.green : C.past }]}><Check size={size * 0.5} color={now ? C.on : C.pastTick} w={now ? 2.4 : 2} /></View>;
+  else if (count) body = <Pie size={size} lvl={lvl} inner={<Ico d={ICON.plusSm} size={size < 30 ? 12 : 16} w={2.2} />} />;
+  else if (kind === 'part') body = <Pie size={size} lvl={lvl} />;
+  else if (kind === 'today') body = <View style={[box, { borderWidth: 2, borderColor: C.ink }]} />;
+  else body = <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: C.faint }} />;
+  const cell = { width: 40, height: 40, alignItems: 'center' as const, justifyContent: 'center' as const };
+  if (!onPress) return <View style={cell}>{body}</View>;
+  return <Pressable onPress={onPress} accessibilityLabel={label} style={({ pressed }) => [cell, pressed && { transform: [{ scale: 0.88 }] }]}>{body}</Pressable>;
 }
-// Progress as a pie (partial days) or a ring with a + inside (count habits, today)
-function Pie({ size, lvl, ring, inner }: { size: number; lvl: number; ring: number; inner?: React.ReactNode }) {
+// Progress as a quiet pie (past days) or a ring with a + inside (count habits, today)
+function Pie({ size, lvl, inner }: { size: number; lvl: number; inner?: React.ReactNode }) {
   const r = size / 2, a = Math.min(0.9999, lvl) * 2 * Math.PI, x = r + r * Math.sin(a), y = r - r * Math.cos(a);
   const wedge = lvl > 0 ? `M${r} ${r} L${r} 0 A${r} ${r} 0 ${a > Math.PI ? 1 : 0} 1 ${x} ${y} Z` : '';
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-        {ring ? <Circle cx={r} cy={r} r={r} fill={C.line} /> : <Circle cx={r} cy={r} r={r - 1} fill="none" stroke={C.green} strokeWidth={2} />}
-        {wedge ? <Path d={wedge} fill={C.green} /> : null}
-        {ring ? <Circle cx={r} cy={r} r={r - ring} fill={C.bg} /> : null}
+        <Circle cx={r} cy={r} r={r} fill={inner ? C.pot : C.past} />
+        {wedge ? <Path d={wedge} fill={inner ? C.green : C.pastTick} opacity={inner ? 1 : 0.5} /> : null}
+        {inner ? <Circle cx={r} cy={r} r={r - 3} fill={C.bg} /> : null}
       </Svg>
       {inner ? <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>{inner}</View> : null}
     </View>
@@ -144,7 +146,7 @@ export default function Habits() {
                     return (
                       <View key={d} style={h.col}>
                         <Text style={[h.dayL, isT && h.dayNow]}>{isT ? 'Today' : WD[d]}</Text>
-                        <Dot kind={c.kind} lvl={c.lvl} size={isT ? 38 : 28} count={count} onPress={c.tap ? () => logHabit(x.id, k) : undefined} label={`${x.name}, ${isT ? 'today' : k}`} />
+                        <Dot kind={c.kind} lvl={c.lvl} size={32} now={isT} count={count} onPress={c.tap ? () => logHabit(x.id, k) : undefined} label={`${x.name}, ${isT ? 'today' : k}`} />
                       </View>
                     );
                   })}
@@ -163,14 +165,8 @@ export default function Habits() {
                 </Pressable>
                 <View style={{ flexDirection: 'row' }}>
                   {[0, 1, 2, 3, 4, 5, 6].map((d) => {
-                    const k = shiftK(week, d), c = weekCell(x, k, today, false);
-                    const body = c.kind === 'fut' ? <View style={h.futDot} /> : c.kind === 'nd' ? null
-                      : c.kind === 'done' ? <View style={[h.cDot, { backgroundColor: C.green }]} />
-                      : c.kind === 'part' ? <Pie size={18} lvl={c.lvl} ring={0} />
-                      : <View style={[h.cDot, { borderWidth: c.kind === 'today' ? 2 : 1.5, borderColor: c.kind === 'today' ? C.ink : C.faint }]} />;
-                    return c.tap
-                      ? <Pressable key={d} style={h.cCell} onPress={() => logHabit(x.id, k)}>{body}</Pressable>
-                      : <View key={d} style={h.cCell}>{body}</View>;
+                    const k = shiftK(week, d), c = weekCell(x, k, today, false), count = k === today && hTarget(x) > 1 && c.lvl < 1;
+                    return <View key={d} style={h.cCell}><Dot kind={c.kind} lvl={c.lvl} size={22} now={k === today} count={count} onPress={c.tap ? () => logHabit(x.id, k) : undefined} label={`${x.name}, ${k === today ? 'today' : k}`} /></View>;
                   })}
                 </View>
               </View>
@@ -193,7 +189,7 @@ function WideRow({ x, sep, week, today, open }: { x: Habit; sep: boolean; week: 
       </View>
       {[0, 1, 2, 3, 4, 5, 6].map((d) => {
         const k = shiftK(week, d), isT = k === today, c = weekCell(x, k, today, true), count = isT && hTarget(x) > 1 && c.lvl < 1;
-        return <View key={d} style={h.wCell}><Dot kind={c.kind} lvl={c.lvl} size={isT ? 44 : 34} count={count} onPress={c.tap ? () => logHabit(x.id, k) : undefined} label={`${x.name}, ${isT ? 'today' : k}`} /></View>;
+        return <View key={d} style={h.wCell}><Dot kind={c.kind} lvl={c.lvl} size={40} now={isT} count={count} onPress={c.tap ? () => logHabit(x.id, k) : undefined} label={`${x.name}, ${isT ? 'today' : k}`} /></View>;
       })}
     </View>
   );
@@ -239,8 +235,6 @@ const h = StyleSheet.create({
   cSep: { borderTopWidth: 1, borderTopColor: C.line },
   cName: { fontFamily: F.semi, fontSize: 15.5, lineHeight: 19, color: C.ink },
   cCell: { width: 30, height: 40, alignItems: 'center', justifyContent: 'center' },
-  cDot: { width: 18, height: 18, borderRadius: 9 },
-  futDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: C.faint },
   hint: { marginTop: 16, fontFamily: F.body, fontSize: 13, color: C.mut },
   empty: { alignItems: 'center', gap: 10, paddingVertical: 40, paddingHorizontal: 12 },
   emptyDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, borderColor: C.faint },

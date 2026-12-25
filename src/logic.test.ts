@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  freshState, shiftK, monOf, dow, stats, gardenInfo, hStats, weekScore, weekCell, nextLog, retarget,
+  freshState, shiftK, monOf, dow, stats, gardenInfo, nextMilestone, hStats, weekScore, weekCell, nextLog, retarget,
   statusText, backlogToday, backlogWaiting, pruneBacklog, syncDayBacklog, monthGrid, daySummary, habitsToday, recap, shouldRecap, monthKeys, fmtLong, fmtShort, weekLabel,
   type Habit, type State,
 } from './logic.ts';
@@ -32,9 +32,17 @@ test('day streak counts back from yesterday until today is won', () => {
 
 test('garden stage line', () => {
   const g = gardenInfo(withDays(['2026-12-15', '2026-12-16']), T);
-  assert.equal(g.sub, '2 days won · Sprout');
-  assert.equal(g.streakSub, 'Best 2 · Sapling in 5 days');
-  assert.equal(gardenInfo(freshState(), T).sub, '0 days won · no sprout yet');
+  assert.deepEqual(g.next, { left: 'Next: sapling', right: '5 days to go' });
+});
+
+test('the next milestone', () => {
+  const at = (keys: string[]) => nextMilestone(stats(withDays(keys), T));
+  assert.equal(nextMilestone(stats(freshState(), T))?.left, 'Next: first leaf');
+  assert.deepEqual(at(['2026-12-15', '2026-12-16']), { left: 'Next: 7-day streak', right: '5 to go', pct: 29 });
+  const row = (n: number) => Array.from({ length: n }, (_, i) => shiftK(T, -1 - i));
+  assert.deepEqual(at(row(10)), { left: 'Next: 30 days won', right: '20 to go', pct: 33 });
+  assert.equal(at(row(30))?.left, 'Next: 100 days won');
+  assert.equal(at(row(100)), null);
 });
 
 test('status line', () => {
@@ -65,7 +73,6 @@ test('month grid and day summary', () => {
   s.days['2026-12-03'] = { items: [{ t: 'a', d: true }, { t: 'b', d: false }, { t: 'c', d: false }] };
   const g = monthGrid(s, '2026-12-01', T);
   assert.equal(g.cells.filter((c) => c === null).length, 1); // Dec 1 2026 is a Tuesday
-  assert.equal(g.stat, '2 of 16 won');
   assert.ok(g.prevOff && g.nextOff);
   assert.equal(daySummary(s, '2026-12-03', T), 'Thu, Dec 3 · 1 of 3');
   assert.equal(daySummary(s, '2026-12-16', T), 'Yesterday · nothing planted');

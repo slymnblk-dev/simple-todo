@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, BackHandler, Easing, Keyboard, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import { C, F, ICON } from './theme';
 import { useRoomy } from './wide';
 
@@ -10,14 +10,6 @@ export function Ico({ d, size = 22, color = C.ink, w = 1.8, box = 24 }: { d: str
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${box} ${box}`} fill="none">
       <Path d={d} stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
-// A dashed circle outline (SVG, so it looks the same on every Android version)
-export function DashRing({ size, color, w = 1.5, dash = '3 3.5' }: { size: number; color: string; w?: number; dash?: string }) {
-  return (
-    <Svg width={size} height={size} style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Circle cx={size / 2} cy={size / 2} r={size / 2 - w / 2} fill="none" stroke={color} strokeWidth={w} strokeDasharray={dash} />
     </Svg>
   );
 }
@@ -94,21 +86,22 @@ export function useReveal(ref: React.RefObject<ScrollViewInstance | null>, kb: n
 
 /* ───────── Bottom sheet ───────── */
 // Drawn inside the app's own window (not a Modal), so it can rise above the keyboard. Render it at the root, after the screens.
-export function Sheet({ open, onClose, children, tall, footer, overlay, asking }: { open: boolean; onClose: () => void; children: React.ReactNode; tall?: boolean; footer?: React.ReactNode; overlay?: React.ReactNode; asking?: boolean }) {
-  const ins = useSafeAreaInsets(), kb = useKeyboard(), wide = useRoomy();
+// page: fills the whole screen instead
+export function Sheet({ open, onClose, children, page, footer, overlay, asking }: { open: boolean; onClose: () => void; children: React.ReactNode; page?: boolean; footer?: React.ReactNode; overlay?: React.ReactNode; asking?: boolean }) {
+  const ins = useSafeAreaInsets(), kb = useKeyboard(), roomy = useRoomy(), wide = roomy && !page, { height } = useWindowDimensions();
   const y = useRef(new Animated.Value(600)).current, fade = useRef(new Animated.Value(0)).current, lift = useRef(new Animated.Value(0)).current;
   const [shown, setShown] = useState(open);
   const scroll = useRef<ScrollViewInstance>(null), onScroll = useReveal(scroll, shown ? kb : 0);
   const closeRef = useRef(onClose); closeRef.current = onClose;
   useEffect(() => {
     if (open) {
-      setShown(true); y.setValue(wide ? 24 : 600);
+      setShown(true); y.setValue(wide ? 24 : page ? height : 600);
       Animated.timing(y, { toValue: 0, duration: 380, easing: Easing.bezier(0.2, 0.9, 0.2, 1), useNativeDriver: true }).start();
       Animated.timing(fade, { toValue: 1, duration: 220, useNativeDriver: true }).start();
     } else if (shown) {
       Keyboard.dismiss();
       Animated.timing(fade, { toValue: 0, duration: 220, useNativeDriver: true }).start();
-      Animated.timing(y, { toValue: wide ? 24 : 700, duration: 220, useNativeDriver: true }).start(({ finished }) => { if (finished) setShown(false); });
+      Animated.timing(y, { toValue: wide ? 24 : Math.max(700, height), duration: 220, useNativeDriver: true }).start(({ finished }) => { if (finished) setShown(false); });
     }
   }, [open]);
   useEffect(() => { Animated.timing(lift, { toValue: kb, duration: 140, useNativeDriver: false }).start(); }, [kb]);
@@ -117,31 +110,31 @@ export function Sheet({ open, onClose, children, tall, footer, overlay, asking }
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { closeRef.current(); return true; });
     return () => sub.remove();
   }, [open]);
+  // pull a window down to close it (not while its list is scrolled, and not on desktop)
+  const at = useRef(0), can = useRef(false); can.current = open && !wide && !page && !asking;
+  const back0 = () => Animated.spring(y, { toValue: 0, bounciness: 0, speed: 20, useNativeDriver: true }).start();
+  const pan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_e, g) => can.current && at.current <= 0 && g.dy > 10 && g.dy > Math.abs(g.dx) * 1.5,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderMove: (_e, g) => y.setValue(Math.max(0, g.dy)),
+    onPanResponderRelease: (_e, g) => { if (g.dy > 90 || (g.dy > 20 && g.vy > 0.8)) closeRef.current(); else back0(); },
+    onPanResponderTerminate: back0,
+  })).current;
   if (!shown) return null;
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 20 }]} pointerEvents={open ? 'auto' : 'none'} accessibilityViewIsModal>
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}><Pressable style={[st.scrim, wide && { backgroundColor: 'rgba(8,14,10,0.72)' }]} onPress={onClose} accessibilityLabel="Close" /></Animated.View>
-      <Animated.View style={[st.sheetRoom, wide && st.dialogRoom, { paddingTop: ins.top + 12, paddingBottom: lift }]} pointerEvents="box-none" importantForAccessibility={asking ? 'no-hide-descendants' : 'auto'}>
-        <Animated.View style={[st.sheet, tall && { flex: 1 }, wide && [st.dialog, { opacity: fade }], { transform: [{ translateY: y }] }]}>
-          {wide ? null : <View style={st.grip} />}
-          <ScrollView ref={scroll} onScroll={onScroll} scrollEventThrottle={16} style={{ flexGrow: tall ? 1 : 0, flexShrink: 1 }} contentContainerStyle={{ gap: 12, paddingBottom: footer ? 12 : 24 + ins.bottom }}
+      <Animated.View style={[st.sheetRoom, wide && st.dialogRoom, { paddingTop: page ? 0 : ins.top + 12, paddingBottom: lift }]} pointerEvents="box-none" importantForAccessibility={asking ? 'no-hide-descendants' : 'auto'}>
+        <Animated.View {...pan.panHandlers} style={[st.sheet, page && [st.page, { paddingTop: ins.top }], wide && [st.dialog, { opacity: fade }], { transform: [{ translateY: y }] }]}>
+          <ScrollView ref={scroll} onScroll={(e) => { at.current = e.nativeEvent.contentOffset.y; onScroll(e); }} scrollEventThrottle={16} style={{ flexGrow: page ? 1 : 0, flexShrink: 1, marginHorizontal: wide ? -30 : -24 }} contentContainerStyle={[{ paddingHorizontal: wide ? 30 : 24, paddingBottom: footer ? 14 : 28 + ins.bottom }, page && st.pageIn]}
             keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView>
-          {footer ? <View style={[st.footer, wide && { borderTopWidth: 0, marginHorizontal: -28, paddingHorizontal: 28, paddingTop: 10 }, { paddingBottom: (wide ? 26 : 14) + (kb ? 0 : ins.bottom) }]}>{footer}</View> : null}
+          {footer ? <View style={[st.footer, { paddingBottom: (wide ? 28 : 20) + (kb ? 0 : ins.bottom) }]}>{footer}</View> : null}
         </Animated.View>
       </Animated.View>
       {overlay}
     </View>
   );
 }
-export function SheetHead({ title, onClose }: { title: string; onClose: () => void }) {
-  return (
-    <View style={st.sheetHead}>
-      <Text style={st.sheetTitle}>{title}</Text>
-      <Pressable style={st.sheetX} onPress={onClose} accessibilityLabel="Close"><Ico d={ICON.close} size={16} w={2} /></Pressable>
-    </View>
-  );
-}
-
 /* ───────── Confirm ───────── */
 export function Confirm({ open, title, body, ok, onOk, onCancel }: { open: boolean; title: string; body: string; ok: string; onOk: () => void; onCancel: () => void }) {
   useEffect(() => { if (open) Keyboard.dismiss(); }, [open]);
@@ -173,18 +166,45 @@ export function Switch({ on, onPress, label }: { on: boolean; onPress: () => voi
     </Pressable>
   );
 }
-export function Seg<T extends string | number>({ value, options, onChange, wide, style }: { value: T; options: [T, string][]; onChange: (v: T) => void; wide?: boolean; style?: StyleProp<ViewStyle> }) {
+// Plain text choices: the chosen one is white and bolder
+export function Pick<T extends string | number>({ value, options, onChange, size = 17, gap = 24 }: { value: T; options: [T, string][]; onChange: (v: T) => void; size?: number; gap?: number }) {
   return (
-    <View style={[st.seg, style]} accessibilityRole="radiogroup">
-      {options.map(([v, label]) => {
-        const on = v === value;
-        return (
-          <Pressable key={String(v)} onPress={() => onChange(v)} accessibilityRole="radio" accessibilityState={{ checked: on }}
-            style={[st.segBtn, wide && { flex: 1, height: 40, paddingHorizontal: 4 }, on && st.segOn]}>
-            <Text style={[st.segText, on && st.segTextOn]}>{label}</Text>
-          </Pressable>
-        );
-      })}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: gap }} accessibilityRole="radiogroup">
+      {options.map(([v, label]) => (
+        <Pressable key={String(v)} onPress={() => onChange(v)} accessibilityRole="radio" accessibilityState={{ checked: v === value }} hitSlop={{ left: gap / 2, right: gap / 2 }} style={st.pick}>
+          <Text style={[st.pickT, { fontSize: size }, v === value && st.pickOn]}>{label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+// Month or year on the left, earlier and later on the right
+export function Step({ label, what, prevOff, nextOff, onStep }: { label: string; what: string; prevOff: boolean; nextOff: boolean; onStep: (v: number) => void }) {
+  return (
+    <View style={st.step}>
+      <Text style={st.stepT}>{label}</Text>
+      <Pressable style={[st.stepBtn, prevOff && { opacity: 0.3 }]} disabled={prevOff} onPress={() => onStep(-1)} accessibilityLabel={`Previous ${what}`}><Ico d={ICON.left} size={16} color={C.mut} w={2.2} /></Pressable>
+      <Pressable style={[st.stepBtn, nextOff && { opacity: 0.3 }]} disabled={nextOff} onPress={() => onStep(1)} accessibilityLabel={`Next ${what}`}><Ico d={ICON.right} size={16} color={C.mut} w={2.2} /></Pressable>
+    </View>
+  );
+}
+// The big streak number with two lines next to it (phone)
+export function Hero({ n, title, sub }: { n: number; title: string; sub: string }) {
+  return (
+    <View style={st.hero}>
+      <Text allowFontScaling={false} style={st.heroN}>{n}</Text>
+      <View style={{ flex: 1, gap: 2 }}><Text style={st.heroT}>{title}</Text><Text style={st.heroS}>{sub}</Text></View>
+    </View>
+  );
+}
+// Two short texts above a thin line
+export function Line({ left, right, pct, color, strong }: { left: string; right: string; pct: number; color?: string; strong?: boolean }) {
+  return (
+    <View style={{ gap: 12 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+        <Text style={[st.lineT, strong && { fontFamily: F.medium, fontSize: 15, color: C.ink }]}>{left}</Text><Text style={[st.lineT, strong && { fontSize: 15 }]}>{right}</Text>
+      </View>
+      <Bar pct={pct} h={3} color={color} />
     </View>
   );
 }
@@ -209,17 +229,16 @@ export const st = StyleSheet.create({
   toastBtn: { height: 40, paddingHorizontal: 14, borderRadius: 12, backgroundColor: C.toastBtn, justifyContent: 'center' },
   toastBtnText: { fontFamily: F.bold, fontSize: 14, color: C.toastBtnText },
   // sheets
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(8,14,10,0.5)' },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(6,10,8,0.62)' },
   center: { alignItems: 'center', justifyContent: 'center', padding: 24 },
   sheetRoom: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
   dialogRoom: { justifyContent: 'center', alignItems: 'center' },
-  dialog: { width: 500, borderRadius: 28, paddingTop: 26, paddingHorizontal: 28, overflow: 'hidden' },
-  sheet: { flexShrink: 1, minHeight: 0, backgroundColor: C.sheet, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 10, paddingHorizontal: 20 },
-  grip: { width: 40, height: 4, borderRadius: 99, backgroundColor: C.fieldLine, alignSelf: 'center', marginBottom: 12 },
-  footer: { flexDirection: 'row', gap: 10, marginHorizontal: -20, paddingHorizontal: 20, paddingTop: 12, borderTopWidth: 1, borderTopColor: C.fieldLine, backgroundColor: C.sheet },
-  sheetHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  dialog: { width: 500, borderRadius: 28, paddingTop: 30, paddingHorizontal: 30, overflow: 'hidden' },
+  sheet: { flexShrink: 1, minHeight: 0, backgroundColor: C.sheet, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 26, paddingHorizontal: 24 },
+  page: { flex: 1, backgroundColor: C.bg, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+  pageIn: { flexGrow: 1, width: '100%', maxWidth: 520, alignSelf: 'center', paddingTop: 12 },
+  footer: { flexDirection: 'row', gap: 10, paddingTop: 10 },
   sheetTitle: { fontFamily: F.display, fontSize: 24, color: C.ink, letterSpacing: -0.3 },
-  sheetX: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, borderColor: C.fieldLine, backgroundColor: C.field, alignItems: 'center', justifyContent: 'center' },
   // confirm
   confirm: { width: '100%', maxWidth: 340, backgroundColor: C.sheet, borderRadius: 24, padding: 20, gap: 8 },
   confirmBody: { fontFamily: F.body, fontSize: 14.5, lineHeight: 21, color: C.soft, marginBottom: 8 },
@@ -231,9 +250,25 @@ export const st = StyleSheet.create({
   // switch + segments
   switch: { width: 50, height: 30, borderRadius: 99, padding: 3 },
   knob: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#fff', elevation: 2, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 2.5, shadowOffset: { width: 0, height: 2 } },
-  seg: { flexDirection: 'row', padding: 3, borderRadius: 12, backgroundColor: C.chip, gap: 2 },
-  segBtn: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: C.segOn },
-  segText: { fontFamily: F.medium, fontSize: 13, color: C.soft },
-  segTextOn: { fontFamily: F.bold, color: C.ink },
+  // plain choices, month steps, the big number, lines
+  pick: { minHeight: 44, justifyContent: 'center' },
+  pickT: { fontFamily: F.body, color: C.mut },
+  pickOn: { fontFamily: F.semi, color: C.ink },
+  step: { flexDirection: 'row', alignItems: 'center', marginRight: -10 },
+  stepT: { flex: 1, fontFamily: F.body, fontSize: 15, color: C.mut },
+  stepBtn: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
+  hero: { flexDirection: 'row', alignItems: 'flex-end', gap: 16 },
+  heroN: { fontFamily: F.display, fontSize: 112, lineHeight: 120, letterSpacing: -5.6, marginTop: -20, marginBottom: -20, paddingRight: 6, color: C.ink, includeFontPadding: false },
+  heroT: { fontFamily: F.semi, fontSize: 20, lineHeight: 26, color: C.ink },
+  heroS: { fontFamily: F.body, fontSize: 15, lineHeight: 20, color: C.mut },
+  lineT: { fontFamily: F.body, fontSize: 14, color: C.mut, flexShrink: 1 },
+  // add and edit windows: big text to type in, no boxes
+  bigIn: { fontFamily: F.display, fontSize: 27, lineHeight: 34, letterSpacing: -0.8, minHeight: 40, padding: 0, margin: 0, color: C.ink },
+  group: { marginTop: 26, gap: 12 },
+  label: { fontFamily: F.body, fontSize: 13, color: C.mut },
+  err: { fontFamily: F.body, fontSize: 14, color: C.danger, marginTop: 8 },
+  main: { flex: 1, height: 54, borderRadius: 16, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
+  mainT: { fontFamily: F.bold, fontSize: 16, color: C.on },
+  quietDel: { height: 54, paddingRight: 18, paddingLeft: 4, alignItems: 'center', justifyContent: 'center' },
+  quietDelT: { fontFamily: F.semi, fontSize: 16, color: C.danger },
 });
