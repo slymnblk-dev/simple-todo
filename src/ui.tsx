@@ -188,6 +188,16 @@ export function Pick<T extends string | number>({ value, options, onChange, size
     </View>
   );
 }
+// Seven columns, week by week. Real rows: a percentage width can round up on a phone and push Sunday to the next line
+export function Weeks({ cells, gap }: { cells: React.ReactNode[]; gap: number }) {
+  return (
+    <View style={{ gap, marginHorizontal: -6 }}>
+      {Array.from({ length: Math.ceil(cells.length / 7) }, (_, r) => (
+        <View key={r} style={{ flexDirection: 'row' }}>{[0, 1, 2, 3, 4, 5, 6].map((i) => <View key={i} style={{ flex: 1, alignItems: 'center' }}>{cells[r * 7 + i]}</View>)}</View>
+      ))}
+    </View>
+  );
+}
 // Month or year on the left, earlier and later on the right
 export function Step({ label, what, prevOff, nextOff, onStep }: { label: string; what: string; prevOff: boolean; nextOff: boolean; onStep: (v: number) => void }) {
   return (

@@ -8,7 +8,7 @@ import {
 import { update, useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { play } from '../feedback';
-import { Check, Confirm, Hero, Ico, Line, once, oneLine, Pick, Sheet, st as ui, Step, toast, useKept, WRAP } from '../ui';
+import { Check, Confirm, Hero, Ico, Line, once, oneLine, Pick, Sheet, st as ui, Step, toast, useKept, Weeks, WRAP } from '../ui';
 import { logHabit } from './Habits';
 import { C, F, ICON } from '../theme';
 import { useWide } from '../wide';
@@ -61,7 +61,7 @@ function DetailBody({ h, open, close, today, view, setView, month, setMonth, wee
       <>
         <Step label={label} prevOff={prevOff} nextOff={nextOff} what={view} onStep={(v) => (view === 'week' ? setWeek(shiftK(week, 7 * v)) : setMonth(stepMonth(month, v)))} />
         <View style={d.days}>{WD.map((x, i) => <Text key={i} style={[d.dayL, isNow && i === (fromKey(today).getDay() + 6) % 7 && d.dayNow]}>{x}</Text>)}</View>
-        <View style={d.cal}>{keys.map((k, i) => <View key={i} style={d.calCell}>{k ? <DayCell h={h} k={k} sx={sx} today={today} /> : null}</View>)}</View>
+        <Weeks gap={6} cells={keys.map((k) => (k ? <DayCell h={h} k={k} sx={sx} today={today} /> : null))} />
         {keys.some((k) => k && sx.frozen.has(k)) ? <Text style={d.frozen}>❄ Missed, but your streak was saved</Text> : null}
       </>
     );
@@ -297,8 +297,6 @@ const d = StyleSheet.create({
   days: { flexDirection: 'row', marginHorizontal: -6, marginTop: 4, marginBottom: 8 },
   dayL: { flex: 1, textAlign: 'center', fontFamily: F.body, fontSize: 12, color: C.mut },
   dayNow: { fontFamily: F.bold, color: C.ink },
-  cal: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 6, marginHorizontal: -6 },
-  calCell: { width: `${100 / 7}%`, alignItems: 'center' },
   cell: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   cellWide: { width: 54, height: 54, borderRadius: 27 },
   num: { fontFamily: F.body, fontSize: 14, color: C.mut },

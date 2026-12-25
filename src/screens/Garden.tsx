@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-na
 import { daySummary, dow, firstOfMonth, fmtMonthYear, gardenInfo, monthGrid, stepMonth, WD } from '../logic';
 import { useGrow } from '../store';
 import { useNav } from '../nav';
-import { Check, Hero, Line, Step, toast } from '../ui';
+import { Check, Hero, Line, Step, toast, Weeks } from '../ui';
 import { C, F } from '../theme';
 import { useWide } from '../wide';
 
@@ -25,23 +25,17 @@ export default function Garden({ height }: { height: number }) {
     <>
       <Step label={fmtMonthYear(month)} what="month" prevOff={m.prevOff} nextOff={m.nextOff} onStep={(v) => setMonth(stepMonth(month, v))} />
       <View style={g_.week}>{WD.map((d, i) => <Text key={i} style={[g_.wd, isNow && i === dow(today) && g_.now]}>{d}</Text>)}</View>
-      <View style={[g_.grid, { rowGap }]}>
-        {m.cells.map((c, i) => {
+      <Weeks gap={rowGap} cells={m.cells.map((c) => {
           const w = c?.n === 3;
-          return (
-            <View key={i} style={g_.cellBox}>
-              {c ? (
+          return c ? (
                 <Pressable disabled={c.kind === 'future'} onPress={() => toast(daySummary(s, c.key, today))} accessibilityLabel={`${c.key}: ${w ? 'day won' : c.n + ' of 3'}`}
                   style={({ pressed }) => [g_.day, { width: cell, height: cell }, wide && g_.dayWide, w ? { backgroundColor: c.today ? C.green : C.past } : c.today && g_.today, pressed && { transform: [{ scale: 0.9 }] }]}>
                   {w ? <Check size={wide ? 24 : 18} color={c.today ? C.on : C.pastTick} w={c.today ? 2.4 : 2} />
                     : <Text style={[g_.dayT, wide && { fontSize: 18 }, (c.kind === 'future' || c.before) && { color: C.faint }, c.today && g_.now]}>{c.date}</Text>}
                   {c.bonus ? <View style={[g_.fruit, wide && { top: 3, right: 3 }]} /> : null}
                 </Pressable>
-              ) : null}
-            </View>
-          );
-        })}
-      </View>
+              ) : null;
+        })} />
     </>
   );
   // desktop: a big streak next to the month
@@ -78,8 +72,6 @@ const g_ = StyleSheet.create({
   week: { flexDirection: 'row', marginHorizontal: -6, marginTop: 4, marginBottom: 8 },
   wd: { flex: 1, textAlign: 'center', fontFamily: F.body, fontSize: 12, color: C.mut },
   now: { fontFamily: F.bold, color: C.ink },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 },
-  cellBox: { width: `${100 / 7}%`, alignItems: 'center' },
   day: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   dayWide: { width: 60, height: 60, borderRadius: 30 },
   today: { borderWidth: 2, borderColor: C.ink },

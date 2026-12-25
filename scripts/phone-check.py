@@ -1,6 +1,6 @@
 """Uses the real app on an Android emulator like a person would: types with the keyboard open, taps, goes back.
 Fails when a field or a button hides behind the keyboard. Runs in .github/workflows/phone-check.yml."""
-import base64, io, re, subprocess, sys, time
+import base64, datetime, io, re, subprocess, sys, time
 import xml.etree.ElementTree as ET
 from PIL import Image
 
@@ -10,6 +10,23 @@ problems, passed = [], 0
 def sh(cmd, raw=False):
     r = subprocess.run(['adb', 'shell', cmd] if not raw else ['adb', 'exec-out', cmd], capture_output=True, timeout=60)
     return r.stdout if raw else r.stdout.decode(errors='replace')
+
+def popup(x):
+    """The test phone's own launcher sometimes stops: close that message. Grow itself stopping is a failure."""
+    m = re.search(r"text=\"([^\"]*?) (?:isn(?:'|&apos;|&#39;|’)t responding|keeps stopping)", x)
+    if not m: return False
+    print('POPUP', m[1], flush=True)
+    if m[1] == 'Grow': ok(False, 'Grow stopped responding')
+    b = re.search(r'text="(?:Wait|Close app)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
+    if b: l, t, r, d = map(int, b.groups()); sh(f'input tap {(l + r) // 2} {(t + d) // 2}'); time.sleep(1.5)
+    return True
+
+def weekdays(name):
+    """Every day of the month sits under its own weekday: seven columns, today in the right one."""
+    ds = [(m[0], (n['b'][0] + n['b'][2]) // 2) for n in nodes() if (m := re.search(r'\d{4}-\d\d-\d\d', n['d']))]
+    y, mo, d = map(int, sh('date +%Y-%m-%d').strip().split('-')); today = f'{y}-{mo:02}-{d:02}'
+    x = dict(ds).get(today); col = x and round((x - 48) / (1080 - 96) * 7 - 0.5)
+    ok(col == datetime.date(y, mo, d).weekday(), f'{name}: today is under its weekday ({x}, column {col})')
 
 def nodes():
     for _ in range(6):
@@ -21,6 +38,7 @@ def nodes():
                 b = list(map(int, re.findall(r'-?\d+', n.get('bounds'))))
                 if n.get('package') == PKG or 'permission' in n.get('package', ''):
                     out.append({'t': n.get('text') or '', 'd': n.get('content-desc') or '', 'b': b, 'f': n.get('focused') == 'true', 'c': n.get('class', ''), 'k': n.get('clickable') == 'true'})
+            if popup(x): continue
             if out: return out
         except (ValueError, ET.ParseError): pass
         time.sleep(1)
@@ -147,12 +165,12 @@ def focus():
 def habits():
     tap('Habits'); shot('70-habits-empty'); tap('Add a habit'); typing('71-new-habit', ['Add habit']); write('Drink eight glasses of water'); shot('72-habit-typed')
     field(1); typing('73-count', ['Add habit']); write('8'); tap('Times a week'); shot('74-weekly'); tap('Every day'); tap('Add habit', wait=1.5); shot('75-habit')
-    tap('Drink eight glasses of water, today'); shot('76-logged'); tap('Drink eight glasses of water', wait=1.5); shot('77-detail'); tap('Edit habit', wait=1.5); typing('78-edit-over-detail', ['Save changes', 'Delete'])
+    tap('Drink eight glasses of water, today'); shot('76-logged'); tap('Drink eight glasses of water', wait=1.5); shot('77-detail'); weekdays('Habit'); tap('Edit habit', wait=1.5); typing('78-edit-over-detail', ['Save changes', 'Delete'])
     key('KEYCODE_BACK'); tap('Delete', wait=1); shot('79-confirm'); key('KEYCODE_BACK'); see('Save changes', 'back closes only the question'); key('KEYCODE_BACK'); ok(not find('Save changes') and find('Edit habit'), 'back closes only the edit sheet'); key('KEYCODE_BACK'); ok(not find('Edit habit'), 'back closes the detail')
     for i in range(2, 6): tap('Add a habit', wait=1.2); write(f'Habit number {i}'); key('KEYCODE_ENTER')
     time.sleep(1); shot('80-five-habits')
 
-def garden(): tap('Garden'); shot('85-garden'); tap('Profile'); shot('86-profile')
+def garden(): tap('Garden'); shot('85-garden'); weekdays('Garden'); tap('Profile'); shot('86-profile')
 
 def random_taps():
     for seed in (7, 8, 9):
