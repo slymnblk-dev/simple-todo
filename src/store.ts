@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 import { pruneProjects } from './projectLogic';
+import { settle, unlinkPast } from './moves';
 import { freshState, keyOf, pruneBacklog, readState, type State } from './logic';
 
 const KEY = 'grow.v1';
@@ -17,7 +18,7 @@ function open(raw: string | null) {
   let s: State | null = null;
   try { s = readState(JSON.parse(raw || 'null'), todayKey); } catch (e) {}
   if (!s) return false;
-  pruneBacklog(s, todayKey); pruneProjects(s.projects, todayKey); state = s;
+  pruneBacklog(s, todayKey); pruneProjects(s.projects, todayKey); unlinkPast(s, todayKey); settle(s, todayKey); state = s;
   return true;
 }
 export async function loadState() {
@@ -44,7 +45,7 @@ if (Platform.OS === 'web') {
   win.addEventListener?.('storage', (e: { key: string | null; newValue: string | null }) => { if (e.key === KEY && open(e.newValue)) emit(); });
 }
 
-export function update(fn: (s: State) => void) { fn(state); save(); emit(); }
+export function update(fn: (s: State) => void) { fn(state); settle(state, todayKey); save(); emit(); }
 export const getState = () => state;
 export const getToday = () => todayKey;
 
@@ -52,7 +53,7 @@ export const getToday = () => todayKey;
 export function checkDay() {
   const k = keyOf(new Date());
   if (k === todayKey) return false;
-  todayKey = k; pruneBacklog(state, k); pruneProjects(state.projects, k); save(); emit(); return true;
+  todayKey = k; pruneBacklog(state, k); pruneProjects(state.projects, k); unlinkPast(state, k); save(); emit(); return true;
 }
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => listeners.delete(l); };

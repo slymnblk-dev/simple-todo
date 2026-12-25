@@ -7,6 +7,7 @@ export type Project = { id: string; name: string; tasks: PTask[] };
 export type Focus = { pid: string; tid: string; start: number | null; ms: number };
 export type Projects = { items: Project[]; cur: string | null; focus: Focus | null };
 
+export const TASK_MAX = 80; // letters in a task, wherever it lives
 export const MINUTES = [15, 25, 45, 60];
 export const freshProjects = (): Projects => ({ items: [], cur: null, focus: null });
 export const tidyText = (v: string) => v.replace(/\s+/g, ' ').trim();

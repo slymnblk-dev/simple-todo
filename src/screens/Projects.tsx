@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { countLetters, current, cutAfter, filledLetters, headLine, progress, tasksIn, type PList, type Project, type PTask } from '../projectLogic';
+import { slotOf } from '../moves';
 import { useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { openProject, saveProject, startFocus, toggleTask } from '../projects';
@@ -48,7 +49,7 @@ function BigName({ text, share }: { text: string; share: number | null }) {
 }
 
 export default function Projects({ height }: { height: number }) {
-  const { s } = useGrow();
+  const { s, today } = useGrow();
   const { picker, plist } = useNav(), wide = useWide();
   const p = current(s.projects), week = s.settings.week;
   if (!p) return <FirstProject height={height} />;
@@ -76,7 +77,7 @@ export default function Projects({ height }: { height: number }) {
           </Pressable>
         ))}
       </View>
-      <View style={wide && { maxWidth: 620 }}>{tasks.map((t) => <TaskRow key={t.id} t={t} next={t === next} onFocus={() => startFocus(p.id, t.id)} />)}</View>
+      <View style={wide && { maxWidth: 620 }}>{tasks.map((t) => <TaskRow key={t.id} t={t} next={t === next} note={NTH[slotOf(s, today, t.id)]} onFocus={() => startFocus(p.id, t.id)} />)}</View>
       {!wide && !s.ui.swiped && tasks.some((t) => !t.doneOn) ? <Text style={[j.hint, { marginTop: 14 }]}>Swipe a task right to focus</Text> : null}
       {!tasks.length ? (
         <Pressable style={j.empty} onPress={() => setNav({ task: { id: null } })} accessibilityRole="button">
@@ -90,7 +91,8 @@ export default function Projects({ height }: { height: number }) {
 
 // Swipe an open task to the right: "Focus" shows behind it and turns green once letting go will start it
 const PULL = 84;
-function TaskRow({ t, next, onFocus }: { t: PTask; next: boolean; onFocus: () => void }) {
+const NTH = ['First', 'Second', 'Third']; // borrowed as one of today's three
+function TaskRow({ t, next, note, onFocus }: { t: PTask; next: boolean; note?: string; onFocus: () => void }) {
   const done = !!t.doneOn, wide = useWide(), [hover, hoverProps] = useHover();
   const x = useRef(new Animated.Value(0)).current, [armed, setArmed] = useState(false);
   const now = useRef({ done, onFocus, armed: false }); now.current.done = done; now.current.onFocus = onFocus;
@@ -123,10 +125,11 @@ function TaskRow({ t, next, onFocus }: { t: PTask; next: boolean; onFocus: () =>
       <Pressable style={j.check} onPress={press(() => toggleTask(t.id))} accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={(done ? 'Mark not done: ' : 'Mark done: ') + t.t}>
         <View style={[j.ring, next && j.ringNext, done && j.ringDone]}>{done ? <Check size={15} /> : null}</View>
       </Pressable>
-      <Pressable style={j.taskBtn} onPress={press(() => setNav({ task: { id: t.id } }))} accessibilityRole="button" accessibilityLabel={`Edit: ${t.t}`}
+      <Pressable style={j.taskBtn} onPress={press(() => setNav({ task: { id: t.id } }))} accessibilityRole="button" accessibilityLabel={`Edit: ${t.t}`} accessibilityHint={note ? `${note} of today’s three` : undefined}
         accessibilityActions={done ? [] : [{ name: 'focus', label: 'Focus' }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'focus') onFocus(); }}>
         <Text style={[j.task, done && { color: C.mut }]}>{t.t}</Text>
       </Pressable>
+      {note ? <Text style={j.note}>{note}</Text> : null}
       {wide && !done ? <HoverBtn shown={hover} label="Focus" name={`Focus on ${t.t}`} onPress={onFocus} color={C.green} /> : null}
     </Animated.View>
     </View>
@@ -134,7 +137,7 @@ function TaskRow({ t, next, onFocus }: { t: PTask; next: boolean; onFocus: () =>
 }
 
 // Shows while the mouse is over its row, or when reached with the Tab key
-function HoverBtn({ shown, label, name, onPress, color }: { shown: boolean; label: string; name: string; onPress: () => void; color: string }) {
+export function HoverBtn({ shown, label, name, onPress, color }: { shown: boolean; label: string; name: string; onPress: () => void; color: string }) {
   const [foc, setFoc] = useState(false);
   return (
     <Pressable onPress={onPress} onFocus={() => setFoc(true)} onBlur={() => setFoc(false)} accessibilityRole="button" accessibilityLabel={name} style={[j.hoverBtn, { opacity: shown || foc ? 1 : 0 }]}>
@@ -218,6 +221,7 @@ const j = StyleSheet.create({
   ringDone: { borderColor: C.green, backgroundColor: C.green },
   taskBtn: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center', paddingVertical: 6 },
   task: { fontFamily: F.body, fontSize: 17.5, lineHeight: 23, color: C.ink },
+  note: { fontFamily: F.body, fontSize: 14, color: C.pastTick },
   behind: { ...StyleSheet.absoluteFill, justifyContent: 'center' },
   focusT: { fontFamily: F.semi, fontSize: 16, color: C.mut },
   wRow: { borderRadius: 16, marginHorizontal: -14, paddingHorizontal: 14 },

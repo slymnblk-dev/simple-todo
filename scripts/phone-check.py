@@ -121,9 +121,22 @@ def settings():
 def backlog():
     tap('Backlog'); see('Something for later', 'backlog field')
     field(0); typing('20-backlog-empty')
-    for i in range(1, 5): write(f'Backlog task number {i}'); key('KEYCODE_ENTER'); field(i)
+    for i in range(1, 5): write(f'Backlog task number {i}'); key('KEYCODE_ENTER'); field(0)
     typing('21-backlog-fifth'); write('The fifth one'); key('KEYCODE_ENTER'); shot('22-backlog-full'); key('KEYCODE_BACK')
     if find('Backlog') and not find('Weekly goal'): key('KEYCODE_BACK')
+
+def moves():
+    """Every task has one home; Today borrows it."""
+    tap('Today'); field(0); time.sleep(2); write('Walk the dog'); key('KEYCODE_BACK')
+    tap('Projects'); field(0); write('Langobear'); tap('Create project', wait=1.5); tap('Today'); see('Hold a task to move it'); shot('a0-hint')
+    tap('Walk the dog', hold=True, wait=1.5); see('Just today', 'holding a priority opens its window'); shot('a1-hold'); tap('Langobear', last=True); see('Focus minutes'); tap('Save', wait=1.5)
+    see('First · Langobear'); ok(not find('Hold a task to move it'), 'the hint goes after the first hold'); shot('a2-label')
+    tap('Walk the dog'); typing('a3-tap-types'); write(' now'); key('KEYCODE_BACK'); ok(find('now', part=True), 'a tap still types')
+    tap('Profile'); tap('Backlog'); field(0); time.sleep(1); write('Call the printer'); key('KEYCODE_ENTER'); key('KEYCODE_BACK'); shot('a4-backlog')
+    tap('Edit: Call the printer', wait=1.5); see('Your second spot is free'); shot('a5-window'); field(0); typing('a6-typing', ['Save', 'Delete']); key('KEYCODE_BACK')
+    tap('One of today’s three', last=True); see('It’s your second'); tap('Save', wait=1.5); see('Today'); shot('a7-borrowed')
+    tap('Today', last=True); see('Second · Backlog'); time.sleep(2); tap('Mark done: Call the printer', wait=1.5); tap('Mark done: Walk', part=True, wait=1.5); see('2'); shot('a8-ticked')
+    tap('Projects'); see('1 of 1 · done for today', 'ticked in its project too'); see('First'); shot('a9-project')
 
 def win():
     tap('Today')
@@ -192,7 +205,7 @@ if __name__ == '__main__':
               'cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural', 'settings put global window_animation_scale 0', 'settings put global transition_animation_scale 0'): sh(c)
     print(subprocess.run(['adb', 'install', '-r', sys.argv[1]], capture_output=True, text=True).stdout)
     sh('logcat -c'); start()
-    for f in sys.argv[2:] or 'today settings backlog win projects focus habits garden big_text'.split(): section(f, globals()[f])
+    for f in sys.argv[2:] or 'today settings backlog win moves projects focus habits garden big_text'.split(): section(f, globals()[f])
     log = sh('logcat -d -s ReactNativeJS:W AndroidRuntime:E'); print('LOG', log[-3000:]); ok('FATAL' not in log, 'no crash')
     print(f'RESULT passed {passed}, failed {len(problems)}'); print('\n'.join('  - ' + p for p in problems))
     sys.exit(1 if problems else 0)

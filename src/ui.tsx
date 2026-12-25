@@ -166,25 +166,25 @@ export function Confirm({ open, title, body, ok, onOk, onCancel }: { open: boole
 }
 
 /* ───────── Controls ───────── */
-export function Switch({ on, onPress, label }: { on: boolean; onPress: () => void; label: string }) {
+export function Switch({ on, onPress, label, off }: { on: boolean; onPress: () => void; label: string; off?: boolean }) {
   const x = useRef(new Animated.Value(on ? 1 : 0)).current;
   useEffect(() => { Animated.spring(x, { toValue: on ? 1 : 0, useNativeDriver: false, speed: 16, bounciness: 9 }).start(); }, [on]);
   return (
-    <Pressable onPress={onPress} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label}
+    <Pressable onPress={onPress} disabled={off} accessibilityRole="switch" aria-checked={on} accessibilityState={{ checked: on, disabled: !!off }} accessibilityLabel={label}
       style={[st.switch, { backgroundColor: on ? C.green : C.switchOff }]}>
       <Animated.View style={[st.knob, { transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }) }] }]} />
     </Pressable>
   );
 }
 // Plain text choices: the chosen one is white and bolder
-export function Pick<T extends string | number>({ value, options, onChange, size = 17, gap = 24 }: { value: T; options: [T, string][]; onChange: (v: T) => void; size?: number; gap?: number }) {
+export function Pick<T extends string | number>({ value, options, onChange, size = 17, gap = 24, off = {} }: { value: T; options: [T, string][]; off?: Record<string, string>; onChange: (v: T) => void; size?: number; gap?: number }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: gap }} accessibilityRole="radiogroup">
-      {options.map(([v, label]) => (
-        <Pressable key={String(v)} onPress={() => onChange(v)} accessibilityRole="radio" accessibilityState={{ checked: v === value }} hitSlop={{ left: gap / 2, right: gap / 2 }} style={st.pick}>
-          <Text style={[st.pickT, { fontSize: size }, v === value && st.pickOn]}>{label}</Text>
+      {options.map(([v, label]) => { const why = off[String(v)]; return ( // off: choices that can't be picked now, and why
+        <Pressable key={String(v)} onPress={() => onChange(v)} disabled={!!why} accessibilityRole="radio" aria-checked={v === value} accessibilityState={{ checked: v === value, disabled: !!why }} hitSlop={{ left: gap / 2, right: gap / 2 }} style={st.pick}>
+          <Text numberOfLines={1} style={[st.pickT, { fontSize: size }, v === value && st.pickOn, !!why && { color: C.faint }]}>{why ? `${label} · ${why}` : label}</Text>
         </Pressable>
-      ))}
+      ); })}
     </View>
   );
 }
@@ -271,7 +271,7 @@ export const st = StyleSheet.create({
   switch: { width: 50, height: 30, borderRadius: 99, padding: 3 },
   knob: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#fff', elevation: 2, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 2.5, shadowOffset: { width: 0, height: 2 } },
   // plain choices, month steps, the big number, lines
-  pick: { minHeight: 44, justifyContent: 'center' },
+  pick: { maxWidth: '100%', minHeight: 44, justifyContent: 'center' },
   pickT: { fontFamily: F.body, color: C.mut },
   pickOn: { fontFamily: F.semi, color: C.ink },
   step: { flexDirection: 'row', alignItems: 'center', marginRight: -10 },

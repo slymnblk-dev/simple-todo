@@ -1,55 +1,88 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { current, focusShare, focusTask, MINUTES, minutesLeft, nextOpen, shownList, type PList } from '../projectLogic';
+import { focusShare, focusTask, MINUTES, minutesLeft, nextOpen, shownList, TASK_MAX, type PList, type PTask } from '../projectLogic';
+import { BACKLOG, backlogFull, findTask, freeSlot, NONE, slotOf } from '../moves';
 import { useGrow } from '../store';
 import { setNav, useNav } from '../nav';
-import { deleteProject, deleteTask, finishFocusTask, nextFocus, pauseFocus, saveProject, saveTask, stopFocus } from '../projects';
-import { Bar, Confirm, Ico, once, oneLine, Pick, Sheet, st, useKept, WRAP } from '../ui';
+import { addTask, deleteProject, finishFocusTask, nextFocus, pauseFocus, saveProject, stopFocus } from '../projects';
+import { removeTask, saveMove } from '../tasks';
+import { Bar, Confirm, Ico, once, oneLine, Pick, Sheet, st, Switch, useKept, WRAP } from '../ui';
 import { FillName } from './Projects';
 import { C, F, ICON } from '../theme';
 import { useKeys, useWide, WEB } from '../wide';
 
-/* ───────── Add / edit a task ───────── */
+/* ───────── Add a task, or edit one and choose where it lives ───────── */
+const NTH = ['first', 'second', 'third'];
 export function TaskSheet() {
   const { task: now, plist } = useNav(), task = useKept(now);
-  const { s } = useGrow();
-  const week = s.settings.week, editing = task?.id ? current(s.projects)?.tasks.find((t) => t.id === task.id) : undefined;
+  const { s, today } = useGrow();
+  const week = s.settings.week, isNew = !task?.id && task?.slot === undefined;
+  const was = findTask(s, task?.id), slot = task?.slot ?? slotOf(s, today, task?.id); // where it is now
   const [t, setT] = useState('');
+  const [home, setHome] = useState(NONE);
   const [list, setList] = useState<PList>('today');
   const [min, setMin] = useState(25);
+  const [on, setOn] = useState(false);
   const [err, setErr] = useState('');
   const ref = useRef<TextInputInstance>(null);
   useEffect(() => {
     if (!now) return;
-    setT(editing?.t || ''); setList(editing ? shownList(editing, week) : plist === 'week' && !week ? 'today' : plist); setMin(editing?.min || 25); setErr('');
-    if (editing) return;
+    const x = was?.p ? (was.x as PTask) : null;
+    setT(was?.x.t || (now.slot === undefined ? '' : s.days[today]?.items[now.slot]?.t) || ''); setHome(was?.home || NONE); setOn(slot >= 0); setErr('');
+    setList(x ? shownList(x, week) : isNew ? (plist === 'week' && !week ? 'today' : plist) : 'later'); setMin(x?.min || 25);
+    if (!isNew) return;
     const h = setTimeout(() => ref.current?.focus(), 400); // a new task: start typing right away
     return () => clearTimeout(h);
   }, [now]);
   const close = () => setNav({ task: null });
-  const isEdit = !!task?.id;
+  const inProject = isNew || (home !== NONE && home !== BACKLOG), spot = slot >= 0 ? slot : freeSlot(s, today);
   function save() {
     // a "This week" task shown under Later keeps its place unless you move it
-    const e = saveTask(task?.id || null, { t, list: editing && list === shownList(editing, week) ? editing.list : list, min });
+    const old = was?.p ? (was.x as PTask) : null, l = old && list === shownList(old, week) ? old.list : list;
+    const e = isNew ? addTask({ t, list, min }) : saveMove(task?.id || null, slot, { t, home, list: l, min, on });
     if (e) { setErr(e); ref.current?.focus(); } else close();
   }
+  // One of today's three is also on its project's Today list; moving it to a later list takes it off
+  const pickHome = (v: string) => { setHome(v); if (v === NONE) setOn(true); else if (v !== BACKLOG && !inProject) setList(on ? 'today' : 'later'); };
+  const pickList = (v: PList) => { setList(v); if (v !== 'today') setOn(false); };
+  const flip = () => { if (!on) setList('today'); setOn(!on); };
   const lists: [PList, string][] = [['today', 'Today'], ...(week ? [['week', 'This week'] as [PList, string]] : []), ['later', 'Later']];
+  const homes: [string, string][] = [
+    ...(task?.slot !== undefined ? [[NONE, 'Just today'] as [string, string]] : []),
+    ...(s.settings.backlog || was?.home === BACKLOG ? [[BACKLOG, 'Backlog'] as [string, string]] : []),
+    ...s.projects.items.filter((p) => s.settings.projects || p.id === was?.home).map((p) => [p.id, p.name] as [string, string]),
+  ];
+  const stuck = home === NONE || spot < 0;
   return (
     <Sheet open={!!now} onClose={close} footer={
       <>
-        {isEdit ? <Pressable style={st.quietDel} onPress={() => { const id = task!.id!; close(); deleteTask(id); }}><Text style={st.quietDelT}>Delete</Text></Pressable> : null}
-        <Pressable style={st.main} onPress={once(save)}><Text style={st.mainT}>{isEdit ? 'Save' : 'Add task'}</Text></Pressable>
+        {isNew ? null : <Pressable style={st.quietDel} onPress={() => { const x = task!; close(); removeTask(x.id, x.slot); }}><Text style={st.quietDelT}>Delete</Text></Pressable>}
+        <Pressable style={st.main} onPress={once(save)}><Text style={st.mainT}>{isNew ? 'Add task' : 'Save'}</Text></Pressable>
       </>
     }>
       <View>
-        <TextInput ref={ref} value={t} onChangeText={(v) => { setT(oneLine(v)); setErr(''); }} {...WRAP} submitBehavior="submit" onSubmitEditing={once(save)} maxLength={80}
+        <TextInput ref={ref} value={t} onChangeText={(v) => { setT(oneLine(v)); setErr(''); }} {...WRAP} submitBehavior="submit" onSubmitEditing={once(save)} maxLength={TASK_MAX}
           placeholder="What needs doing?" placeholderTextColor={C.placeholder} style={st.bigIn} accessibilityLabel="Task" />
         {err ? <Text style={st.err}>{err}</Text> : null}
       </View>
       <View style={st.group}>
-        <View><Text style={st.label}>When</Text><Pick value={list} onChange={setList} options={lists} /></View>
-        <View><Text style={st.label}>Focus minutes</Text><Pick value={min} onChange={setMin} options={MINUTES.map((m) => [m, String(m)] as [number, string])} /></View>
+        {!isNew && homes.length > 1 ? <View><Text style={st.label}>Belongs to</Text><Pick value={home} onChange={pickHome} options={homes} off={was?.home !== BACKLOG && backlogFull(s) ? { [BACKLOG]: 'Full' } : undefined} /></View> : null}
+        {inProject ? (
+          <>
+            <View><Text style={st.label}>When</Text><Pick value={list} onChange={pickList} options={lists} /></View>
+            <View><Text style={st.label}>Focus minutes</Text><Pick value={min} onChange={setMin} options={MINUTES.map((m) => [m, String(m)] as [number, string])} /></View>
+          </>
+        ) : null}
+        {isNew ? null : (
+          <View style={o.three}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[o.threeT, stuck && { color: C.mut }]}>One of today’s three</Text>
+              <Text style={st.label}>{home === NONE ? 'Pick where it belongs to take it off' : spot < 0 ? 'Today is full' : on ? `It’s your ${NTH[spot]}` : `Your ${NTH[spot]} spot is free`}</Text>
+            </View>
+            <View style={stuck && { opacity: 0.45 }}><Switch on={on} off={stuck} onPress={flip} label="One of today’s three" /></View>
+          </View>
+        )}
       </View>
     </Sheet>
   );
@@ -181,6 +214,8 @@ function FocusBody() {
 }
 
 const o = StyleSheet.create({
+  three: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 48, marginTop: 8 },
+  threeT: { fontFamily: F.medium, fontSize: 17, color: C.ink },
   big: { height: 54, borderRadius: 16, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
   focus: { flex: 1, backgroundColor: C.bg, paddingHorizontal: 24 },
   focusWide: { paddingTop: 40, paddingBottom: 48, paddingHorizontal: 72 },

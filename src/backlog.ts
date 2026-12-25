@@ -1,5 +1,5 @@
 // Backlog actions, shared by Today and Profile › Backlog
-import { backlogWaiting, BMAX, bonusDone, syncDayBacklog } from './logic';
+import { backlogToday, backlogWaiting, BMAX, bonusDone, syncDayBacklog } from './logic';
 import { getState, getToday, update } from './store';
 import { play, tap, type Sound } from './feedback';
 import { hideToast, toast } from './ui';
@@ -29,9 +29,6 @@ export function tidyBacklog(id: string) {
 }
 // leaving the page mid-edit: tidy them all
 export function tidyAllBacklog() { getState().backlog.slice().forEach((b) => { if (b.t !== b.t.replace(/\s+/g, ' ').trim() || !b.t) tidyBacklog(b.id); }); }
-export function removeBacklog(id: string) {
-  update((s) => { s.backlog = s.backlog.filter((b) => b.id !== id); syncDayBacklog(s, getToday()); });
-}
 // tick on Today (only after the three are done): each one grows a golden fruit
 export function toggleBacklog(id: string) {
   const today = getToday(), x = getState().backlog.find((b) => b.id === id);
@@ -39,7 +36,7 @@ export function toggleBacklog(id: string) {
   const was = x.doneOn;
   update((s) => { const it = s.backlog.find((b) => b.id === id)!; it.doneOn = it.doneOn ? undefined : today; syncDayBacklog(s, today); });
   if (was) { tap('tick'); hideToast(); return; }
-  const s = getState(), got = bonusDone(s.days[today]), total = s.backlog.filter((b) => !b.doneOn || b.doneOn === today).length;
+  const s = getState(), got = bonusDone(s.days[today]), total = backlogToday(s, today).length;
   const full = got >= total;
   play(`bonus${Math.min(got, 3)}` as Sound); tap(full ? 'win' : 'light');
   toast(full ? `Full harvest · ${got} golden ${got === 1 ? 'fruit' : 'fruits'}` : 'Golden fruit grown',

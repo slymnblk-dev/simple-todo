@@ -1,13 +1,15 @@
 import React, { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import Constants from 'expo-constants';
 import { backlogWaiting, firstUsedKey, fmtShort, nextMilestone, stats } from '../logic';
-import { addBacklog, BACKLOG_MAX, removeBacklog, setBacklogText, tidyAllBacklog, tidyBacklog } from '../backlog';
+import { addBacklog, BACKLOG_MAX, tidyAllBacklog } from '../backlog';
+import { slotOf } from '../moves';
+import { TASK_MAX } from '../projectLogic';
 import { getState, getToday, update, useGrow } from '../store';
 import { goTab, setNav, useNav } from '../nav';
 import { syncReminders } from '../reminders';
-import { Check, Ico, Line, once, oneLine, Switch, toast, useDraft, WRAP } from '../ui';
+import { Ico, Line, once, oneLine, Switch, toast, useDraft, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
 import { useWide } from '../wide';
 
@@ -155,24 +157,21 @@ function BacklogPage() {
     <View style={{ gap: 0 }}>
       <Pressable style={p.back} onPress={() => setNav({ backlog: false })} accessibilityRole="button"><Ico d={ICON.left} size={20} color={C.mut} w={2} /><Text style={p.backT}>Profile</Text></Pressable>
       <Text style={p.title}>Backlog</Text>
-      <Text style={p.note}>Up to 5 tasks for later. They show up on Today once your three are done, and each one you finish grows a golden fruit.</Text>
+      <Text style={p.note}>{s.backlog.length ? 'Up to 5 tasks for later. Tap one to give it a place.' : 'Up to 5 tasks for later. They show up on Today once your three are done, and each one you finish grows a golden fruit.'}</Text>
       <View style={{ marginTop: 14 }}>
         {s.backlog.map((x) => {
-          const done = x.doneOn === today;
+          const note = x.doneOn === today ? 'Done' : slotOf(s, today, x.id) >= 0 ? 'Today' : '';
           return (
-            <View key={x.id} style={p.blRow}>
-              <View style={[p.blRing, done && { backgroundColor: C.green, borderColor: C.green }]}>{done ? <Check size={13} /> : null}</View>
-              <TextInput value={x.t} onChangeText={(v) => setBacklogText(x.id, oneLine(v))} onBlur={() => tidyBacklog(x.id)} maxLength={60} {...WRAP}
-                style={[p.blInput, done && { color: C.mut }]} accessibilityLabel={`Backlog task: ${x.t}`} />
-              <Pressable onPress={() => removeBacklog(x.id)} hitSlop={8} style={p.blX} accessibilityLabel={`Remove ${x.t}`}><Ico d={ICON.close} size={14} color={C.mut} w={2} /></Pressable>
-            </View>
+            <Pressable key={x.id} style={({ pressed }) => [p.blRow, pressed && { opacity: 0.6 }]} onPress={() => { Keyboard.dismiss(); setNav({ task: { id: x.id } }); }} accessibilityRole="button" accessibilityLabel={`Edit: ${x.t}`} accessibilityHint={note || undefined}>
+              <Text style={[p.blT, x.doneOn === today && { color: C.mut }]}>{x.t}</Text>
+              {note ? <Text style={p.blNote}>{note}</Text> : null}
+            </Pressable>
           );
         })}
         {!full ? (
           <View style={p.blRow}>
-            <View style={[p.blRing, { opacity: 0.6 }]} />
             <TextInput value={draft} onChangeText={(v) => setDraft(oneLine(v))} onSubmitEditing={once(submit)} onBlur={() => { if (draft.trim()) once(submit)(); }} {...WRAP} submitBehavior="submit"
-              maxLength={60} placeholder={s.backlog.length ? 'Add another' : 'Something for later'} placeholderTextColor={C.placeholder} style={p.blInput} accessibilityLabel="Add a backlog task" />
+              maxLength={TASK_MAX} placeholder={s.backlog.length ? 'Add another' : 'Something for later'} placeholderTextColor={C.placeholder} style={p.blInput} accessibilityLabel="Add a backlog task" />
           </View>
         ) : null}
       </View>
@@ -209,9 +208,9 @@ const p = StyleSheet.create({
   listT: { fontFamily: F.medium, fontSize: 15, color: C.ink },
   note: { marginTop: 10, fontFamily: F.body, fontSize: 14, lineHeight: 20, color: C.mut },
   blRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58 },
-  blRing: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: C.faint, alignItems: 'center', justifyContent: 'center' },
-  blInput: { flex: 1, fontFamily: F.body, fontSize: 16, color: C.ink, padding: 0, margin: 0 },
-  blX: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', marginRight: -6 },
+  blT: { flex: 1, fontFamily: F.body, fontSize: 17, lineHeight: 23, color: C.ink, paddingVertical: 8 },
+  blNote: { fontFamily: F.body, fontSize: 14, color: C.pastTick },
+  blInput: { flex: 1, fontFamily: F.body, fontSize: 17, color: C.ink, padding: 0, margin: 0 },
   danger: { fontFamily: F.medium, fontSize: 15, color: C.danger },
   foot: { marginTop: 22, textAlign: 'center', fontFamily: F.body, fontSize: 12.5, color: C.mut },
 });

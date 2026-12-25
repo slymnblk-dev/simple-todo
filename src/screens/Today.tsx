@@ -1,14 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputInstance } from 'react-native';
-import { backlogToday, blankDay, bonusDone, daysBetween, doneCount, firstUsedKey, fmtShort, fmtWeekday, isWon, PH, statusText } from '../logic';
+import { Animated, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View, type StyleProp, type TextInputInstance, type ViewStyle } from 'react-native';
+import { backlogToday, blankDay, bonusDone, daysBetween, doneCount, firstUsedKey, fmtShort, fmtWeekday, PH, statusText } from '../logic';
 import { addBacklog, canAddBacklog, setBacklogText, tidyAllBacklog, tidyBacklog, toggleBacklog } from '../backlog';
+import { BACKLOG, findTask, tickSlot } from '../moves';
+import { cheerDay } from '../tasks';
+import { TASK_MAX, tidyText } from '../projectLogic';
 import { getState, getToday, update, useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { play, tap, type Sound } from '../feedback';
 import { Plant, type FruitState } from '../Plant';
 import { Check, hideToast, Ico, once, oneLine, toast, useDraft, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
-import { useWide } from '../wide';
+import { useHover, useWide } from '../wide';
+import { HoverBtn } from './Projects';
 
 const clamp = (lo: number, v: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const LABEL = ['First', 'Second', 'Third'];
@@ -26,7 +30,6 @@ export default function Today({ height }: { height: number }) {
   const [showThree, setShowThree] = useState(false);
   const refs = useRef<(TextInputInstance | null)[]>([]);
   const addRef = useRef<TextInputInstance | null>(null);
-  const winT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const first = firstUsedKey(s) || today, wide = useWide(), narrow = useWindowDimensions().width < 350;
 
   // spacing shrinks on shorter screens
@@ -48,8 +51,16 @@ export default function Today({ height }: { height: number }) {
   }
 
   const ensure = (st = getState()) => (st.days[today] ||= blankDay());
-  function setText(i: number, t: string) { update((st) => { const it = ensure(st).items[i]; it.t = t; if (!t.trim()) it.d = false; }); }
-  function tidy(i: number) { update((st) => { const d = st.days[today]; if (d) d.items[i].t = d.items[i].t.replace(/\s+/g, ' ').trim(); }); }
+  // emptied: a borrowed task stays as it was in its own place, and this spot is free again
+  function setText(i: number, t: string) { update((st) => { const l = ensure(st).items; if (t.trim()) l[i].t = t; else l[i] = { t, d: false }; }); }
+  function tidy(i: number) {
+    update((st) => {
+      const it = st.days[today]?.items[i]; if (!it) return;
+      it.t = tidyText(it.t);
+      const h = findTask(st, it.from); if (h && it.t) h.x.t = it.t; // reworded here: reworded there
+    });
+  }
+  useEffect(() => () => [0, 1, 2].forEach(tidy), []); // leaving the page mid-edit
   function next(i: number) {
     const items = (getState().days[today] || blankDay()).items;
     for (let k = i + 1; k < 3; k++) if (!items[k].t.trim()) { refs.current[k]?.focus(); return; }
@@ -58,15 +69,21 @@ export default function Today({ height }: { height: number }) {
   function toggle(i: number) {
     const d = ensure(), x = d.items[i];
     if (!x.t.trim()) return;
-    update(() => { x.d = !x.d; });
+    update((st) => tickSlot(st, today, i, !x.d));
     const m = doneCount(getState().days[today]);
-    clearTimeout(winT.current);
     if (x.d) {
       play(`leaf${m}` as Sound); tap(m === 3 ? 'win' : 'light');
-      if (m < 3) toast(m === 1 ? 'First leaf grown' : `Leaf grown · ${m} of 3`, () => update((st) => { ensure(st).items[i].d = false; })); // only the tick: text typed since stays
-      else { hideToast(); winT.current = setTimeout(() => { if (isWon(getState().days[getToday()])) setNav({ win: true }); }, 1000); }
+      if (m < 3) toast(m === 1 ? 'First leaf grown' : `Leaf grown · ${m} of 3`, () => update((st) => tickSlot(st, today, i, false))); // only the tick: text typed since stays
+      else hideToast();
     } else { tap('tick'); hideToast(); }
+    cheerDay();
   }
+
+  // Hold a priority to choose where it lives (only once there is a place for it)
+  const places = s.settings.backlog || (s.settings.projects && s.projects.items.length > 0);
+  const move = (i: number) => { refs.current.forEach((r) => r?.blur()); tidy(i); setNav({ task: { id: (getState().days[today] || blankDay()).items[i].from || null, slot: i } }); };
+  const hold = (i: number) => { tap('light'); update((st) => { st.ui.held = true; }); move(i); };
+  const [typing, setTyping] = useState(-1);
 
   const fruits: FruitState[] = [0, 1, 2, 3, 4].map((i) => (active && i < b ? 'on' : 'none'));
 
@@ -104,22 +121,27 @@ export default function Today({ height }: { height: number }) {
       {!active || showThree ? (
         <View style={{ marginTop: active ? 8 : wide ? 0 : gapTop }}>
           {day.items.map((x, i) => {
-            const empty = !x.t.trim(), done = x.d && !empty, isNext = i === nextIdx;
+            const empty = !x.t.trim(), done = x.d && !empty, isNext = i === nextIdx, can = places && !empty;
+            const h = findTask(s, x.from), from = h && (h.home === BACKLOG ? s.settings.backlog : s.settings.projects) ? h.name : '';
             return (
-              <View key={i} style={[t.row, { paddingVertical: wide ? 22 : rowPad }, i > 0 && t.sep]}>
-                <Pressable onPress={() => toggle(i)} disabled={empty} hitSlop={4} style={t.check}
+              <Row key={i} style={[t.row, { paddingVertical: wide ? 22 : rowPad }, i > 0 && t.sep]} name={x.t} onMove={wide && can ? () => move(i) : undefined}>
+                <Pressable onPress={() => toggle(i)} onLongPress={can ? () => hold(i) : undefined} disabled={empty}
+                  accessibilityActions={can ? [{ name: 'move', label: 'Move' }] : []} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'move') hold(i); }} hitSlop={4} style={t.check}
                   accessibilityRole="checkbox" accessibilityState={{ checked: done, disabled: empty }} accessibilityLabel={(done ? 'Mark not done: ' : 'Mark done: ') + (x.t || 'empty priority')}>
                   <View style={[t.ring, isNext && t.ringNext, done && t.ringDone]}>{done ? <Check size={17} /> : null}</View>
                 </Pressable>
                 <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-                  <Text style={t.label}>{LABEL[i] + (isNext ? ' · up next' : '')}</Text>
-                  <TextInput ref={(r) => { refs.current[i] = r; }} value={x.t} onChangeText={(v) => setText(i, oneLine(v))} onBlur={() => tidy(i)}
-                    {...WRAP} onSubmitEditing={() => next(i)} submitBehavior="submit" maxLength={60} placeholder={PH[i]} placeholderTextColor={C.placeholder}
+                  <Text style={t.label} numberOfLines={1}>{LABEL[i]}{from ? <> · <Text style={t.from}>{from}</Text></> : isNext ? ' · up next' : ''}</Text>
+                  <TextInput ref={(r) => { refs.current[i] = r; }} value={x.t} onChangeText={(v) => setText(i, oneLine(v))} onFocus={() => setTyping(i)} onBlur={() => { setTyping((v) => (v === i ? -1 : v)); tidy(i); }}
+                    {...WRAP} onSubmitEditing={() => next(i)} submitBehavior="submit" maxLength={TASK_MAX} placeholder={PH[i]} placeholderTextColor={C.placeholder}
                     style={[t.input, wide && { fontSize: 20 }, done && { color: C.mut }]} accessibilityLabel={`Priority ${i + 1}`} />
+                  {/* a text field would answer a hold with "select text": until you type in it, this takes the touch */}
+                  {can && !wide && typing !== i ? <Pressable style={t.touch} onPress={() => refs.current[i]?.focus()} onLongPress={() => hold(i)} accessible={false} focusable={false} importantForAccessibility="no" aria-hidden /> : null}
                 </View>
-              </View>
+              </Row>
             );
           })}
+          {places && !wide && !s.ui.held && !active && day.items.some((x) => x.t.trim()) ? <Text style={t.hint}>Hold a task to move it</Text> : null}
         </View>
       ) : null}
 
@@ -138,7 +160,7 @@ export default function Today({ height }: { height: number }) {
                     accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={(done ? 'Mark backlog not done: ' : 'Mark backlog done: ') + x.t}>
                     <View style={[t.bRing, done && t.ringDone]}>{done ? <Check size={15} /> : null}</View>
                   </Pressable>
-                  <TextInput value={x.t} onChangeText={(v) => setBacklogText(x.id, oneLine(v))} onBlur={() => tidyBacklog(x.id)} {...WRAP} maxLength={60}
+                  <TextInput value={x.t} onChangeText={(v) => setBacklogText(x.id, oneLine(v))} onBlur={() => tidyBacklog(x.id)} {...WRAP} maxLength={TASK_MAX}
                     style={[t.bInput, done && { color: C.mut }]} accessibilityLabel={`Backlog task: ${x.t}`} />
                 </View>
               );
@@ -147,7 +169,7 @@ export default function Today({ height }: { height: number }) {
               <View style={t.bRow}>
                 <View style={t.bCheck}><View style={[t.bRing, { borderStyle: 'solid', opacity: 0.6 }]} /></View>
                 <TextInput ref={addRef} value={draft} onChangeText={(v) => setDraft(oneLine(v))} onSubmitEditing={once(submitDraft)} onBlur={() => { if (draft.trim()) once(submitDraft)(); }}
-                  {...WRAP} submitBehavior="submit" maxLength={60} placeholder={list.length ? 'Add another' : 'Add a task for your backlog'} placeholderTextColor={C.placeholder}
+                  {...WRAP} submitBehavior="submit" maxLength={TASK_MAX} placeholder={list.length ? 'Add another' : 'Add a task for your backlog'} placeholderTextColor={C.placeholder}
                   style={t.bInput} accessibilityLabel="Add a backlog task" />
               </View>
             ) : null}
@@ -175,7 +197,16 @@ export default function Today({ height }: { height: number }) {
   );
 }
 
+// desktop: point at a priority and "Move" shows on its right
+function Row({ style, children, name, onMove }: { style: StyleProp<ViewStyle>; children: React.ReactNode; name: string; onMove?: () => void }) {
+  const [hover, hoverProps] = useHover();
+  return <View {...hoverProps} style={style}>{children}{onMove ? <HoverBtn shown={hover} label="Move" name={`Move ${name}`} onPress={onMove} color={C.mut} /> : null}</View>;
+}
+
 const t = StyleSheet.create({
+  from: { fontFamily: F.medium, color: C.pastTick },
+  touch: { position: 'absolute', left: 0, right: 0, top: -10, bottom: -10 },
+  hint: { marginTop: 8, fontFamily: F.body, fontSize: 13, color: C.mut },
   wide: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 90, paddingBottom: 30 },
   title: { fontFamily: F.display, fontSize: 34, lineHeight: 36, letterSpacing: -1.2, color: C.ink },
   sub: { fontFamily: F.body, fontSize: 14, color: C.mut },

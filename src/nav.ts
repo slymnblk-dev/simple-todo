@@ -13,7 +13,7 @@ export type Nav = {
   backlog: boolean;          // Profile › Backlog page
   picker: boolean;           // Projects › all projects
   plist: PList;              // Projects: which list is showing
-  task: { id: string | null } | null;    // task sheet, null id = new
+  task: { id: string | null; slot?: number } | null; // task window: null id = new; slot = opened from Today's three
   project: { id: string | null } | null; // project sheet, null id = new
   bonusFocus: number;        // bumps to focus the first empty bonus row
   tabVisit: number;          // bumps on every tab change (scroll to top, replay the week bar)
