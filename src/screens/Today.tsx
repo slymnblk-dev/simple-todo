@@ -9,7 +9,7 @@ import { getState, getToday, update, useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { play, tap, type Sound } from '../feedback';
 import { Plant, type FruitState } from '../Plant';
-import { Check, hideToast, Ico, once, oneLine, toast, useDraft, WRAP } from '../ui';
+import { Check, hideToast, Ico, once, oneLine, useDraft, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
 import { useHover, useWide } from '../wide';
 import { HoverBtn } from './Projects';
@@ -73,9 +73,8 @@ export default function Today({ height }: { height: number }) {
     const m = doneCount(getState().days[today]);
     if (x.d) {
       play(`leaf${m}` as Sound); tap(m === 3 ? 'win' : 'light');
-      if (m < 3) toast(m === 1 ? 'First leaf grown' : `Leaf grown · ${m} of 3`, () => update((st) => tickSlot(st, today, i, false))); // only the tick: text typed since stays
-      else hideToast();
-    } else { tap('tick'); hideToast(); }
+    } else tap('tick');
+    hideToast(); // no message here: it would cover the next circle, and a second tap undoes the tick
     cheerDay();
   }
 

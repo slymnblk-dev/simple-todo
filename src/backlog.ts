@@ -39,6 +39,6 @@ export function toggleBacklog(id: string) {
   const s = getState(), got = bonusDone(s.days[today]), total = backlogToday(s, today).length;
   const full = got >= total;
   play(`bonus${Math.min(got, 3)}` as Sound); tap(full ? 'win' : 'light');
-  toast(full ? `Full harvest · ${got} golden ${got === 1 ? 'fruit' : 'fruits'}` : 'Golden fruit grown',
-    () => update((st) => { const it = st.backlog.find((b) => b.id === id); if (it) it.doneOn = undefined; syncDayBacklog(st, today); }));
+  // only after the last one: a message would cover the next circle, and a second tap undoes the tick
+  if (full) toast(`Full harvest · ${got} golden ${got === 1 ? 'fruit' : 'fruits'}`); else hideToast();
 }

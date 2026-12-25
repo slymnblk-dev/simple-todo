@@ -128,19 +128,21 @@ def backlog():
 def moves():
     """Every task has one home; Today borrows it."""
     tap('Today'); field(0); time.sleep(2); write('Walk the dog'); key('KEYCODE_BACK')
-    tap('Projects'); field(0); write('Langobear'); tap('Create project', wait=1.5); tap('Today'); see('Hold a task to move it'); shot('a0-hint')
+    tap('Projects'); field(0); write('Langobear'); tap('Create project', wait=1.5); tap('Today', last=True); see('Hold a task to move it'); shot('a0-hint')
     tap('Walk the dog', hold=True, wait=1.5); see('Just today', 'holding a priority opens its window'); shot('a1-hold'); tap('Langobear', last=True); see('Focus minutes'); tap('Save', wait=1.5)
     see('First · Langobear'); ok(not find('Hold a task to move it'), 'the hint goes after the first hold'); shot('a2-label')
     tap('Walk the dog'); typing('a3-tap-types'); write(' now'); key('KEYCODE_BACK'); ok(find('now', part=True), 'a tap still types')
     tap('Profile'); tap('Backlog'); field(0); time.sleep(1); write('Call the printer'); key('KEYCODE_ENTER'); key('KEYCODE_BACK'); shot('a4-backlog')
-    tap('Edit: Call the printer', wait=1.5); see('Your second spot is free'); shot('a5-window'); field(0); typing('a6-typing', ['Save', 'Delete']); key('KEYCODE_BACK')
+    tap('Edit: Call the printer', wait=1.5); see('Your second spot is free'); shot('a5-window'); field(-1); typing('a6-typing', ['Save', 'Delete']); key('KEYCODE_BACK')
     tap('One of today’s three', last=True); see('It’s your second'); tap('Save', wait=1.5); see('Today'); shot('a7-borrowed')
     tap('Today', last=True); see('Second · Backlog'); time.sleep(2); tap('Mark done: Call the printer', wait=1.5); tap('Mark done: Walk', part=True, wait=1.5); see('2'); shot('a8-ticked')
     tap('Projects'); see('1 of 1 · done for today', 'ticked in its project too'); see('First'); shot('a9-project')
 
 def win():
     tap('Today')
-    for q in ('Send five emails', 'A rather long second priority that needs to wrap', 'Get outside for a walk'): tap('Mark done: ' + q)
+    # three quick ticks: nothing may cover the next circle
+    at = [find('Mark done: ' + q) for q in ('Send five emails', 'A rather long second priority that needs to wrap', 'Get outside for a walk')]
+    sh('; sleep 0.7; '.join(f'input tap {(n["b"][0] + n["b"][2]) // 2} {(n["b"][1] + n["b"][3]) // 2}' for n in at if n))
     time.sleep(3); see('Day won.'); shot('30-win'); tap('See your backlog', part=True, wait=1.5); shot('31-today-won')
     tap('Mark backlog done: Backlog task number 1'); shot('32-fruit')
 
