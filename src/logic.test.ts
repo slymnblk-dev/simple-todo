@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  freshState, shiftK, monOf, dow, stats, gardenInfo, nextMilestone, hStats, weekScore, weekCell, nextLog, retarget,
+  freshState, readState, shiftK, monOf, dow, stats, gardenInfo, nextMilestone, hStats, weekScore, weekCell, nextLog, retarget,
   statusText, backlogToday, backlogWaiting, pruneBacklog, syncDayBacklog, monthGrid, daySummary, habitsToday, recap, shouldRecap, monthKeys, fmtLong, fmtShort, weekLabel,
   type Habit, type State,
 } from './logic.ts';
@@ -135,4 +135,17 @@ test('detail month keys', () => {
   assert.equal(k.length, 35);
   assert.equal(k[0], null);
   assert.equal(k[1], '2026-12-01');
+});
+
+test('a damaged save still opens', () => {
+  assert.equal(readState(null, T), null); assert.equal(readState('x', T), null); assert.equal(readState({}, T), null);
+  const s = readState({ days: { '2026-12-10': null, '2026-12-11': { items: [{ t: 'a', d: true }] }, junk: {} }, name: 5, settings: { habits: true, time: null }, habits: { items: [null, { id: 1, name: 'Read' }] }, backlog: 'x' }, T)!;
+  assert.deepEqual(Object.keys(s.days), ['2026-12-11']); assert.equal(s.days['2026-12-11'].items.length, 3);
+  assert.deepEqual([s.name, s.settings.habits, s.settings.time, s.backlog.length], ['', true, '08:00', 0]);
+  assert.deepEqual(s.habits.items, [{ id: '1', name: 'Read', target: 1, log: {}, createdAt: T, freq: { type: 'daily', n: 3, days: [] } }]);
+});
+test('a good save opens unchanged', () => {
+  const s = withDays(['2026-12-15']); s.days['2026-12-15'].bonus = [{ t: 'b', d: true }]; s.name = 'A'; s.habits.items = [habit({ log: { '2026-12-01': 2 }, target: 3, freq: { type: 'days', n: 2, days: [0, 3] } })];
+  s.backlog = [{ id: 'x', t: 'later', doneOn: T }]; s.ui = { recapSeen: '2026-12-07', swiped: true }; s.projects = { cur: 'p', focus: null, items: [{ id: 'p', name: 'P', tasks: [] }] };
+  assert.deepEqual(readState(JSON.parse(JSON.stringify(s)), T), s);
 });

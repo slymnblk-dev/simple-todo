@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { AppState, BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -11,9 +11,9 @@ import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
 import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
 import Svg, { Path } from 'react-native-svg';
 import { checkDay, loadState, useGrow } from './src/store';
-import { back, getNav, goTab, setNav, useNav, type Tab } from './src/nav';
-import { ToastHost, useKeyboard, useReveal } from './src/ui';
-import { C, ICON } from './src/theme';
+import { back, closeAll, getNav, goTab, setNav, useNav, type Tab } from './src/nav';
+import { st as ui, ToastHost, useKeyboard, useReveal } from './src/ui';
+import { C, F, ICON } from './src/theme';
 import { END, RAIL, SIDE, useKeys, useRoomy, useWide } from './src/wide';
 import Today from './src/screens/Today';
 import Win from './src/screens/Win';
@@ -27,7 +27,8 @@ import { HabitDetail, HabitSheet, Recap } from './src/screens/HabitOverlays';
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function App() {
-  const [fonts] = useFonts({ BricolageGrotesque_800ExtraBold, DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold });
+  const [fontsIn, fontsFailed] = useFonts({ BricolageGrotesque_800ExtraBold, DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold });
+  const fonts = fontsIn || !!fontsFailed; // without its fonts the app still opens
   const [loaded, setLoaded] = useState(false);
   useEffect(() => { loadState().then(() => setLoaded(true)); }, []);
   useEffect(() => { if (fonts && loaded) SplashScreen.hideAsync().catch(() => {}); }, [fonts, loaded]);
@@ -35,9 +36,25 @@ export default function App() {
   return (
     <SafeAreaProvider style={{ backgroundColor: C.bg }}>
       <StatusBar style="light" />
-      <Main />
+      <Safe><Main /></Safe>
     </SafeAreaProvider>
   );
+}
+
+// If a screen ever fails, offer a way back instead of a blank app
+class Safe extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <View style={a.failed}>
+        <Text style={a.failedT}>Something went wrong.</Text>
+        <Text style={a.failedS}>Your data is safe on this device.</Text>
+        <Pressable style={ui.main} onPress={() => { closeAll(); this.setState({ failed: false }); }} accessibilityRole="button"><Text style={[ui.mainT, { paddingHorizontal: 40 }]}>Back to Today</Text></Pressable>
+      </View>
+    );
+  }
 }
 
 function Main() {
@@ -121,6 +138,9 @@ const a = StyleSheet.create({
   page: { flexGrow: 1, width: '100%', alignSelf: 'center', maxWidth: 1500, paddingTop: 40, paddingBottom: 56, paddingLeft: SIDE, paddingRight: END },
   rail: { position: 'absolute', left: 0, top: 0, bottom: 0, width: RAIL, paddingVertical: 28, alignItems: 'center', gap: 14 },
   railBtn: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
+  failed: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: C.bg },
+  failedT: { fontFamily: F.display, fontSize: 28, letterSpacing: -0.8, color: C.ink },
+  failedS: { fontFamily: F.body, fontSize: 15, color: C.mut, marginTop: 8, marginBottom: 28 },
   top: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: C.bg },
   nav: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', justifyContent: 'space-around', paddingTop: 8, paddingHorizontal: 10, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line },
   navBtn: { flex: 1, height: 60, alignItems: 'center', justifyContent: 'center' },

@@ -1,13 +1,13 @@
 import React, { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import Constants from 'expo-constants';
 import { backlogWaiting, firstUsedKey, fmtShort, nextMilestone, stats } from '../logic';
-import { addBacklog, BACKLOG_MAX, removeBacklog, setBacklogText, tidyBacklog } from '../backlog';
+import { addBacklog, BACKLOG_MAX, removeBacklog, setBacklogText, tidyAllBacklog, tidyBacklog } from '../backlog';
 import { getState, getToday, update, useGrow } from '../store';
 import { goTab, setNav, useNav } from '../nav';
 import { syncReminders } from '../reminders';
-import { Check, Ico, Line, once, oneLine, Switch, toast, WRAP } from '../ui';
+import { Check, Ico, Line, once, oneLine, Switch, toast, useDraft, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
 import { useWide } from '../wide';
 
@@ -36,7 +36,8 @@ export default function Profile() {
 function Main() {
   const { s, today } = useGrow(), wide = useWide();
   const st = stats(s, today), first = firstUsedKey(s);
-  const next = nextMilestone(st);
+  const next = nextMilestone(st), { width } = useWindowDimensions();
+  const digits = String(Math.max(st.cur, st.best, st.total)).length, num = Math.min(52, Math.floor(((width - 48) / 3 - 8) / (digits * 0.64))); // always on one line
   return (
     <View>
       <View style={p.who}>
@@ -51,7 +52,7 @@ function Main() {
 
       <View style={p.stats}>
         {[[st.cur, 'day streak'], [st.best, 'best streak'], [st.total, 'days won']].map(([n, l]) => (
-          <View key={String(l)} style={{ flex: 1, gap: 6 }}><Text allowFontScaling={false} style={[p.statN, wide && { fontSize: 64, lineHeight: 70, letterSpacing: -2.6 }]}>{n}</Text><Text style={p.statL}>{l}</Text></View>
+          <View key={String(l)} style={{ flex: 1, gap: 6 }}><Text allowFontScaling={false} numberOfLines={1} style={[p.statN, { fontSize: num }, wide && { fontSize: 64, lineHeight: 70, letterSpacing: -2.6 }]}>{n}</Text><Text style={p.statL}>{l}</Text></View>
         ))}
       </View>
 
@@ -147,8 +148,8 @@ function Settings() {
 // Profile › Backlog: up to 5 tasks for later; they show on Today once the three are done
 function BacklogPage() {
   const { s, today } = useGrow();
-  const [draft, setDraft] = useState('');
-  const full = s.backlog.length >= BACKLOG_MAX;
+  const [draft, setDraft] = useDraft((v) => { addBacklog(v); tidyAllBacklog(); });
+  const waiting = backlogWaiting(s), full = waiting >= BACKLOG_MAX;
   const submit = () => { if (addBacklog(draft)) setDraft(''); };
   return (
     <View style={{ gap: 0 }}>
@@ -175,7 +176,7 @@ function BacklogPage() {
           </View>
         ) : null}
       </View>
-      <Text style={p.foot}>{full ? 'Your backlog is full · finish one to add another' : `${s.backlog.length} of ${BACKLOG_MAX}`}</Text>
+      <Text style={p.foot}>{full ? 'Your backlog is full · finish one to add another' : `${waiting} of ${BACKLOG_MAX}`}</Text>
     </View>
   );
 }

@@ -39,8 +39,8 @@ export function play(name: Sound) {
 export function tap(kind: 'light' | 'tick' | 'win') {
   if (Platform.OS === 'web') return;
   try {
-    if (kind === 'win') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    else if (kind === 'tick') Haptics.selectionAsync();
-    else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const p = kind === 'win' ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+      : kind === 'tick' ? Haptics.selectionAsync() : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    p.catch(() => {});
   } catch (e) {}
 }

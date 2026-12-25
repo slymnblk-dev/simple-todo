@@ -1,5 +1,5 @@
 // Desktop: the same app in a wide browser window. A small window, and every phone, keeps the phone layout.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, useWindowDimensions } from 'react-native';
 
 export const WEB = Platform.OS === 'web';
@@ -17,17 +17,19 @@ export function useHover(): [boolean, object] {
 // Keyboard shortcuts (web only). Return true when the key was used. Typing in a field only passes Escape on.
 // Listens before the page does: text fields keep their key presses to themselves.
 type Key = { key: string; target: any; metaKey: boolean; ctrlKey: boolean; altKey: boolean; repeat: boolean; defaultPrevented: boolean; preventDefault: () => void };
+// The screen opened last gets the key first; when it has no use for it, the one below does.
+const stack: { current: (key: string) => boolean | void }[] = [];
+if (WEB) (globalThis as any).document?.addEventListener('keydown', (e: Key) => {
+  if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  const tag = e.target?.tagName, field = tag === 'INPUT' || tag === 'TEXTAREA', button = e.target?.getAttribute?.('role') || tag === 'BUTTON';
+  if (e.key !== 'Escape' && (field || (button && (e.key === 'Enter' || e.key === ' ')))) return;
+  for (const f of stack.slice().reverse()) if (f.current(e.key)) { e.preventDefault(); return; }
+}, true);
 export function useKeys(fn: (key: string) => boolean | void, on = true) {
+  const f = useRef(fn); f.current = fn;
   useEffect(() => {
     if (!WEB || !on) return;
-    const doc = (globalThis as any).document;
-    const h = (e: Key) => {
-      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-      const tag = e.target?.tagName, field = tag === 'INPUT' || tag === 'TEXTAREA', button = e.target?.getAttribute?.('role') || tag === 'BUTTON';
-      if (e.key !== 'Escape' && (field || (button && (e.key === 'Enter' || e.key === ' ')))) return;
-      if (fn(e.key)) e.preventDefault();
-    };
-    doc.addEventListener('keydown', h, true);
-    return () => doc.removeEventListener('keydown', h, true);
-  });
+    stack.push(f);
+    return () => { stack.splice(stack.indexOf(f), 1); };
+  }, [on]);
 }

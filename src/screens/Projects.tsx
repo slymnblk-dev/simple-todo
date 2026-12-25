@@ -24,7 +24,7 @@ export function FillName({ text, share, size, lines, start }: { text: string; sh
   // room below for letters like g and p, so Android never cuts them
   const box = { fontSize: size, lineHeight: Math.round(size * 1.08), letterSpacing: -size * 0.04, paddingBottom: Math.round(size * 0.16), marginBottom: -Math.round(size * 0.16), ...(WEB ? { paddingRight: Math.round(size * 0.05) } : null) }; // web: the tight spacing would clip the last letter
   return (
-    <Text allowFontScaling={false} numberOfLines={lines} style={[j.fill, box]}>
+    <Text allowFontScaling={false} numberOfLines={lines} style={[j.fill, box, share !== null && { color: C.unfilled }]}>
       {share === null ? text : <><Text style={{ color: C.green }}>{head}</Text><Text style={{ color: C.unfilled }}>{rest}</Text></>}
     </Text>
   );
@@ -36,7 +36,7 @@ function BigName({ text, share }: { text: string; share: number | null }) {
   const [w, setW] = useState(0);
   const BIG = wide ? 236 : 84, SMALL = wide ? 96 : 46;
   const room = wide ? Math.min(width - RAIL, 1500) - SIDE - END - 8 : width - 48 - 2;
-  const fit = w ? Math.floor(Math.min(BIG, (BIG * room) / (w + 2 + (wide ? BIG * 0.05 : 0)))) : 0, size = Math.max(SMALL, fit);
+  const fit = w ? Math.floor(Math.min(BIG, (BIG * room) / (w + 2 + (wide ? BIG * 0.05 : 0)))) : 0, size = fit >= SMALL ? fit : Math.max(28, Math.min(SMALL, Math.floor((2.6 * room * BIG) / Math.max(1, w)))); // three lines at most
   return (
     <View style={{ flexShrink: 1, minWidth: 0 }}>
       <View style={j.measure} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">

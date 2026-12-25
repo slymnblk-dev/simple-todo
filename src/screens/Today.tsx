@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
-import { backlogToday, blankDay, bonusDone, daysBetween, doneCount, firstUsedKey, fmtShort, fmtWeekday, PH, statusText, type Item } from '../logic';
-import { addBacklog, BACKLOG_MAX, setBacklogText, tidyBacklog, toggleBacklog } from '../backlog';
-import { getState, update, useGrow } from '../store';
+import { Animated, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputInstance } from 'react-native';
+import { backlogToday, blankDay, bonusDone, daysBetween, doneCount, firstUsedKey, fmtShort, fmtWeekday, isWon, PH, statusText } from '../logic';
+import { addBacklog, canAddBacklog, setBacklogText, tidyAllBacklog, tidyBacklog, toggleBacklog } from '../backlog';
+import { getState, getToday, update, useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { play, tap, type Sound } from '../feedback';
 import { Plant, type FruitState } from '../Plant';
-import { Check, hideToast, Ico, once, oneLine, toast, WRAP } from '../ui';
+import { Check, hideToast, Ico, once, oneLine, toast, useDraft, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
 import { useWide } from '../wide';
 
@@ -21,13 +21,13 @@ export default function Today({ height }: { height: number }) {
   const nextIdx = day.items.findIndex((x) => !x.d && x.t.trim());
   // Backlog: hidden until the three are done, then it's the round of golden fruits
   const active = s.settings.backlog && n === 3;
-  const list = backlogToday(s, today), b = bonusDone(day), canAdd = s.backlog.length < BACKLOG_MAX;
-  const [draft, setDraft] = useState('');
+  const list = backlogToday(s, today), b = bonusDone(day), canAdd = canAddBacklog();
+  const [draft, setDraft] = useDraft((v) => { addBacklog(v); tidyAllBacklog(); });
   const [showThree, setShowThree] = useState(false);
   const refs = useRef<(TextInputInstance | null)[]>([]);
   const addRef = useRef<TextInputInstance | null>(null);
   const winT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const first = firstUsedKey(s) || today, wide = useWide();
+  const first = firstUsedKey(s) || today, wide = useWide(), narrow = useWindowDimensions().width < 350;
 
   // spacing shrinks on shorter screens
   const gapTop = clamp(4, (height - 700) / 3, 32), rowPad = clamp(13, (height - 560) / 13, 21);
@@ -43,7 +43,7 @@ export default function Today({ height }: { height: number }) {
     setTimeout(() => addRef.current?.focus(), 150);
   }, [bonusFocus]);
   function submitDraft() {
-    if (addBacklog(draft)) { setDraft(''); if (getState().backlog.length >= BACKLOG_MAX) addRef.current?.blur(); }
+    if (addBacklog(draft)) { setDraft(''); if (!canAddBacklog()) addRef.current?.blur(); }
     else addRef.current?.blur();
   }
 
@@ -58,18 +58,17 @@ export default function Today({ height }: { height: number }) {
   function toggle(i: number) {
     const d = ensure(), x = d.items[i];
     if (!x.t.trim()) return;
-    const before: Item[] = JSON.parse(JSON.stringify(d.items));
     update(() => { x.d = !x.d; });
     const m = doneCount(getState().days[today]);
     clearTimeout(winT.current);
     if (x.d) {
       play(`leaf${m}` as Sound); tap(m === 3 ? 'win' : 'light');
-      if (m < 3) toast(m === 1 ? 'First leaf grown' : `Leaf grown · ${m} of 3`, () => update((st) => { ensure(st).items = before; }));
-      else { hideToast(); winT.current = setTimeout(() => setNav({ win: true }), 1000); }
+      if (m < 3) toast(m === 1 ? 'First leaf grown' : `Leaf grown · ${m} of 3`, () => update((st) => { ensure(st).items[i].d = false; })); // only the tick: text typed since stays
+      else { hideToast(); winT.current = setTimeout(() => { if (isWon(getState().days[getToday()])) setNav({ win: true }); }, 1000); }
     } else { tap('tick'); hideToast(); }
   }
 
-  const fruits: FruitState[] = [0, 1, 2, 3, 4].map((i) => (!active || !list[i] ? 'none' : list[i].doneOn ? 'on' : 'none'));
+  const fruits: FruitState[] = [0, 1, 2, 3, 4].map((i) => (active && i < b ? 'on' : 'none'));
 
   const head = (
     <View style={{ gap: 6 }}>
@@ -79,11 +78,11 @@ export default function Today({ height }: { height: number }) {
   );
   const score = (
     <View style={[t.plantRow, wide && { gap: 44, paddingTop: 0 }]}>
-    <Plant leaves={n} fruits={fruits} width={wide ? 230 : active ? 122 : 140} />
+    <Plant leaves={n} fruits={fruits} width={wide ? 230 : active || narrow ? 122 : 140} />
     <View style={[t.scoreCol, wide && { flex: 0, flexBasis: 'auto', width: 190 }]}>
       <Animated.View style={{ flexDirection: 'row', alignItems: 'baseline', opacity: bump, transform: [{ translateY: bump.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}>
-        <Text style={t.count}>{n}</Text>
-        <Text style={t.of}> of 3</Text>
+        <Text style={[t.count, narrow && { fontSize: 66 }]} numberOfLines={1}>{n}</Text>
+        <Text style={[t.of, narrow && { fontSize: 26 }]} numberOfLines={1}>of 3</Text>
       </Animated.View>
       {active && b > 0 ? <View style={t.chip}><Text style={t.chipText}>{`+${b} backlog`}</Text></View> : null}
       <Text style={t.status}>{statusText(day, active ? list.length : 0)}</Text>
@@ -183,7 +182,7 @@ const t = StyleSheet.create({
   plantRow: { flexDirection: 'row', alignItems: 'center', gap: 20, paddingTop: 8, paddingBottom: 4 },
   scoreCol: { flex: 1, minWidth: 0, gap: 8 },
   count: { fontFamily: F.display, fontSize: 78, lineHeight: 80, marginVertical: -3, letterSpacing: -3.1, color: C.ink },
-  of: { fontFamily: F.display, fontSize: 32, letterSpacing: -0.6, color: C.mut },
+  of: { marginLeft: 8, fontFamily: F.display, fontSize: 32, letterSpacing: -0.6, color: C.mut },
   chip: { alignSelf: 'flex-start', paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8, backgroundColor: C.amber },
   chipText: { fontFamily: F.body, fontSize: 13, color: '#17261D' },
   status: { fontFamily: F.body, fontSize: 15, lineHeight: 21, color: C.mut },

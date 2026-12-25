@@ -18,10 +18,12 @@ export type Nav = {
   bonusFocus: number;        // bumps to focus the first empty bonus row
   tabVisit: number;          // bumps on every tab change (scroll to top, replay the week bar)
 };
-let nav: Nav = { tab: 'today', win: false, recap: null, detail: null, sheet: null, settings: false, backlog: false, picker: false, plist: 'today', task: null, project: null, bonusFocus: 0, tabVisit: 0 };
+const START: Nav = { tab: 'today', win: false, recap: null, detail: null, sheet: null, settings: false, backlog: false, picker: false, plist: 'today', task: null, project: null, bonusFocus: 0, tabVisit: 0 };
+let nav = START;
 const ls = new Set<() => void>();
 export function setNav(p: Partial<Nav>) { nav = { ...nav, ...p }; ls.forEach((l) => l()); }
 export function goTab(tab: Tab) { setNav({ tab, settings: false, backlog: false, picker: false, plist: 'today', tabVisit: nav.tabVisit + 1 }); }
+export function closeAll() { setNav({ ...START, tabVisit: nav.tabVisit + 1 }); }
 export const getNav = () => nav;
 export function useNav() { return useSyncExternalStore((l) => { ls.add(l); return () => ls.delete(l); }, () => nav); }
 

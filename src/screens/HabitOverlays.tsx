@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Svg, { Circle } from 'react-native-svg';
-import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
+import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputInstance } from 'react-native';
 import {
   BADGES, WBADGES, MON3, WD, WDN, firstOfMonth, fmtMonthYear, freqText, fromKey, hDue, hLvl, hStats, hTarget,
   monOf, monthKeys, recap, retarget, shiftK, stepMonth, weekLabel, type Freq, type Habit, type HStats,
@@ -8,7 +8,7 @@ import {
 import { update, useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { play } from '../feedback';
-import { Check, Confirm, Hero, Ico, Line, once, oneLine, Pick, Sheet, st as ui, Step, toast, WRAP } from '../ui';
+import { Check, Confirm, Hero, Ico, Line, once, oneLine, Pick, Sheet, st as ui, Step, toast, useKept, WRAP } from '../ui';
 import { logHabit } from './Habits';
 import { C, F, ICON } from '../theme';
 import { useWide } from '../wide';
@@ -110,7 +110,7 @@ function DetailBody({ h, open, close, today, view, setView, month, setMonth, wee
 
 // One day in the calendar: a soft tick when done, bright for today, just the number otherwise; ❄ = saved by a freeze
 function DayCell({ h, k, sx, today }: { h: Habit; k: string; sx: HStats; today: string }) {
-  const wide = useWide();
+  const wide = useWide(), { width } = useWindowDimensions(), size = Math.min(40, Math.floor((width - 36) / 7) - 2);
   const fut = k > today, due = hDue(h, k), l = hLvl(h, k), isT = k === today, off = fut || !due;
   const n = (t: string | number, style?: object) => <Text style={[d.num, wide && { fontSize: 17 }, style]}>{t}</Text>, num = fromKey(k).getDate();
   let body: React.ReactNode, style: object = {};
@@ -119,7 +119,7 @@ function DayCell({ h, k, sx, today }: { h: Habit; k: string; sx: HStats; today: 
   else if (isT && due) { style = { borderWidth: 2, borderColor: C.ink }; body = n(l > 0 ? `${h.log[k]}/${hTarget(h)}` : num, { color: C.ink, fontFamily: F.bold }); }
   else if (due && l > 0) { style = { borderWidth: 1.5, borderColor: C.past }; body = n(num, { color: C.pastTick }); }
   else body = n(num, off ? { color: C.faint } : undefined);
-  const inner = <View style={[d.cell, wide && d.cellWide, style]}>{body}</View>;
+  const inner = <View style={[d.cell, { width: size, height: size }, wide && d.cellWide, style]}>{body}</View>;
   if (off) return inner;
   return <Pressable onPress={() => logHabit(h.id, k)} accessibilityLabel={`${h.name}, ${k}`} style={({ pressed }) => pressed && { transform: [{ scale: 0.9 }] }}>{inner}</Pressable>;
 }
@@ -127,9 +127,11 @@ function DayCell({ h, k, sx, today }: { h: Habit; k: string; sx: HStats; today: 
 // Twelve small months; tap one to open it
 function Year({ h, y, sx, today, onOpen }: { h: Habit; y: number; sx: HStats; today: string; onOpen: (first: string) => void }) {
   const wide = useWide(), dot = wide ? 12 : 8, step = wide ? 17 : 11.5, w = step * 6 + dot;
+  const [room, setRoom] = useState(0), cols = room >= w * 4 + 48 ? 4 : 3; // three or four next to each other, never squeezed
+  const rows = Array.from({ length: 12 / cols }, (_, r) => MON3.map((name, m) => ({ name, m })).slice(r * cols, (r + 1) * cols));
   return (
-    <View style={[d.year, wide && { rowGap: 28 }]}>
-      {MON3.map((name, m) => {
+    <View onLayout={(e) => setRoom(e.nativeEvent.layout.width)} style={[d.year, wide && { gap: 28 }]}>
+      {rows.map((row, r) => <View key={r} style={d.yearRow}>{row.map(({ name, m }) => {
         const first = `${y}-${String(m + 1).padStart(2, '0')}-01`, keys = monthKeys(first), now = first === firstOfMonth(today);
         const off = first > today || first < firstOfMonth(h.createdAt);
         return (
@@ -145,14 +147,14 @@ function Year({ h, y, sx, today, onOpen }: { h: Habit; y: number; sx: HStats; to
             </Svg>
           </Pressable>
         );
-      })}
+      })}</View>)}
     </View>
   );
 }
 
 /* ───────── Add / edit habit ───────── */
 export function HabitSheet() {
-  const { sheet, detail } = useNav();
+  const { sheet: now, detail } = useNav(), sheet = useKept(now), isEdit = !!sheet?.id;
   const { s, today } = useGrow();
   const editing = sheet?.id ? s.habits.items.find((x) => x.id === sheet.id) : undefined;
   const [name, setName] = useState('');
@@ -162,7 +164,8 @@ export function HabitSheet() {
   const [ask, setAsk] = useState(false);
   const nameRef = useRef<TextInputInstance>(null);
   useEffect(() => {
-    if (!sheet) return;
+    if (!now) return;
+    setAsk(false);
     const h = editing;
     setName(h ? h.name : '');
     setFreq(h ? { type: h.freq.type, n: h.freq.n || 5, days: h.freq.days.length ? h.freq.days.slice() : [0, 2, 4] } : { type: 'daily', n: 5, days: [0, 2, 4] });
@@ -170,7 +173,7 @@ export function HabitSheet() {
     setErr('');
     const t = setTimeout(() => nameRef.current?.focus(), 400);
     return () => clearTimeout(t);
-  }, [sheet]);
+  }, [now]);
   const close = () => setNav({ sheet: null });
 
   function saveHabit() {
@@ -195,10 +198,10 @@ export function HabitSheet() {
   }
 
   return (
-    <Sheet open={!!sheet} asking={ask} onClose={ask ? () => setAsk(false) : close} overlay={<Confirm open={ask} title="Delete this habit?" body="Its history goes with it. This can’t be undone." ok="Delete" onOk={remove} onCancel={() => setAsk(false)} />} footer={
+    <Sheet open={!!now} asking={ask} onClose={ask ? () => setAsk(false) : close} overlay={<Confirm open={ask} title="Delete this habit?" body="Its history goes with it. This can’t be undone." ok="Delete" onOk={remove} onCancel={() => setAsk(false)} />} footer={
       <>
-        {editing ? <Pressable style={ui.quietDel} onPress={() => setAsk(true)}><Text style={ui.quietDelT}>Delete</Text></Pressable> : null}
-        <Pressable style={ui.main} onPress={once(saveHabit)}><Text style={ui.mainT}>{editing ? 'Save changes' : 'Add habit'}</Text></Pressable>
+        {isEdit ? <Pressable style={ui.quietDel} onPress={() => setAsk(true)}><Text style={ui.quietDelT}>Delete</Text></Pressable> : null}
+        <Pressable style={ui.main} onPress={once(saveHabit)}><Text style={ui.mainT}>{isEdit ? 'Save changes' : 'Add habit'}</Text></Pressable>
       </>
     }>
       <TextInput ref={nameRef} value={name} onChangeText={(v) => { setName(oneLine(v)); setErr(''); }} maxLength={40} placeholder="Name your habit" placeholderTextColor={C.placeholder}
@@ -231,7 +234,7 @@ export function HabitSheet() {
         </View>
         <View>
           <Text style={ui.label}>Count per day</Text>
-          <TextInput value={target} onChangeText={(v) => setTarget(v.replace(/[^0-9]/g, '').slice(0, 2))} keyboardType="number-pad" placeholder="Just once · or a number, like 8 glasses"
+          <TextInput value={target} onChangeText={(v) => setTarget(v.replace(/[^0-9]/g, '').slice(0, 2))} keyboardType="number-pad" placeholder="Just once, or a number like 8"
             placeholderTextColor={C.placeholder} style={e.count} accessibilityLabel="Count per day" />
         </View>
       </View>
@@ -300,7 +303,8 @@ const d = StyleSheet.create({
   cellWide: { width: 54, height: 54, borderRadius: 27 },
   num: { fontFamily: F.body, fontSize: 14, color: C.mut },
   frozen: { marginTop: 14, fontFamily: F.body, fontSize: 13, color: C.mut },
-  year: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12, marginTop: 2 },
+  year: { gap: 12, marginTop: 2 },
+  yearRow: { flexDirection: 'row', justifyContent: 'space-between' },
   yearT: { fontFamily: F.body, fontSize: 12, lineHeight: 16, color: C.mut, marginBottom: 5 },
 });
 const e = StyleSheet.create({

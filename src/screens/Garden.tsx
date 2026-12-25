@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { daySummary, dow, firstOfMonth, fmtMonthYear, gardenInfo, monthGrid, stepMonth, WD } from '../logic';
 import { useGrow } from '../store';
 import { useNav } from '../nav';
@@ -14,8 +14,9 @@ export default function Garden({ height }: { height: number }) {
   const { tabVisit } = useNav();
   const [month, setMonth] = useState(firstOfMonth(today));
   useEffect(() => { setMonth(firstOfMonth(today)); }, [today, tabVisit]);
+  const { width } = useWindowDimensions();
   const g = gardenInfo(s, today), m = monthGrid(s, month, today);
-  const wide = useWide(), isNow = month === firstOfMonth(today);
+  const wide = useWide(), cell = Math.min(42, Math.floor((width - 36) / 7) - 2), isNow = month === firstOfMonth(today);
   const rowGap = wide ? 12 : clamp(7, (height - 760) / 6, 18);
   const inRow = `${g.cur === 1 ? 'day' : 'days'} in a row`, won = `${g.total} ${g.total === 1 ? 'day' : 'days'} won`;
   const next = g.next ? <Line {...g.next} pct={g.bar} /> : null;
@@ -31,7 +32,7 @@ export default function Garden({ height }: { height: number }) {
             <View key={i} style={g_.cellBox}>
               {c ? (
                 <Pressable disabled={c.kind === 'future'} onPress={() => toast(daySummary(s, c.key, today))} accessibilityLabel={`${c.key}: ${w ? 'day won' : c.n + ' of 3'}`}
-                  style={({ pressed }) => [g_.day, wide && g_.dayWide, w ? { backgroundColor: c.today ? C.green : C.past } : c.today && g_.today, pressed && { transform: [{ scale: 0.9 }] }]}>
+                  style={({ pressed }) => [g_.day, { width: cell, height: cell }, wide && g_.dayWide, w ? { backgroundColor: c.today ? C.green : C.past } : c.today && g_.today, pressed && { transform: [{ scale: 0.9 }] }]}>
                   {w ? <Check size={wide ? 24 : 18} color={c.today ? C.on : C.pastTick} w={c.today ? 2.4 : 2} />
                     : <Text style={[g_.dayT, wide && { fontSize: 18 }, (c.kind === 'future' || c.before) && { color: C.faint }, c.today && g_.now]}>{c.date}</Text>}
                   {c.bonus ? <View style={[g_.fruit, wide && { top: 3, right: 3 }]} /> : null}

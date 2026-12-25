@@ -2,8 +2,9 @@
    with update(); every change saves and re-renders. */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
-import { pruneProjects, readProjects } from './projectLogic';
-import { freshState, keyOf, pruneBacklog, DEFAULT_SETTINGS, type State } from './logic';
+import { AppState, Platform } from 'react-native';
+import { pruneProjects } from './projectLogic';
+import { freshState, keyOf, pruneBacklog, readState, type State } from './logic';
 
 const KEY = 'grow.v1';
 let state: State = freshState();
@@ -12,25 +13,36 @@ let version = 0;
 const listeners = new Set<() => void>();
 const emit = () => { version++; listeners.forEach((l) => l()); };
 
+function open(raw: string | null) {
+  let s: State | null = null;
+  try { s = readState(JSON.parse(raw || 'null'), todayKey); } catch (e) {}
+  if (!s) return false;
+  pruneBacklog(s, todayKey); pruneProjects(s.projects, todayKey); state = s;
+  return true;
+}
 export async function loadState() {
-  try {
-    const raw = await AsyncStorage.getItem(KEY);
-    const s = raw ? JSON.parse(raw) : null;
-    if (s && s.days) {
-      // keep only what the app uses (older saves may hold fields from removed features)
-      const settings = { ...DEFAULT_SETTINGS };
-      for (const k of Object.keys(DEFAULT_SETTINGS) as (keyof typeof DEFAULT_SETTINGS)[]) if (s.settings && k in s.settings) (settings as any)[k] = s.settings[k];
-      if (s.settings && !('backlog' in s.settings) && s.settings.bonus) settings.backlog = true; // Bonus tasks became Backlog
-      const backlog = Array.isArray(s.backlog) ? s.backlog.filter((x: any) => x && typeof x.t === 'string').slice(0, 5) : [];
-      state = { days: s.days, name: s.name || '', settings, habits: { items: s.habits?.items || [] }, backlog, projects: readProjects(s.projects), ui: { recapSeen: s.ui?.recapSeen, swiped: s.ui?.swiped } };
-      pruneBacklog(state, todayKey); pruneProjects(state.projects, todayKey);
-    }
-  } catch (e) {}
+  let raw: string | null = null;
+  for (let i = 0; i < 3; i++) { try { raw = await AsyncStorage.getItem(KEY); break; } catch (e) { await new Promise((r) => setTimeout(r, 200)); } }
+  // a save that can't be read is put aside, never written over
+  if (!open(raw) && raw) await AsyncStorage.setItem(KEY + '.damaged', raw).catch(() => {});
   emit();
 }
 
 let saveT: ReturnType<typeof setTimeout> | undefined;
-const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {}); }, 150); };
+// Saves right away what is still waiting (the app goes to the background or closes)
+export function saveNow() {
+  if (!saveT) return;
+  clearTimeout(saveT); saveT = undefined;
+  AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {});
+}
+const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 150); };
+AppState.addEventListener('change', (v) => { if (v !== 'active') saveNow(); });
+if (Platform.OS === 'web') {
+  const win = globalThis as any;
+  win.addEventListener?.('pagehide', saveNow);
+  // Grow open in two tabs: what one saves, the other shows
+  win.addEventListener?.('storage', (e: { key: string | null; newValue: string | null }) => { if (e.key === KEY && open(e.newValue)) emit(); });
+}
 
 export function update(fn: (s: State) => void) { fn(state); save(); emit(); }
 export const getState = () => state;

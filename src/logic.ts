@@ -1,7 +1,7 @@
 /* Grow · pure logic (no React, no storage): streaks, freezes, badges, week scores and the
    weekly recap. Dates are 'YYYY-MM-DD' keys. */
 
-import { freshProjects, type Projects } from './projectLogic.ts';
+import { freshProjects, readProjects, type Projects } from './projectLogic.ts';
 
 export type Item = { t: string; d: boolean };
 export type Day = { items: Item[]; bonus?: Item[] };
@@ -22,6 +22,33 @@ export type State = {
 
 export const DEFAULT_SETTINGS: Settings = { morning: false, time: '08:00', evening: false, backlog: false, habits: false, garden: false, projects: false, week: false };
 export const freshState = (): State => ({ days: {}, name: '', settings: { ...DEFAULT_SETTINGS }, habits: { items: [] }, backlog: [], projects: freshProjects(), ui: {} });
+
+/* ───────── Loading a save ───────── */
+// Keeps what the app uses and skips broken pieces, so one bad entry never stops the app. null = not a save at all.
+const KEY = /^\d{4}-\d{2}-\d{2}$/, arr = (v: any): any[] => (Array.isArray(v) ? v : []), obj = (v: any): Record<string, any> => (v && typeof v === 'object' ? v : {});
+export function readState(v: any, todayKey: string): State | null {
+  if (!v || typeof v !== 'object' || !v.days || typeof v.days !== 'object') return null;
+  const item = (x: any): Item => ({ t: typeof x?.t === 'string' ? x.t : '', d: !!x?.d });
+  const days: State['days'] = {};
+  for (const k of Object.keys(v.days)) {
+    const x = v.days[k]; if (!KEY.test(k) || !Array.isArray(x?.items)) continue;
+    const bonus = arr(x.bonus).map(item).filter((b) => b.t);
+    days[k] = { items: [0, 1, 2].map((i) => item(x.items[i])), ...(bonus.length ? { bonus } : {}) };
+  }
+  const settings = { ...DEFAULT_SETTINGS }, was = obj(v.settings);
+  for (const k of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) if (typeof was[k] === typeof DEFAULT_SETTINGS[k]) (settings as any)[k] = was[k];
+  if (!/^\d{2}:\d{2}$/.test(settings.time)) settings.time = DEFAULT_SETTINGS.time;
+  if (!('backlog' in was) && was.bonus) settings.backlog = true; // Bonus tasks became Backlog
+  const habits = arr(v.habits?.items).filter((h) => h?.id && typeof h.name === 'string').map((h): Habit => {
+    const log: Habit['log'] = {}, l = obj(h.log);
+    for (const k of Object.keys(l)) if (KEY.test(k) && l[k] > 0) log[k] = +l[k];
+    const f = obj(h.freq), type = ['daily', 'weekly', 'days'].includes(f.type) ? f.type : 'daily';
+    return { id: String(h.id), name: h.name, target: h.target > 0 ? +h.target : 1, log, createdAt: KEY.test(h.createdAt) ? h.createdAt : Object.keys(log).sort()[0] || todayKey, freq: { type, n: f.n > 0 ? +f.n : 3, days: arr(f.days).filter((d) => d >= 0 && d <= 6) } };
+  });
+  const backlog = arr(v.backlog).filter((x) => x?.id && typeof x.t === 'string').map((x): BacklogItem => ({ id: String(x.id), t: x.t, ...(KEY.test(x.doneOn) ? { doneOn: x.doneOn } : {}) }));
+  const ui = obj(v.ui);
+  return { days, name: typeof v.name === 'string' ? v.name : '', settings, habits: { items: habits }, backlog, projects: readProjects(v.projects), ui: { ...(KEY.test(ui.recapSeen) ? { recapSeen: ui.recapSeen } : {}), ...(ui.swiped ? { swiped: true } : {}) } };
+}
 
 /* ───────── Dates ───────── */
 export const keyOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

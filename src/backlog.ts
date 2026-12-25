@@ -1,11 +1,11 @@
 // Backlog actions, shared by Today and Profile › Backlog
-import { BMAX, bonusDone, syncDayBacklog } from './logic';
+import { backlogWaiting, BMAX, bonusDone, syncDayBacklog } from './logic';
 import { getState, getToday, update } from './store';
 import { play, tap, type Sound } from './feedback';
 import { hideToast, toast } from './ui';
 
 export const BACKLOG_MAX = BMAX; // 5
-export const canAddBacklog = () => getState().backlog.length < BACKLOG_MAX;
+export const canAddBacklog = () => backlogWaiting(getState()) < BACKLOG_MAX;
 
 // returns the new item's id, or null when the list is full or the text is empty
 export function addBacklog(text: string): string | null {
@@ -27,6 +27,8 @@ export function tidyBacklog(id: string) {
     syncDayBacklog(s, getToday());
   });
 }
+// leaving the page mid-edit: tidy them all
+export function tidyAllBacklog() { getState().backlog.slice().forEach((b) => { if (b.t !== b.t.replace(/\s+/g, ' ').trim() || !b.t) tidyBacklog(b.id); }); }
 export function removeBacklog(id: string) {
   update((s) => { s.backlog = s.backlog.filter((b) => b.id !== id); syncDayBacklog(s, getToday()); });
 }

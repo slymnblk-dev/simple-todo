@@ -3,7 +3,7 @@ import { Animated, BackHandler, Easing, Keyboard, PanResponder, Platform, Pressa
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { C, F, ICON } from './theme';
-import { useRoomy } from './wide';
+import { useKeys, useRoomy } from './wide';
 
 /* ───────── Icons ───────── */
 export function Ico({ d, size = 22, color = C.ink, w = 1.8, box = 24 }: { d: string; size?: number; color?: string; w?: number; box?: number }) {
@@ -20,6 +20,15 @@ export const WRAP = {
 };
 export const oneLine = (v: string) => v.replace(/\n/g, ' ');
 export const Check = ({ size = 16, color = C.on, w = 2.4 }: { size?: number; color?: string; w?: number }) => <Ico d={ICON.check} size={size} color={color} w={w} box={16} />;
+
+// While a window slides away it keeps showing what it was opened with
+export function useKept<T>(v: T | null): T | null { const last = useRef(v); if (v) last.current = v; return v || last.current; }
+// Text being typed that is kept (handed to `leave`) when the page goes away before the field was left
+export function useDraft(leave: (v: string) => void): [string, (v: string) => void] {
+  const [v, set] = useState(''), now = useRef(''), fn = useRef(leave); fn.current = leave;
+  useEffect(() => () => { const t = now.current; now.current = ''; fn.current(t); }, []);
+  return [v, (t) => { now.current = t; set(t); }];
+}
 
 // Saves once: Return can arrive twice on Android, and people double-tap
 let savedAt = 0;
@@ -42,7 +51,7 @@ export function ToastHost({ bottom }: { bottom: number }) {
   useEffect(() => { if (t) { a.setValue(0); Animated.spring(a, { toValue: 1, useNativeDriver: true, speed: 18, bounciness: 8 }).start(); } }, [t?.id]);
   if (!t) return null;
   return (
-    <Animated.View pointerEvents="box-none" style={[st.toast, wide && st.toastWide, { bottom, opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }, !t.undo && st.toastPlain]}>
+    <Animated.View pointerEvents="box-none" accessibilityLiveRegion="polite" style={[st.toast, wide && st.toastWide, { bottom, opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }, !t.undo && st.toastPlain]}>
       <Text style={st.toastText} numberOfLines={3}>{t.msg}</Text>
       {t.undo ? <Pressable style={st.toastBtn} onPress={() => { const f = t.undo; hideToast(); f && f(); }}><Text style={st.toastBtnText}>Undo</Text></Pressable> : null}
     </Animated.View>
@@ -138,6 +147,7 @@ export function Sheet({ open, onClose, children, page, footer, overlay, asking }
 /* ───────── Confirm ───────── */
 export function Confirm({ open, title, body, ok, onOk, onCancel }: { open: boolean; title: string; body: string; ok: string; onOk: () => void; onCancel: () => void }) {
   useEffect(() => { if (open) Keyboard.dismiss(); }, [open]);
+  useKeys((k) => { if (k === 'Escape') { onCancel(); return true; } }, open); // only the question, not the window behind it
   if (!open) return null;
   return (
     <View style={StyleSheet.absoluteFill}>
@@ -267,7 +277,7 @@ export const st = StyleSheet.create({
   group: { marginTop: 26, gap: 12 },
   label: { fontFamily: F.body, fontSize: 13, color: C.mut },
   err: { fontFamily: F.body, fontSize: 14, color: C.danger, marginTop: 8 },
-  main: { flex: 1, height: 54, borderRadius: 16, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
+  main: { flexGrow: 1, flexShrink: 1, height: 54, maxHeight: 54, borderRadius: 16, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
   mainT: { fontFamily: F.bold, fontSize: 16, color: C.on },
   quietDel: { height: 54, paddingRight: 18, paddingLeft: 4, alignItems: 'center', justifyContent: 'center' },
   quietDelT: { fontFamily: F.semi, fontSize: 16, color: C.danger },

@@ -8,8 +8,14 @@ Notifications.setNotificationHandler({
 });
 
 // Returns false when the phone blocks notifications (the caller then turns the switches off)
-export async function syncReminders(st: Settings): Promise<boolean> {
-  if (Platform.OS === 'web') return true;
+let queue: Promise<unknown> = Promise.resolve(); // one change at a time: quick switching would schedule a reminder twice
+export function syncReminders(st: Settings): Promise<boolean> {
+  if (Platform.OS === 'web') return Promise.resolve(true);
+  const run = queue.then(() => schedule(st));
+  queue = run;
+  return run;
+}
+async function schedule(st: Settings): Promise<boolean> {
   try {
     await Notifications.cancelAllScheduledNotificationsAsync();
     if (!st.morning && !st.evening) return true;
@@ -31,7 +37,6 @@ export async function syncReminders(st: Settings): Promise<boolean> {
 // "Time's up" uses Android's alarm clock, because phones delay normal alerts to save battery.
 // Asks for permission the first time only; after a no, Focus simply works without the alert.
 const FOCUS = 'grow-focus';
-let queue: Promise<unknown> = Promise.resolve();
 export function setFocusAlert(alert: { at: number; title: string } | null) {
   if (Platform.OS === 'web') return;
   queue = queue.then(async () => {

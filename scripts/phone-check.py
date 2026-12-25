@@ -154,6 +154,12 @@ def habits():
 
 def garden(): tap('Garden'); shot('85-garden'); tap('Profile'); shot('86-profile')
 
+def random_taps():
+    for seed in (7, 8, 9):
+        r = subprocess.run(['adb', 'shell', f'monkey -p {PKG} -s {seed} --throttle 40 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-majornav 0 1200'], capture_output=True, text=True, timeout=300)
+        ok('CRASH' not in r.stdout + r.stderr and 'NOT RESPONDING' not in r.stdout + r.stderr, f'random taps {seed}: {(r.stdout + r.stderr)[-300:]}')
+    sh('input keyevent KEYCODE_HOME'); start(); shot('99-after-random-taps'); ok(nodes() and not find('Something went wrong.'), 'the app still opens after random taps')
+
 def big_text():
     sh('settings put system font_scale 1.3'); start(); shot('90-big-today')
     for t, n in (('Projects', '91'), ('Habits', '92'), ('Garden', '93'), ('Profile', '94')): tap(t); shot(f'{n}-big-{t.lower()}')
