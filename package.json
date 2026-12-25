@@ -1,12 +1,13 @@
 {
   "name": "grow",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/bricolage-grotesque": "^0.4.2",
     "@expo-google-fonts/dm-sans": "^0.4.2",
     "@expo/metro-runtime": "~58.0.19",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-google-signin/google-signin": "^17.0.0",
     "expo": "~58.1.4",
     "expo-audio": "~58.0.12",
     "expo-constants": "~58.0.16",
@@ -16,6 +17,7 @@
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
+    "firebase": "^13.5.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
@@ -34,7 +36,7 @@
     "android": "expo start --android",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node --test src/logic.test.ts src/projectLogic.test.ts src/moves.test.ts"
+    "test": "node --test src/logic.test.ts src/projectLogic.test.ts src/moves.test.ts src/syncLogic.test.ts"
   },
   "private": true
 }

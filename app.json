@@ -2,14 +2,14 @@
   "expo": {
     "name": "Grow",
     "slug": "grow",
-    "version": "2.5.0",
+    "version": "2.6.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0E1611",
     "android": {
       "package": "com.simpletodo.app",
-      "versionCode": 11,
+      "versionCode": 12,
       "permissions": [
         "android.permission.USE_EXACT_ALARM"
       ],

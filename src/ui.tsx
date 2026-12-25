@@ -145,7 +145,8 @@ export function Sheet({ open, onClose, children, page, footer, overlay, asking }
   );
 }
 /* ───────── Confirm ───────── */
-export function Confirm({ open, title, body, ok, onOk, onCancel }: { open: boolean; title: string; body: string; ok: string; onOk: () => void; onCancel: () => void }) {
+// no: a second answer in place of Cancel (tapping outside still cancels). calm: nothing gets lost, so no red
+export function Confirm({ open, title, body, ok, onOk, onCancel, no, calm }: { open: boolean; title: string; body: string; ok: string; onOk: () => void; onCancel: () => void; no?: { label: string; onPress: () => void }; calm?: boolean }) {
   useEffect(() => { if (open) Keyboard.dismiss(); }, [open]);
   useKeys((k) => { if (k === 'Escape') { onCancel(); return true; } }, open); // only the question, not the window behind it
   if (!open) return null;
@@ -156,8 +157,8 @@ export function Confirm({ open, title, body, ok, onOk, onCancel }: { open: boole
           <Text style={[st.sheetTitle, { fontSize: 21 }]}>{title}</Text>
           <Text style={st.confirmBody}>{body}</Text>
           <View style={st.cfRow}>
-            <Pressable style={[st.cfBtn, st.cfCancel]} onPress={onCancel}><Text style={st.cfCancelText}>Cancel</Text></Pressable>
-            <Pressable style={[st.cfBtn, { backgroundColor: C.danger }]} onPress={onOk}><Text style={st.cfOkText}>{ok}</Text></Pressable>
+            <Pressable style={[st.cfBtn, st.cfCancel]} onPress={no ? no.onPress : onCancel} accessibilityRole="button"><Text style={st.cfCancelText}>{no?.label || 'Cancel'}</Text></Pressable>
+            <Pressable style={[st.cfBtn, { backgroundColor: calm ? C.ink : C.danger }]} onPress={onOk} accessibilityRole="button"><Text style={[st.cfOkText, calm && { color: C.on }]}>{ok}</Text></Pressable>
           </View>
         </Pressable>
       </Pressable>

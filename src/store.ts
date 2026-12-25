@@ -21,22 +21,27 @@ function open(raw: string | null) {
   pruneBacklog(s, todayKey); pruneProjects(s.projects, todayKey); unlinkPast(s, todayKey); settle(s, todayKey); state = s;
   return true;
 }
-export async function loadState() {
+// False when there was nothing (readable) to load
+export async function loadState(): Promise<boolean> {
   let raw: string | null = null;
   for (let i = 0; i < 3; i++) { try { raw = await AsyncStorage.getItem(KEY); break; } catch (e) { await new Promise((r) => setTimeout(r, 200)); } }
   // a save that can't be read is put aside, never written over
-  if (!open(raw) && raw) await AsyncStorage.setItem(KEY + '.damaged', raw).catch(() => {});
+  const found = open(raw);
+  if (!found && raw) await AsyncStorage.setItem(KEY + '.damaged', raw).catch(() => {});
   emit();
+  return found;
 }
 
 let saveT: ReturnType<typeof setTimeout> | undefined;
 // Saves right away what is still waiting (the app goes to the background or closes)
+let saving: Promise<unknown> = Promise.resolve();
 export function saveNow() {
-  if (!saveT) return;
-  clearTimeout(saveT); saveT = undefined;
-  AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {});
+  if (saveT) { clearTimeout(saveT); saveT = undefined; saving = AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {}); }
+  return saving;
 }
 const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 150); };
+// What another device changed (sync.ts), or a clean start after signing out
+export function replaceState(s: State) { state = s; save(); emit(); }
 AppState.addEventListener('change', (v) => { if (v !== 'active') saveNow(); });
 if (Platform.OS === 'web') {
   const win = globalThis as any;
@@ -56,7 +61,7 @@ export function checkDay() {
   todayKey = k; pruneBacklog(state, k); pruneProjects(state.projects, k); unlinkPast(state, k); save(); emit(); return true;
 }
 
-const subscribe = (l: () => void) => { listeners.add(l); return () => listeners.delete(l); };
+export const subscribe = (l: () => void) => { listeners.add(l); return () => listeners.delete(l); };
 export function useGrow() {
   useSyncExternalStore(subscribe, () => version);
   return { s: state, today: todayKey };

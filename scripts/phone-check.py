@@ -1,6 +1,6 @@
 """Uses the real app on an Android emulator like a person would: types with the keyboard open, taps, goes back.
 Fails when a field or a button hides behind the keyboard. Runs in .github/workflows/phone-check.yml."""
-import base64, datetime, io, re, subprocess, sys, time
+import base64, datetime, io, json, re, subprocess, sys, time, urllib.request
 import xml.etree.ElementTree as ET
 from PIL import Image
 
@@ -199,6 +199,70 @@ def big_text():
     tap('Settings'); shot('95-big-settings'); tap('Projects', last=True)
     if find('Settings') and find('Reminders'): sh('input keyevent KEYCODE_BACK'); tap('Projects')
     tap('Add a task'); typing('96-big-new-task', ['Add task']); sh('settings put system font_scale 1.0')
+
+def account():
+    """The real build: Google's own window opens (nobody can sign in here), and Grow goes on after closing it."""
+    tap('Profile'); tap('Settings'); down(); shot('87-account'); see('Sync with your computer')
+    tap('Sign in with Google', wait=8); shot('88-google'); ok(sh(f'pidof {PKG}').strip(), 'Grow keeps running behind Google’s window')
+    for _ in range(3):
+        if find('Settings') or find('Sync with your computer'): break
+        key('KEYCODE_BACK'); time.sleep(1.5)
+    shot('89-after-google'); start(); ok(find('Today'), 'Grow opens again')
+
+def down(): sh('input swipe 540 1700 540 500 250'); time.sleep(1.2)
+def web(path, body=None, method=None):
+    r = urllib.request.Request('http://127.0.0.1:8080/' + path, json.dumps(body).encode() if body else None, {'authorization': 'Bearer owner', 'content-type': 'application/json'}, method=method)
+    return json.loads(urllib.request.urlopen(r, timeout=20).read())
+DB = 'projects/demo-grow/databases/(default)/documents'
+def online():
+    """What the account holds: {record: {field: value}}, and where."""
+    out = {}
+    for x in web(f'v1/{DB}:runQuery', {'structuredQuery': {'from': [{'collectionId': 'r', 'allDescendants': True}]}}):
+        if 'document' in x:
+            d = x['document']; f = d['fields']['f']['mapValue'].get('fields', {})
+            out[d['name'].split('/')[-1]] = {k: json.loads(v['stringValue'].split('|', 1)[1]) for k, v in f.items()}; out['_'] = d['name'].rsplit('/', 1)[0]
+    return out
+def computer(doc, field, value):
+    """Another device changes one thing."""
+    name = f"{online()['_']}/{doc}"
+    web(f'v1/{DB}:commit', {'writes': [{'update': {'name': name, 'fields': {'f': {'mapValue': {'fields': {field: {'stringValue': f'{int(time.time() * 1000)}|{json.dumps(value)}'}}}}}}, 'updateMask': {'fieldPaths': [f'f.`{field}`']}, 'updateTransforms': [{'fieldPath': 'u', 'setToServerValue': 'REQUEST_TIME'}]}]})
+def until(f, name, secs=20):
+    end = time.time() + secs
+    while time.time() < end:
+        try:
+            if f(): return ok(True, name)
+        except (KeyError, IndexError, TypeError): pass
+        time.sleep(1)
+    ok(False, name); shot('late-' + re.sub(r'\W+', '-', name)[:40]); print('ONLINE', json.dumps(online(), ensure_ascii=False)[:1500], flush=True)
+def internet(on):
+    for x in ('wifi', 'data'): sh(f"svc {x} {'enable' if on else 'disable'}")
+    time.sleep(2)
+def to_account(): tap('Profile'); tap('Settings'); down()
+
+def sync():
+    day = 'd_' + sh('date +%Y-%m-%d').strip()
+    field(0); write('Send five emails'); key('KEYCODE_ENTER'); key('KEYCODE_BACK')
+    to_account(); shot('70-signed-out'); tap('Sign in with Google', wait=3)
+    until(lambda: find('Just now'), 'phone: synced'); see('tester@example.com'); shot('71-signed-in')
+    until(lambda: online()[day]['0']['t'] == 'Send five emails', 'the phone’s task is in the account')
+    computer(day, '1', {'t': 'From the computer', 'd': False}); tap('Today', last=True)
+    until(lambda: find('From the computer'), 'the computer’s task shows on the phone'); shot('72-from-computer')
+    tap('Mark done: From the computer'); until(lambda: online()[day]['1']['d'], 'a tick on the phone arrives')
+    # no internet, and the app closed in between
+    internet(False); tap('Mark done: Send five emails', wait=2); to_account(); until(lambda: find('Waiting for internet'), 'says it waits for internet', 60); shot('73-offline')
+    start(); see('Mark not done: Send five emails', 'kept while offline'); computer(day, '2', {'t': 'Meanwhile', 'd': False}); internet(True)
+    until(lambda: online()[day]['0']['d'], 'the offline tick arrives later', 90); until(lambda: find('Meanwhile'), 'and what changed meanwhile', 60); shot('74-online-again')
+    # sign out keeps the tasks
+    to_account(); tap('Sign out'); shot('75-sign-out'); tap('Sign out', last=True, wait=3); see('Sync with your computer', 'signed out'); tap('Today', last=True); see('Meanwhile', 'tasks stay after signing out')
+    # a phone that already has its own three: they stay, the account's go to the Backlog
+    computer(day, '0', {'t': 'Left on the computer', 'd': False}); sh(f'pm clear {PKG}'); start()
+    for i, t in enumerate(('Phone one', 'Phone two', 'Phone three')): field(i); write(t); key('KEYCODE_BACK')
+    to_account(); tap('Sign in with Google', wait=3); until(lambda: find('Just now'), 'second phone: synced'); shot('76-combined')
+    until(lambda: [online()[day][i]['t'] for i in '012'] == ['Phone one', 'Phone two', 'Phone three'], 'the phone’s three stay')
+    ok('Left on the computer' in [v.get('t') for v in online().values() if isinstance(v, dict)], 'the other tasks went to the Backlog')
+    tap('Today', last=True); see('Phone two')
+    to_account(); tap('Delete account'); shot('77-delete'); tap('Delete', wait=4); until(lambda: online() == {}, 'nothing left online'); see('Sync with your computer', 'signed out after deleting')
+    tap('Today', last=True); see('Phone two', 'tasks stay after deleting the account'); shot('78-after-delete')
 
 if __name__ == '__main__':
     subprocess.run(['adb', 'root']); time.sleep(4); subprocess.run(['adb', 'wait-for-device'])

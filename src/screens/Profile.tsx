@@ -12,6 +12,8 @@ import { syncReminders } from '../reminders';
 import { Ico, Line, once, oneLine, Switch, toast, useDraft, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
 import { useWide } from '../wide';
+import { useSync } from '../sync';
+import { AccountRows } from './Account';
 
 function Sunny() {
   return (
@@ -78,7 +80,7 @@ function Main() {
 const TIMES = ['07:00', '08:00', '09:00', '10:00'];
 function Settings() {
   const { s } = useGrow();
-  const st = s.settings, wide = useWide();
+  const st = s.settings, wide = useWide(), sync = useSync();
   const [armed, setArmed] = useState(false);
   const armT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -139,10 +141,12 @@ function Settings() {
         {row('Backlog', <Switch on={st.backlog} onPress={() => flip('backlog')} label="Backlog" />)}
       </View>
 
+      <Text style={p.group}>Account</Text>
+      <AccountRows />
       {/* a closed browser can't send reminders */}
-      {wide ? <View style={[p.setRow, { marginTop: 22 }]}><Text style={p.setName}>Reminders</Text><Text style={p.value}>Set on your phone</Text></View> : null}
-      <Pressable style={[p.link, { marginTop: wide ? 0 : 22 }]} onPress={clearToday}><Text style={p.danger}>{armed ? 'Tap again to clear today' : 'Clear today'}</Text></Pressable>
-      <Text style={[p.foot, wide && { textAlign: 'left' }]}>{`Version ${Constants.expoConfig?.version ?? '–'} · your data stays on this ${wide ? 'computer' : 'device'}`}</Text>
+      {wide ? <View style={p.setRow}><Text style={p.setName}>Reminders</Text><Text style={p.value}>Set on your phone</Text></View> : null}
+      <Pressable style={[p.link, { marginTop: wide ? 0 : 10 }]} onPress={clearToday}><Text style={p.danger}>{armed ? 'Tap again to clear today' : 'Clear today'}</Text></Pressable>
+      <Text style={[p.foot, wide && { textAlign: 'left' }]}>{`Version ${Constants.expoConfig?.version ?? '–'} · ${sync.on ? 'your tasks are also in your account' : `your data stays on this ${wide ? 'computer' : 'device'}`}`}</Text>
     </View>
   );
 }

@@ -1,0 +1,130 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { blankDay, freshState, readState, shiftK, syncDayBacklog, type State } from './logic.ts';
+import { BACKLOG, findTask, NONE, place, remove, settle, tickSlot, unlinkPast } from './moves.ts';
+import { pruneProjects } from './projectLogic.ts';
+import { pruneBacklog } from './logic.ts';
+import { build, combine, merge, outbox, sent, track, unsent, type Recs } from './syncLogic.ts';
+
+const T = '2026-12-25';
+const clone = <X,>(v: X): X => JSON.parse(JSON.stringify(v));
+// what must be equal on every device
+const shared = (s: State) => { const { morning, time, evening, ...tabs } = s.settings; return { days: Object.fromEntries(Object.entries(s.days).filter(([, d]) => d.bonus || d.items.some((x) => x.t || x.d)).sort()), name: s.name, tabs, habits: s.habits.items.map((h) => ({ ...h, log: Object.fromEntries(Object.entries(h.log).filter(([, n]) => n > 0).sort()) })), backlog: s.backlog, projects: s.projects.items }; };
+const same = (a: State, b: State, m?: string) => assert.deepEqual(clone(shared(a)), clone(shared(b)), m);
+
+class Server { docs: Record<string, Record<string, string>> = {}; }
+class Dev {
+  s: State = freshState(); recs: Recs = {}; today = T; skew = 0; server: Server;
+  constructor(server: Server) { this.server = server; }
+  now = 0;
+  do(now: number, f: (s: State) => void) { this.now = now + this.skew; f(this.s); settle(this.s, this.today); track(this.s, this.recs, this.today, this.now); }
+  pull() { let c = false; for (const d in this.server.docs) c = merge(this.recs, d, this.server.docs[d]) || c; if (c) { this.s = build(this.recs, this.s, this.today); track(this.s, this.recs, this.today, this.now); } }
+  push() { const l = outbox(this.recs); for (const { doc, f } of l) Object.assign((this.server.docs[doc] ||= {}), f); sent(this.recs, l); }
+  sync() { this.pull(); this.push(); }
+  roll(k: string) { this.today = k; pruneBacklog(this.s, k); pruneProjects(this.s.projects, k); unlinkPast(this.s, k); track(this.s, this.recs, k, this.now); }
+}
+const full = (): State => readState({
+  days: { '2026-12-20': { items: [{ t: 'a', d: true }, { t: 'b', d: true }, { t: 'c', d: true }], bonus: [{ t: 'z', d: true }] }, [T]: { items: [{ t: 'Call', d: false, from: 'b' }, { t: 'Walk', d: true }, { t: '', d: false }] } },
+  name: 'Me', settings: { projects: true, backlog: true, morning: true }, ui: { swiped: true },
+  habits: { items: [{ id: 'h', name: 'Read', freq: { type: 'days', n: 3, days: [0, 2] }, target: 2, createdAt: '2026-12-01', log: { '2026-12-02': 2, '2026-12-03': 1 } }] },
+  backlog: [{ id: 'b', t: 'Call' }, { id: 'c', t: 'Photos' }], projects: { cur: 'p', items: [{ id: 'p', name: 'Site', tasks: [{ id: 't', t: 'Intro', list: 'later', min: 45 }, { id: 'u', t: 'Logo', list: 'today', min: 15, doneOn: T }] }] },
+}, T)!;
+
+test('Cut into records and put together again: nothing changes, nothing more to send', () => {
+  const s = full(), recs: Recs = {};
+  assert.ok(track(s, recs, T, 1000) > 0);
+  const b = build(recs, freshState(), T);
+  same(b, s); assert.equal(b.settings.morning, false); // reminders stay with their device
+  assert.equal(track(b, recs, T, 2000), 0);
+  sent(recs, outbox(recs)); assert.equal(unsent(recs), false);
+});
+test('Different things changed offline on two devices: both survive', () => {
+  const v = new Server(), a = new Dev(v), b = new Dev(v);
+  a.do(1, (s) => Object.assign(s, full())); a.sync(); b.sync(); same(a.s, b.s);
+  a.do(10, (s) => { tickSlot(s, T, 0, true); }); // ticks "Call" on Today: its backlog task follows
+  b.do(11, (s) => { s.days[T].items[2] = { t: 'Shop', d: false }; s.habits.items[0].log[T] = 2; s.projects.items[0].tasks[0].t = 'Introduction'; });
+  a.sync(); b.sync(); a.sync(); same(a.s, b.s);
+  assert.deepEqual(a.s.days[T].items.map((x) => [x.t, x.d]), [['Call', true], ['Walk', true], ['Shop', false]]);
+  assert.equal(a.s.backlog[0].doneOn, T); assert.equal(a.s.projects.items[0].tasks[0].t, 'Introduction'); assert.equal(a.s.habits.items[0].log[T], 2);
+});
+test('The same task changed on both: the newest wins, whoever connects last', () => {
+  const v = new Server(), a = new Dev(v), b = new Dev(v);
+  a.do(1, (s) => Object.assign(s, full())); a.sync(); b.sync();
+  a.do(20, (s) => { s.backlog[1].t = 'new'; }); b.do(10, (s) => { s.backlog[1].t = 'old'; });
+  a.push(); b.push(); b.pull(); a.pull(); a.push(); b.pull(); // b writes over a's newer one: a puts it right
+  same(a.s, b.s); assert.equal(b.s.backlog[1].t, 'new');
+});
+test('Deleting, undoing, and a clock that runs behind', () => {
+  const v = new Server(), a = new Dev(v), b = new Dev(v); b.skew = -1e6;
+  a.do(1e7, (s) => Object.assign(s, full())); a.sync(); b.sync();
+  b.do(1e7 + 1, (s) => { s.backlog = s.backlog.filter((x) => x.id !== 'c'); }); b.sync(); a.sync(); assert.equal(a.s.backlog.length, 1);
+  let undo = (_: State) => {};
+  a.do(1e7 + 2, (s) => { undo = remove(s, T, 'b', -1); }); a.sync(); b.sync(); assert.equal(b.s.backlog.length, 0); assert.equal(b.s.days[T].items[0].t, '');
+  a.do(1e7 + 3, (s) => undo(s)); a.sync(); b.sync(); same(a.s, b.s); assert.equal(b.s.days[T].items[0].from, 'b');
+});
+test('Finished tasks leave the next day without anything being sent, and an untick from elsewhere brings one back', () => {
+  const v = new Server(), a = new Dev(v), b = new Dev(v);
+  a.do(1, (s) => Object.assign(s, full())); a.sync(); b.sync();
+  b.do(5, (s) => { s.projects.items[0].tasks[1].doneOn = undefined; });
+  a.roll(shiftK(T, 1)); assert.equal(findTask(a.s, 'u'), null); assert.ok(!outbox(a.recs).some((x) => x.doc === 't_u'));
+  b.sync(); a.sync(); assert.ok(findTask(a.s, 'u'));
+});
+test('First sign-in: the phone’s three stay, the others go to the Backlog, same names become one', () => {
+  const v = new Server(), pc = new Dev(v), phone = full(); let n = 0;
+  pc.do(1, (s) => { s.days[T] = { items: ['One', 'Two', 'Walk'].map((t) => ({ t, d: false })) }; s.projects.items = [{ id: 'P', name: 'site', tasks: [{ id: 'x', t: 'Intro', list: 'today', min: 25 }, { id: 'y', t: 'Text', list: 'today', min: 25 }] }]; s.habits.items = [{ ...phone.habits.items[0], id: 'H', name: 'read ', log: { [T]: 1 } }]; for (let i = 0; i < 4; i++) s.backlog.push({ id: 'k' + i, t: 'k' + i }); });
+  pc.sync();
+  const recs: Recs = {}; for (const d in v.docs) merge(recs, d, v.docs[d]);
+  for (const isPhone of [true, false]) {
+    const { s, moved } = combine(phone, clone(recs), T, isPhone, () => 'n' + n++), today = s.days[T].items;
+    if (isPhone) assert.deepEqual(today.map((x) => [x.t, x.d]), [['Call', false], ['Walk', true], ['One', false]]);
+    else assert.deepEqual(today.map((x) => x.t), ['One', 'Two', 'Walk']);
+    assert.equal(moved, isPhone ? 1 : 0); // "Call" already lives in the Backlog
+    assert.equal(s.backlog.length, isPhone ? 7 : 6);
+    assert.equal(s.projects.items.length, 1); assert.deepEqual(s.projects.items[0].tasks.map((x) => x.t).sort(), ['Intro', 'Logo', 'Text']);
+    assert.equal(s.habits.items.length, 1); assert.deepEqual(Object.keys(s.habits.items[0].log).length, 3);
+    assert.ok(s.settings.backlog && s.settings.projects && s.settings.morning); assert.equal(s.name, 'Me');
+    const r = clone(recs); track(s, r, T, 50); same(build(r, s, T), s);
+  }
+});
+test('First sign-in on a new, empty device takes everything over', () => {
+  const recs: Recs = {}; track(full(), recs, T, 1);
+  const { s, moved } = combine(freshState(), recs, T, false, () => 'n'); same(s, full()); assert.equal(moved, 0);
+  assert.equal(track(s, recs, T, 9), 0);
+});
+test('Broken pieces from the internet never stop the app', () => {
+  const recs: Recs = {}; track(full(), recs, T, 1);
+  merge(recs, 'd_' + T, { 0: '5|{oops', 1: 5, 2: 'x|1', b: '9|7' } as any); merge(recs, 't_b', { t: '9|null' }); merge(recs, 'h_h', { freq: '9|"no"', name: '9|3' }); merge(recs, 'zzz', { a: '1|1' }); merge(recs, 't_%E0%A4', { t: '1|"x"' });
+  const s = build(recs, freshState(), T); assert.ok(s.days['2026-12-20']); track(s, recs, T, 20); build(recs, s, T);
+});
+
+test('Random use on three devices, offline and online, wrong clocks and new days: always the same in the end', () => {
+  for (let seed = 1; seed <= 250; seed++) {
+    let x = seed * 7919; const rnd = (n: number) => { x = (x * 1103515245 + 12345) % 2147483648; return Math.floor((x / 2147483648) * n); };
+    const v = new Server(), devs = [0, 1, 2].map(() => new Dev(v)); devs[1].skew = -5000; devs[2].skew = 3000;
+    let now = 1e6, id = 0; const undos: ((s: State) => void)[][] = [[], [], []];
+    devs[0].do(now, (s) => Object.assign(s, full())); devs.forEach((d) => d.sync());
+    for (let i = 0; i < 60; i++) {
+      now += rnd(900); const w = rnd(3), d = devs[w], k = d.today, all = (s: State) => [...s.backlog, ...s.projects.items.flatMap((p) => p.tasks)];
+      const op = rnd(14);
+      if (op === 0) d.sync(); else if (op === 1) d.push(); else if (op === 2) d.pull();
+      else if (op === 3 && rnd(4) === 0) { const nk = shiftK(k, 1); devs.forEach((e) => e.roll(nk)); undos.forEach((u) => { u.length = 0; }); }
+      else d.do(now, (s) => {
+        const l = all(s), t = l[rnd(l.length || 1)], homes = [NONE, BACKLOG, ...s.projects.items.map((p) => p.id)];
+        if (op === 4) s.backlog.push({ id: 'n' + id++, t: 'task' + id });
+        else if (op === 5) place(s, k, t && rnd(3) ? t.id : 'n' + id++, -1, { t: 'move' + i, home: homes[rnd(homes.length)], list: 'later', min: 25, on: !!rnd(2) });
+        else if (op === 6 && t) undos[w].push(remove(s, k, t.id, -1));
+        else if (op === 7) undos[w].pop()?.(s);
+        else if (op === 8) { s.days[k] ||= blankDay(); const n = rnd(3); if (s.days[k].items[n].t) tickSlot(s, k, n, !!rnd(2)); else s.days[k].items[n] = { t: 'typed' + i, d: false }; }
+        else if (op === 9 && t) { t.doneOn = t.doneOn ? undefined : k; syncDayBacklog(s, k); }
+        else if (op === 10) { const h = s.habits.items[0]; if (h) { if (rnd(2)) h.log[k] = 1 + rnd(2); else delete h.log[k]; } }
+        else if (op === 11) { if (rnd(3)) s.projects.items.push({ id: 'n' + id++, name: 'P' + id, tasks: [] }); else s.projects.items.splice(rnd(4), 1); }
+        else if (op === 12) { if (rnd(4)) s.habits.items.push({ id: 'n' + id++, name: 'H' + id, freq: { type: 'daily', n: 3, days: [] }, target: 1, createdAt: k, log: {} }); else s.habits.items.splice(rnd(3), 1); }
+        else if (op === 13) { s.settings.garden = !s.settings.garden; s.name = 'N' + i; }
+      });
+      if (!unsent(d.recs)) same(build(d.recs, d.s, d.today), d.s, `seed ${seed} step ${i}: records and app agree`);
+    }
+    for (let r = 0; r < 5; r++) devs.forEach((d) => d.sync());
+    same(devs[0].s, devs[1].s, `seed ${seed}`); same(devs[0].s, devs[2].s, `seed ${seed}`);
+    devs.forEach((d) => assert.equal(unsent(d.recs), false, `seed ${seed}: quiet at the end`));
+  }
+});

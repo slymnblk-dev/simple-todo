@@ -22,6 +22,8 @@ import { FocusScreen, ProjectSheet, TaskSheet } from './src/screens/ProjectOverl
 import Habits from './src/screens/Habits';
 import Garden from './src/screens/Garden';
 import Profile from './src/screens/Profile';
+import { AccountAsk, Hello, seenHello } from './src/screens/Account';
+import { startSync, useSync } from './src/sync';
 import { HabitDetail, HabitSheet, Recap } from './src/screens/HabitOverlays';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -30,15 +32,29 @@ export default function App() {
   const [fontsIn, fontsFailed] = useFonts({ BricolageGrotesque_800ExtraBold, DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold });
   const fonts = fontsIn || !!fontsFailed; // without its fonts the app still opens
   const [loaded, setLoaded] = useState(false);
-  useEffect(() => { loadState().then(() => setLoaded(true)); }, []);
+  const [hello, setHello] = useState(false); // desktop, the very first time
+  useEffect(() => {
+    (async () => {
+      const found = await loadState();
+      await startSync(found).catch(() => {});
+      if (!found && !(await seenHello())) setHello(true);
+      setLoaded(true);
+    })();
+  }, []);
   useEffect(() => { if (fonts && loaded) SplashScreen.hideAsync().catch(() => {}); }, [fonts, loaded]);
   if (!fonts || !loaded) return null;
   return (
     <SafeAreaProvider style={{ backgroundColor: C.bg }}>
       <StatusBar style="light" />
-      <Safe><Main /></Safe>
+      <Safe>{hello ? <First done={() => setHello(false)} /> : <Main />}</Safe>
     </SafeAreaProvider>
   );
+}
+
+function First({ done }: { done: () => void }) {
+  const wide = useWide(), sync = useSync(), skip = !wide || sync.on;
+  useEffect(() => { if (skip) done(); }, [skip]);
+  return skip ? null : <Hello done={done} />;
 }
 
 // If a screen ever fails, offer a way back instead of a blank app
@@ -64,7 +80,7 @@ function Main() {
   const nav = useNav();
   const kb = useKeyboard();
   const scroll = useRef<ScrollViewInstance>(null), onScroll = useReveal(scroll, kb);
-  const covered = !!(nav.sheet || nav.detail || nav.task || nav.project); // a sheet is on top: screen readers skip what's behind
+  const covered = !!(nav.sheet || nav.detail || nav.task || nav.project || nav.ask); // a sheet is on top: screen readers skip what's behind
   const typing = kb > 0 && !covered;
   const wide = useWide(), roomy = useRoomy();
   useKeys((k) => {
@@ -127,6 +143,7 @@ function Main() {
       <TaskSheet />
       <ProjectSheet />
       <FocusScreen />
+      <AccountAsk />
     </View>
   );
 }
