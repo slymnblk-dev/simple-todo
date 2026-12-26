@@ -30,7 +30,8 @@ export function upNext(l: Block[], now: number): Block | undefined {
   const i = PARTS.findIndex(([p]) => p === partAt(now)), order = [...PARTS.slice(i), ...PARTS.slice(0, i)];
   return order.flatMap(([p]) => inPart(l, p)).find((b) => !b.d);
 }
-export type Rest = { b: Block; label: string | null }; // label null: can be done any time from now, so it shows a circle
+export type Rest = { b: Block; label: string | null; was?: string }; // was: its time came and went, or something else is on now.
+// label null: can be done any time from now, so it shows a circle
 export type NowView = { kind: 'empty' | 'done' | 'timed' | 'part' | 'free'; cur?: Block; until?: number; next?: Block; rest: Rest[] };
 export function nowView(l: Block[], now: number): NowView {
   if (!l.length) return { kind: 'empty', rest: [] };
@@ -40,12 +41,12 @@ export function nowView(l: Block[], now: number): NowView {
   const here = open.filter((b) => b.at === null && b.part === partAt(now)), show = cur || here[0];
   const key = (b: Block) => b.at ?? ENDS[b.part] - 0.5;
   const later = open.filter((b) => (b.at !== null ? b.at > now : ENDS[b.part] > ENDS[partAt(now)])).sort((a, b) => key(a) - key(b));
-  const any = open.filter((b) => b !== show && !later.includes(b));
+  const any = open.filter((b) => b !== show && !later.includes(b)).sort((a, b) => (a.at ?? DAY) - (b.at ?? DAY));
   const next = timed.find((b) => b.at! > now);
   return {
     kind: cur ? 'timed' : show ? 'part' : 'free', cur: show, next,
     ...(cur ? { until: Math.min(endOf(cur), next?.at ?? DAY) } : {}), // the next one may start before this one is over
-    rest: [...later.map((b) => ({ b, label: b.at === null ? partName(b.part) : fmtTime(b.at) })), ...any.map((b) => ({ b, label: null }))],
+    rest: [...later.map((b) => ({ b, label: b.at === null ? partName(b.part) : fmtTime(b.at) })), ...any.map((b) => ({ b, label: null, ...(b.at === null ? {} : { was: fmtTime(b.at) }) }))],
   };
 }
 export const minLeft = (until: number, now: number) => Math.max(1, Math.ceil(until - now));

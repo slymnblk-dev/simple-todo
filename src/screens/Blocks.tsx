@@ -105,7 +105,7 @@ function Now({ l, now, today, hint, height }: Props & { height: number }) {
   );
 }
 // What comes later has its time in front; what can be done whenever has a circle
-function RestRow({ x: { b, label }, first, onFocus }: { x: Rest; first: boolean; onFocus: () => void }) {
+function RestRow({ x: { b, label, was }, first, onFocus }: { x: Rest; first: boolean; onFocus: () => void }) {
   const wide = useWide();
   return (
     <SwipeFocus done={false} onFocus={onFocus}>{(press, hover) => (
@@ -113,9 +113,10 @@ function RestRow({ x: { b, label }, first, onFocus }: { x: Rest; first: boolean;
         {label === null
           ? <Pressable style={[k.col, wide && k.colWide, k.colTick]} onPress={press(() => tick(b))} accessibilityRole="checkbox" accessibilityState={{ checked: false }} accessibilityLabel={`Mark done: ${b.t}`}><View style={k.small} /></Pressable>
           : <Text style={[k.col, k.at, wide && [k.colWide, { fontSize: 18 }]]} maxFontSizeMultiplier={1.1} numberOfLines={1}>{label}</Text>}
-        <Pressable style={k.name} onPress={press(() => edit(b))} accessibilityRole="button" accessibilityLabel={`Edit: ${b.t}`} accessibilityHint={label || undefined}
+        <Pressable style={k.name} onPress={press(() => edit(b))} accessibilityRole="button" accessibilityLabel={`Edit: ${b.t}`} accessibilityHint={label || (was && `Planned for ${was}`) || undefined}
           accessibilityActions={[{ name: 'focus', label: 'Focus' }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'focus') onFocus(); }}>
           <Text style={[k.nameT, first && k.nameNext, wide && { fontSize: 19, lineHeight: 25 }]}>{b.t}</Text>
+          {was ? <Text style={k.was}>Planned for {was}</Text> : null}
         </Pressable>
         {wide ? <HoverBtn shown={hover} label="Focus" name={`Focus on ${b.t}`} onPress={onFocus} color={C.green} /> : null}
       </View>
@@ -259,6 +260,7 @@ const k = StyleSheet.create({
   small: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: C.faint },
   name: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center', paddingVertical: 6 },
   nameT: { fontFamily: F.body, fontSize: 17, lineHeight: 23, color: C.soft },
+  was: { fontFamily: F.body, fontSize: 13, lineHeight: 18, color: C.placeholder, marginTop: 1 },
   nameNext: { fontFamily: F.medium, color: C.ink },
   hint: { marginTop: 14, fontFamily: F.body, fontSize: 13, color: C.mut },
   title: { fontFamily: F.display, fontSize: 27, lineHeight: 34, letterSpacing: -0.8, color: C.ink },

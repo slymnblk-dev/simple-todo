@@ -77,3 +77,8 @@ test('Focus on a block runs on past midnight, and finishing it leaves the new da
   tickBlock(s, N, '1', true); assert.equal(focusOf(s)!.done, true); assert.equal(s.days[N].items[0].d, false);
   s.projects.focus = null; pruneBlocks(s, N); assert.equal(s.blocks.length, 0);
 });
+test('A missed block keeps showing the time it was planned for', () => {
+  const b = (id: string, at: number | null, min: number): Block => ({ id, day: '2026-12-26', t: id, d: false, at, min, part: 'evening' });
+  const v = nowView([b('any', null, 30), b('send', 1320, 15), b('three', 1320, 45), b('four', 1365, 30)], 1335);
+  assert.equal(v.cur!.id, 'three'); assert.deepEqual(v.rest.map((x) => [x.b.id, x.label, x.was]), [['four', '22:45', undefined], ['send', null, '22:00'], ['any', null, undefined]]);
+});

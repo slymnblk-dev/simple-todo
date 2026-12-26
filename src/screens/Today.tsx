@@ -6,12 +6,13 @@ import { BACKLOG, findTask, leaveSlot, tickSlot } from '../moves';
 import { cheerDay } from '../tasks';
 import { TASK_MAX, tidyText } from '../projectLogic';
 import { getState, getToday, update, useGrow } from '../store';
-import { setNav, useNav } from '../nav';
+import { goTab, setNav, useNav } from '../nav';
 import { play, tap, type Sound } from '../feedback';
 import { Plant, type FruitState } from '../Plant';
 import { Check, hideToast, Ico, once, oneLine, useDraft, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
 import { useHover, useWide } from '../wide';
+import { Face } from './Profile';
 import { HoverBtn } from './Projects';
 
 const clamp = (lo: number, v: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -88,10 +89,13 @@ export default function Today({ height }: { height: number }) {
   const fruits: FruitState[] = [0, 1, 2, 3, 4].map((i) => (active && i < b ? 'on' : 'none'));
 
   const head = (
-    <View style={{ gap: 6 }}>
-    <Text style={t.title}>{fmtWeekday(today)}</Text>
-    <Text style={t.sub}>{`${fmtShort(today)} · Day ${daysBetween(first, today) + 1}`}</Text>
-  </View>
+    <View style={t.head}>
+      <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+        <Text style={t.title}>{fmtWeekday(today)}</Text>
+        <Text style={t.sub}>{`${fmtShort(today)} · Day ${daysBetween(first, today) + 1}`}</Text>
+      </View>
+      {wide ? null : <Pressable style={t.me} onPress={() => goTab('profile')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Profile"><Face size={40} /></Pressable>}
+    </View>
   );
   const score = (
     <View style={[t.plantRow, wide && { gap: 44, paddingTop: 0 }]}>
@@ -208,6 +212,8 @@ const t = StyleSheet.create({
   touch: { position: 'absolute', left: 0, right: 0, top: -10, bottom: -10 },
   hint: { marginTop: 8, fontFamily: F.body, fontSize: 13, color: C.mut },
   wide: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 90, paddingBottom: 30 },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  me: { marginTop: 3 },
   title: { fontFamily: F.display, fontSize: 34, lineHeight: 36, letterSpacing: -1.2, color: C.ink },
   sub: { fontFamily: F.body, fontSize: 14, color: C.mut },
   plantRow: { flexDirection: 'row', alignItems: 'center', gap: 20, paddingTop: 8, paddingBottom: 4 },

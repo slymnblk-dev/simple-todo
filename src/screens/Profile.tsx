@@ -16,13 +16,13 @@ import { useSync } from '../sync';
 import { AccountRows } from './Account';
 
 // Your photo, or the first letter of your name
-function Face({ size }: { size: number }) {
+export function Face({ size }: { size: number }) {
   const { s } = useGrow(), first = [...s.name.trim()][0] || '', letter = /[\p{L}\p{N}]/u.test(first) ? first.toUpperCase().slice(0, 1) : '';
   return (
     <View style={[p.face, { width: size, height: size, borderRadius: size / 2 }]}>
       {s.photo ? <Image source={{ uri: `data:image/jpeg;base64,${s.photo}` }} style={{ width: size, height: size }} resizeMode="cover" />
-        : letter ? <Text allowFontScaling={false} style={[p.letter, { fontSize: size * 0.54, lineHeight: size * 0.72 }]}>{letter}</Text>
-          : <Ico d={ICON.profile} size={size * 0.52} color={C.on} w={2} />}
+        : letter ? <Text allowFontScaling={false} style={[p.letter, { fontSize: size * 0.48, lineHeight: size * 0.72 }]}>{letter}</Text>
+          : <Ico d={ICON.profile} size={size * 0.52} color={C.mut} w={1.8} />}
     </View>
   );
 }
@@ -69,7 +69,8 @@ function Main() {
   const digits = String(Math.max(st.cur, st.best, st.total)).length, num = Math.min(52, Math.floor(((width - 48) / 3 - 8) / (digits * 0.64))); // always on one line
   return (
     <View>
-      <View style={p.who}>
+      {wide ? null : <Pressable style={p.back} onPress={() => goTab('today')} accessibilityRole="button"><Ico d={ICON.left} size={20} color={C.mut} w={2} /><Text style={p.backT}>Today</Text></Pressable>}
+      <View style={[p.who, !wide && { marginTop: 14 }]}>
         <Pressable onPress={() => setNav({ photo: true })} hitSlop={6} accessibilityRole="button" accessibilityLabel="Change your photo"><Face size={60} /></Pressable>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <TextInput {...WRAP} value={s.name} onChangeText={(v) => update((x) => { x.name = oneLine(v); })} onBlur={() => update((x) => { x.name = x.name.replace(/\s+/g, ' ').trim(); })}
@@ -230,8 +231,8 @@ function BacklogPage() {
 const p = StyleSheet.create({
   wide: { flexDirection: 'row', gap: 120 },
   who: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  face: { overflow: 'hidden', backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' },
-  letter: { fontFamily: F.display, color: C.on, textAlign: 'center', letterSpacing: 0 },
+  face: { overflow: 'hidden', backgroundColor: C.field, alignItems: 'center', justifyContent: 'center' },
+  letter: { fontFamily: F.display, color: C.mut, textAlign: 'center', letterSpacing: 0 },
   photo: { alignItems: 'center', gap: 6, paddingTop: 14, paddingBottom: 24 },
   photoDel: { height: 52, marginTop: 6, marginBottom: -10, alignItems: 'center', justifyContent: 'center' },
   name: { fontFamily: F.display, fontSize: 24, letterSpacing: -0.5, color: C.ink, padding: 0, margin: 0 },

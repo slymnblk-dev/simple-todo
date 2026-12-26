@@ -125,8 +125,9 @@ function Main() {
   const alerts = JSON.stringify(s.settings.blocks && s.settings.blockAlert ? s.blocks.filter((b) => !b.d && b.at !== null) : []);
   useEffect(() => { setBlockAlerts(JSON.parse(alerts)); }, [alerts]);
 
-  const tabs = (['today', 'blocks', 'projects', 'habits', 'garden', 'profile'] as Tab[]).filter((t) => (t === 'today' || t === 'profile' ? true : s.settings[t]));
-  const navH = wide ? 24 : 80 + ins.bottom;
+  const tabs = (['today', 'blocks', 'projects', 'habits', 'garden', 'profile'] as Tab[]).filter((t) => (t === 'today' ? true : t === 'profile' ? wide : s.settings[t])); // on the phone, Profile opens from Today's corner
+  const bar = wide || tabs.length > 1; // with only Today there's nowhere to go
+  const navH = wide || !bar ? 24 + (wide ? 0 : ins.bottom) : 80 + ins.bottom;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       {/* ends above the keyboard; the bottom bar hides while you type */}
@@ -143,10 +144,10 @@ function Main() {
       {/* what scrolls up stays out of the clock and battery icons */}
       <View pointerEvents="none" style={[a.top, { height: ins.top }]} />
 
-      {!typing && (
+      {!typing && bar && (
         <View importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} style={wide ? a.rail : [a.nav, roomy && a.navRoomy, { paddingBottom: 10 + ins.bottom }]}>
           {tabs.map((t) => {
-            const on = nav.tab === t;
+            const on = nav.tab === t || (t === 'today' && !wide && nav.tab === 'profile');
             return (
               <Pressable key={t} style={wide ? [a.railBtn, t === 'profile' && { marginTop: 'auto' }] : a.navBtn} onPress={() => goTab(t)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t === 'blocks' ? 'Time blocks' : t[0].toUpperCase() + t.slice(1)}>
                 <Svg width={30} height={30} viewBox="0 0 24 24" fill="none">

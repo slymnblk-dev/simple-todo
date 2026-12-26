@@ -94,6 +94,20 @@ def field(i=0):
     if len(l) <= i: ok(False, f'field {i} missing'); return
     b = l[i]['b']; sh(f'input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}'); time.sleep(0.9)
 
+def on_today(): return find('First', part=True) or find('Your three · all done')
+def go_today():
+    """By the bar, or with Android's back when there is none (only Today is on)."""
+    for _ in range(5):
+        if on_today(): return
+        if find('Today'): tap('Today', last=True)
+        else: key('KEYCODE_BACK')
+    ok(False, 'the way back to Today')
+def profile():
+    """The picture in Today's corner opens Profile."""
+    go_today()
+    if not find('Profile'): sh('input swipe 540 700 540 1700 250'); time.sleep(1)
+    tap('Profile'); see('Weekly goal', 'the picture on Today opens Profile')
+
 def start():
     sh(f'am force-stop {PKG}'); sh(f'monkey -p {PKG} -c android.intent.category.LAUNCHER 1'); time.sleep(5)
 
@@ -107,10 +121,10 @@ def today():
     field(2); typing('02-today-third-field'); write('Get outside for a walk')
     key('KEYCODE_BACK'); field(0); typing('03-today-first-field'); write('Send five emails'); key('KEYCODE_ENTER'); typing('04-today-return-goes-to-second')
     write('A rather long second priority that needs to wrap'); shot('05-today-long'); key('KEYCODE_BACK')
-    see('Today'); shot('06-today-filled')
+    see('Priority 2'); ok(not find('Today'), 'no bar while only Today is on'); shot('06-today-filled')
 
 def settings():
-    tap('Profile'); shot('10-profile'); field(0); typing('11-name'); write('Suly'); key('KEYCODE_ENTER')
+    profile(); shot('10-profile'); field(0); typing('11-name'); write('Suly'); key('KEYCODE_ENTER')
     tap('Settings'); shot('12-settings')
     for q in ('Projects tab', 'This week list', 'Habits tab', 'Garden tab', 'Backlog'): tap(q, last=True)
     time.sleep(2.5); shot('13-settings-on'); tap('Morning plan', last=True, wait=2)
@@ -132,7 +146,7 @@ def moves():
     tap('Walk the dog', hold=True, wait=1.5); see('Just today', 'holding a priority opens its window'); shot('a1-hold'); tap('Langobear', last=True); see('Focus minutes'); tap('Save', wait=1.5)
     see('First · Langobear'); ok(not find('Hold a task to move it'), 'the hint goes after the first hold'); shot('a2-label')
     tap('Walk the dog'); typing('a3-tap-types'); write(' now'); key('KEYCODE_BACK'); ok(find('now', part=True), 'a tap still types')
-    tap('Profile'); tap('Backlog'); field(0); time.sleep(1); write('Call the printer'); key('KEYCODE_ENTER'); key('KEYCODE_BACK'); shot('a4-backlog')
+    profile(); tap('Backlog'); field(0); time.sleep(1); write('Call the printer'); key('KEYCODE_ENTER'); key('KEYCODE_BACK'); shot('a4-backlog')
     tap('Edit: Call the printer', wait=1.5); see('Your second spot is free'); shot('a5-window'); field(-1); typing('a6-typing', ['Save', 'Delete']); key('KEYCODE_BACK')
     tap('One of today’s three', last=True); see('It’s your second'); tap('Save', wait=1.5); see('Today'); shot('a7-borrowed')
     tap('Today', last=True); see('Second · Backlog'); time.sleep(2); tap('Mark done: Call the printer', wait=1.5); tap('Mark done: Walk', part=True, wait=1.5); see('2'); shot('a8-ticked')
@@ -142,7 +156,7 @@ def blocks():
     """Time blocks: the clock view, the three parts of the day, Focus, and the message when one starts."""
     d = sh('date +%m%d').strip(); sh(f'date {d}1000'); time.sleep(1)
     tap('Today'); field(0); time.sleep(1.5); write('Write the lesson'); key('KEYCODE_BACK')
-    tap('Profile'); tap('Settings'); tap('Time blocks tab', wait=1.5); see('Parts of the day'); tap('Tell me when one starts', last=True, wait=1.5)
+    profile(); tap('Settings'); tap('Time blocks tab', wait=1.5); see('Parts of the day'); tap('Tell me when one starts', last=True, wait=1.5)
     if find('Allow'): tap('Allow', wait=1.5)
     shot('b0-settings'); tap('Time blocks', last=True, wait=1.5); see('Add a block'); shot('b1-empty')
     tap('Add a block', last=True, wait=1.5); see('10:00'); see('First'); shot('b2-new'); tap('Add', wait=1.5); see('until 10:30', part=True); see('Mark as done'); see('Mark done: Write the lesson'); shot('b3-now')
@@ -155,9 +169,9 @@ def blocks():
     ok('Starts now' in sh('dumpsys notification --noredact'), 'the message when one starts')
     tap('Mark done: Write the lesson', wait=1.5); tap('Today'); see('Mark not done: Write the lesson', 'ticked on Today too')
     tap('Time blocks'); tap('Edit: Book the dentist', wait=1.5); field(-1); typing('b9-edit', ['Save', 'Delete']); key('KEYCODE_BACK'); tap('15 minutes later'); see('10:45'); tap('Save', wait=1.5); see('Now · until 10:45', 'free until then'); shot('b10-free')
-    tap('Profile'); tap('Settings'); tap('Parts of the day'); tap('Time blocks', last=True, wait=1.5); see('1 of 2 done', part=True); shot('b11-parts')
+    profile(); tap('Settings'); tap('Parts of the day'); tap('Time blocks', last=True, wait=1.5); see('1 of 2 done', part=True); shot('b11-parts')
     tap('Evening, 0 of 0 done. Add a task', wait=1.5); time.sleep(1); write('Walk'); shot('b12-parts-add'); tap('Add', wait=1.5); see('Mark done: Walk'); tap('Mark done: Walk'); tap('Mark done: Book the dentist', wait=1.5); see('3 of 3 done', part=True)
-    tap('Profile'); tap('Settings'); tap('Now'); tap('Time blocks', last=True, wait=1.5); see('3 tasks', part=True); shot('b13-done'); start(); tap('Time blocks'); see('3 tasks', 'kept after a restart', part=True)
+    profile(); tap('Settings'); tap('Now'); tap('Time blocks', last=True, wait=1.5); see('3 tasks', part=True); shot('b13-done'); start(); tap('Time blocks'); see('3 tasks', 'kept after a restart', part=True)
 
 def win():
     tap('Today')
@@ -206,7 +220,7 @@ def habits():
     for i in range(2, 6): tap('Add a habit', wait=1.2); write(f'Habit number {i}'); key('KEYCODE_ENTER')
     time.sleep(1); shot('80-five-habits')
 
-def garden(): tap('Garden'); shot('85-garden'); weekdays('Garden'); tap('Profile'); shot('86-profile')
+def garden(): tap('Garden'); shot('85-garden'); weekdays('Garden'); profile(); shot('86-profile')
 
 def random_taps():
     for seed in (7, 8, 9):
@@ -216,19 +230,19 @@ def random_taps():
 
 def big_text():
     sh('settings put system font_scale 1.3'); start(); shot('90-big-today')
-    for t, n in (('Projects', '91'), ('Habits', '92'), ('Garden', '93'), ('Profile', '94')): tap(t); shot(f'{n}-big-{t.lower()}')
+    for t, n in (('Projects', '91'), ('Habits', '92'), ('Garden', '93'), ('Profile', '94')): (profile() if t == 'Profile' else tap(t)); shot(f'{n}-big-{t.lower()}')
     tap('Settings'); shot('95-big-settings'); tap('Projects', last=True)
     if find('Settings') and find('Reminders'): sh('input keyevent KEYCODE_BACK'); tap('Projects')
     tap('Add a task'); typing('96-big-new-task', ['Add task']); sh('settings put system font_scale 1.0')
 
 def account():
     """The real build: Google's own window opens (nobody can sign in here), and Grow goes on after closing it."""
-    tap('Profile'); tap('Settings'); down(); shot('87-account'); see('Sync with your computer')
+    profile(); tap('Settings'); down(); shot('87-account'); see('Sync with your computer')
     tap('Sign in with Google', wait=8); shot('88-google'); ok(sh(f'pidof {PKG}').strip(), 'Grow keeps running behind Google’s window')
     for _ in range(3):
         if find('Settings') or find('Sync with your computer'): break
         key('KEYCODE_BACK'); time.sleep(1.5)
-    shot('89-after-google'); start(); ok(find('Today'), 'Grow opens again')
+    shot('89-after-google'); start(); ok(on_today(), 'Grow opens again')
 
 def face():
     """The colour in the middle of the profile picture."""
@@ -260,9 +274,9 @@ def a_photo():
     Image.new('RGB', (1200, 1600), (190, 30, 190)).save('/tmp/p.jpg'); subprocess.run(['adb', 'push', '/tmp/p.jpg', '/sdcard/Pictures/p.jpg'], capture_output=True)
     sh('content call --uri content://media --method scan_volume --arg external_primary'); time.sleep(3)
 def photo():
-    a_photo(); tap('Profile'); shot('90-no-photo'); ok(not purple(face()), 'no photo yet')
+    a_photo(); profile(); shot('90-no-photo'); ok(not purple(face()), 'no photo yet')
     tap('Change your photo'); pick('Choose a photo'); shot('92-photo'); ok(purple(face()), f'the photo shows {face()}'); ok(not find('Choose another photo'), 'the window closed')
-    start(); tap('Profile'); ok(purple(face()), 'the photo is still there after closing the app')
+    start(); profile(); ok(purple(face()), 'the photo is still there after closing the app')
     tap('Change your photo'); shot('93-change'); tap('Choose another photo', wait=4); key('KEYCODE_BACK'); time.sleep(1.5)
     see('Remove photo', 'back without choosing: nothing changed'); tap('Remove photo'); ok(not purple(face()), 'the photo is gone'); shot('94-removed'); tap('Undo'); ok(purple(face()), 'Undo brings it back')
     ok('android.permission.CAMERA' not in sh(f'dumpsys package {PKG}'), 'no camera permission')
@@ -295,7 +309,7 @@ def until(f, name, secs=20):
 def internet(on):
     for x in ('wifi', 'data'): sh(f"svc {x} {'enable' if on else 'disable'}")
     time.sleep(2)
-def to_account(): tap('Profile'); tap('Settings'); down()
+def to_account(): profile(); tap('Settings'); down()
 
 def sync():
     day = 'd_' + sh('date +%Y-%m-%d').strip()
@@ -303,7 +317,7 @@ def sync():
     to_account(); shot('70-signed-out'); tap('Sign in with Google', wait=3)
     until(lambda: find('Just now'), 'phone: synced'); see('tester@example.com'); shot('71-signed-in')
     until(lambda: online()[day]['0']['t'] == 'Send five emails', 'the phone’s task is in the account')
-    computer(day, '1', {'t': 'From the computer', 'd': False}); tap('Today', last=True)
+    computer(day, '1', {'t': 'From the computer', 'd': False}); go_today()
     until(lambda: find('From the computer'), 'the computer’s task shows on the phone'); shot('72-from-computer')
     tap('Mark done: From the computer'); until(lambda: online()[day]['1']['d'], 'a tick on the phone arrives')
     # no internet, and the app closed in between
@@ -311,20 +325,20 @@ def sync():
     start(); see('Mark not done: Send five emails', 'kept while offline'); computer(day, '2', {'t': 'Meanwhile', 'd': False}); internet(True)
     until(lambda: online()[day]['0']['d'], 'the offline tick arrives later', 90); until(lambda: find('Meanwhile'), 'and what changed meanwhile', 60); shot('74-online-again')
     # a photo goes both ways
-    a_photo(); tap('Profile'); tap('Change your photo'); pick('Choose a photo'); until(lambda: len(online()['me']['photo']) > 500, 'the photo is in the account')
+    a_photo(); profile(); tap('Change your photo'); pick('Choose a photo'); until(lambda: len(online()['me']['photo']) > 500, 'the photo is in the account')
     b = io.BytesIO(); Image.new('RGB', (320, 320), (20, 40, 220)).save(b, 'JPEG'); computer('me', 'photo', base64.b64encode(b.getvalue()).decode())
     until(lambda: face()[2] > 180 and face()[0] < 80, 'the computer’s photo shows on the phone'); shot('74-photo')
     # sign out keeps the tasks
-    to_account(); tap('Sign out'); shot('75-sign-out'); tap('Sign out', last=True, wait=3); see('Sync with your computer', 'signed out'); tap('Today', last=True); see('Meanwhile', 'tasks stay after signing out')
+    to_account(); tap('Sign out'); shot('75-sign-out'); tap('Sign out', last=True, wait=3); see('Sync with your computer', 'signed out'); go_today(); see('Meanwhile', 'tasks stay after signing out')
     # a phone that already has its own three: they stay, the account's go to the Backlog
     computer(day, '0', {'t': 'Left on the computer', 'd': False}); sh(f'pm clear {PKG}'); start()
     for i, t in enumerate(('Phone one', 'Phone two', 'Phone three')): field(i); write(t); key('KEYCODE_BACK')
     to_account(); tap('Sign in with Google', wait=3); until(lambda: find('Just now'), 'second phone: synced'); shot('76-combined')
     until(lambda: [online()[day][i]['t'] for i in '012'] == ['Phone one', 'Phone two', 'Phone three'], 'the phone’s three stay')
     ok('Left on the computer' in [v.get('t') for v in online().values() if isinstance(v, dict)], 'the other tasks went to the Backlog')
-    tap('Today', last=True); see('Phone two')
+    go_today(); see('Phone two')
     to_account(); tap('Delete account'); shot('77-delete'); tap('Delete', wait=4); until(lambda: online() == {}, 'nothing left online'); see('Sync with your computer', 'signed out after deleting')
-    tap('Today', last=True); see('Phone two', 'tasks stay after deleting the account'); shot('78-after-delete')
+    go_today(); see('Phone two', 'tasks stay after deleting the account'); shot('78-after-delete')
 
 if __name__ == '__main__':
     subprocess.run(['adb', 'root']); time.sleep(4); subprocess.run(['adb', 'wait-for-device'])
