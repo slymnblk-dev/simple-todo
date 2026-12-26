@@ -91,7 +91,10 @@ export function readBlocks(v: any): Block[] {
   });
 }
 // Every day starts empty; the tasks themselves stay where they live
+// (the one in Focus stays until Focus is over, but no longer belongs to one of the three: those are new)
 export function pruneBlocks(s: State, today: string) {
-  s.blocks = s.blocks.filter((b) => b.day >= today);
-  if (s.projects.focus?.pid === BLOCK && !s.blocks.some((b) => b.id === s.projects.focus!.tid)) s.projects.focus = null;
+  const f = s.projects.focus, on = f?.pid === BLOCK ? f.tid : null;
+  s.blocks = s.blocks.filter((b) => b.day >= today || b.id === on);
+  for (const b of s.blocks) if (b.day < today && b.from?.[0] === '#') delete b.from;
+  if (on && !s.blocks.some((b) => b.id === on)) s.projects.focus = null;
 }

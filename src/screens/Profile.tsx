@@ -107,7 +107,12 @@ function Settings() {
   function clearToday() {
     if (!armed) { setArmed(true); clearTimeout(armT.current); armT.current = setTimeout(() => setArmed(false), 3000); return; }
     setArmed(false);
-    update((x) => { const k = getToday(); delete x.days[k]; x.blocks = x.blocks.filter((b) => b.day !== k); x.backlog.forEach((b) => { if (b.doneOn === k) b.doneOn = undefined; }); });
+    update((x) => {
+      const k = getToday(), mine = new Set([...(x.days[k]?.items || []), ...x.blocks.filter((b) => b.day === k)].map((y) => y.from));
+      delete x.days[k]; x.blocks = x.blocks.filter((b) => b.day !== k);
+      x.backlog.forEach((b) => { if (b.doneOn === k) b.doneOn = undefined; });
+      x.projects.items.forEach((p) => p.tasks.forEach((t) => { if (t.doneOn === k && mine.has(t.id)) t.doneOn = undefined; })); // only what today borrowed
+    });
     goTab('today'); toast('Today cleared');
   }
 

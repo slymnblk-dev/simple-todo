@@ -1,5 +1,6 @@
 // Task actions shared by Today, Backlog and Projects: the task window, deleting, and the "Day won." screen
 import { isWon } from './logic';
+import { focusOf } from './blockLogic';
 import { BACKLOG, findTask, NONE, place, remove, slotOf, type Draft } from './moves';
 import { tidyText } from './projectLogic';
 import { getState, getToday, update } from './store';
@@ -30,5 +31,5 @@ let winT: ReturnType<typeof setTimeout> | undefined;
 export const wonToday = () => isWon(getState().days[getToday()]);
 export function cheerDay() {
   clearTimeout(winT);
-  if (wonToday()) winT = setTimeout(() => { if (wonToday() && !getState().projects.focus) setNav({ win: true }); }, 1000);
+  if (wonToday()) winT = setTimeout(() => { if (wonToday() && !focusOf(getState())) setNav({ win: true }); }, 1000);
 }

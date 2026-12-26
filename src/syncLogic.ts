@@ -201,6 +201,8 @@ export function outbox(recs: Recs): Send[] {
   }
   return out.sort((a, b) => +/^[db]_/.test(a.doc) - +/^[db]_/.test(b.doc));
 }
+// Everything has to go out again (what's online may be gone)
+export function resend(recs: Recs) { for (const d in recs) for (const f in recs[d]) recs[d][f] = [recs[d][f][0], recs[d][f][1], 1]; }
 // They arrived: no longer waiting, unless changed again meanwhile
 export function sent(recs: Recs, l: Send[]) {
   for (const { doc, f } of l) for (const k in f) { const x = recs[doc]?.[k]; if (x && f[k].startsWith(x[0] + '|')) recs[doc][k] = [x[0], x[1]]; }

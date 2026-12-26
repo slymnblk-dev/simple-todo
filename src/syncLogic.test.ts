@@ -5,7 +5,7 @@ import { BACKLOG, findTask, leaveSlot, NONE, place, remove, settle, tickBlock, t
 import { choices, pruneBlocks } from './blockLogic.ts';
 import { pruneProjects } from './projectLogic.ts';
 import { pruneBacklog } from './logic.ts';
-import { build, combine, merge, outbox, sent, track, unsent, type Recs } from './syncLogic.ts';
+import { build, combine, merge, outbox, resend, sent, track, unsent, type Recs } from './syncLogic.ts';
 
 const T = '2026-12-25';
 const clone = <X,>(v: X): X => JSON.parse(JSON.stringify(v));
@@ -93,6 +93,15 @@ test('First sign-in on a new, empty device takes everything over', () => {
   const recs: Recs = {}; track(full(), recs, T, 1);
   const { s, moved } = combine(freshState(), recs, T, false, () => 'n'); same(s, full()); assert.equal(moved, 0);
   assert.equal(track(s, recs, T, 9), 0);
+});
+test('Deleting the account stopped halfway: everything goes back up', () => {
+  const v = new Server(), a = new Dev(v), b = new Dev(v);
+  a.do(1, (s) => Object.assign(s, full())); a.sync(); assert.equal(unsent(a.recs), false);
+  v.docs = {}; resend(a.recs); a.push(); b.sync(); same(a.s, b.s); assert.equal(unsent(a.recs), false);
+});
+test('A block in Focus outlives midnight when another device changes something', () => {
+  const s = full(), recs: Recs = {}; s.projects.focus = { pid: '#', tid: 'D', start: 1, ms: 0, min: 60 }; track(s, recs, T, 1);
+  const n = build(recs, s, shiftK(T, 1)); assert.deepEqual(n.blocks.map((b) => b.id), ['D']); assert.ok(n.projects.focus);
 });
 test('Broken pieces from the internet never stop the app', () => {
   const recs: Recs = {}; track(full(), recs, T, 1);

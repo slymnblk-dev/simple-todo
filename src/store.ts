@@ -22,25 +22,31 @@ function open(raw: string | null) {
   pruneBacklog(s, todayKey); pruneProjects(s.projects, todayKey); unlinkPast(s, todayKey); pruneBlocks(s, todayKey); settle(s, todayKey); state = s;
   return true;
 }
-// False when there was nothing (readable) to load
-export async function loadState(): Promise<boolean> {
-  let raw: string | null = null;
+// False when there was nothing (readable) to load. 'failed' when the phone didn't answer: then nothing may be written, the save is still there
+export async function loadState(): Promise<boolean | 'failed'> {
+  let raw: string | null | undefined;
   for (let i = 0; i < 3; i++) { try { raw = await AsyncStorage.getItem(KEY); break; } catch (e) { await new Promise((r) => setTimeout(r, 200)); } }
-  // a save that can't be read is put aside, never written over
+  if (raw === undefined) return 'failed';
+  // a save that can't be understood is put aside, never written over
   const found = open(raw);
-  if (!found && raw) await AsyncStorage.setItem(KEY + '.damaged', raw).catch(() => {});
+  if (!found && raw) { try { await AsyncStorage.setItem(KEY + '.damaged', raw); } catch (e) { return 'failed'; } }
   emit();
   return found;
 }
 
-let saveT: ReturnType<typeof setTimeout> | undefined;
+let saveT: ReturnType<typeof setTimeout> | undefined, dirty = false;
 // Saves right away what is still waiting (the app goes to the background or closes)
-let saving: Promise<unknown> = Promise.resolve();
-export function saveNow() {
-  if (saveT) { clearTimeout(saveT); saveT = undefined; saving = AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {}); }
+// False when it didn't work (storage full): tried again every few seconds
+let saving: Promise<boolean> = Promise.resolve(true);
+export function saveNow(): Promise<boolean> {
+  clearTimeout(saveT);
+  if (dirty) {
+    dirty = false;
+    saving = AsyncStorage.setItem(KEY, JSON.stringify(state)).then(() => true, () => { if (!dirty) { dirty = true; saveT = setTimeout(saveNow, 5000); } return false; });
+  }
   return saving;
 }
-const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 150); };
+const save = () => { dirty = true; clearTimeout(saveT); saveT = setTimeout(saveNow, 150); };
 // What another device changed (sync.ts), or a clean start after signing out
 export function replaceState(s: State) { state = s; save(); emit(); }
 AppState.addEventListener('change', (v) => { if (v !== 'active') saveNow(); });

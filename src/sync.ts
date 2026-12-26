@@ -7,7 +7,7 @@ import { AppState, Platform } from 'react-native';
 import * as cloud from './cloud';
 import { freshState } from './logic';
 import { getState, getToday, replaceState, saveNow, subscribe } from './store';
-import { build, combine, merge, outbox, sent, track, unsent, type Recs } from './syncLogic';
+import { build, combine, merge, outbox, resend, sent, track, unsent, type Recs } from './syncLogic';
 import { newId } from './tasks';
 import { toast } from './ui';
 
@@ -33,7 +33,7 @@ export const useSync = () => useSyncExternalStore((l) => { ls.add(l); return () 
 // In a few parts (one per year of days), because a phone can't read very long pieces back
 const part = (doc: string) => (doc.startsWith('d_') ? doc.slice(0, 6) : doc.slice(0, 2));
 const parts = new Map<string, string>(); // what is saved now
-let writing: Promise<unknown> = Promise.resolve();
+let writing: Promise<unknown> = Promise.resolve(), keepT: ReturnType<typeof setTimeout> | undefined;
 function keep() {
   const by: Record<string, Recs> = {};
   for (const d in recs) (by[part(d)] ||= {})[d] = recs[d];
@@ -42,12 +42,16 @@ function keep() {
   for (const k of [...parts.keys()]) if (!by[k]) { parts.delete(k); drop.push(`${KEY}.${k}`); }
   put.push([KEY, JSON.stringify({ ...meta, parts: [...parts.keys()] })]);
   const saved = saveNow(); // your tasks first: the other way round, closing the app in between could undo what just came in
-  writing = writing.then(() => saved).then(() => AsyncStorage.multiSet(put)).then(() => (drop.length ? AsyncStorage.multiRemove(drop) : undefined)).catch(() => { put.forEach(([k]) => parts.delete(k.slice(KEY.length + 1))); });
+  writing = writing.then(() => saved).then((ok) => { if (!ok) throw new Error('not saved'); return AsyncStorage.multiSet(put); }).then(() => (drop.length ? AsyncStorage.multiRemove(drop) : undefined)).catch(() => {
+    // storage is full: the records may not get ahead of the tasks, or what's missing would count as deleted. Try both again later.
+    [...put.map(([k]) => k), ...drop].forEach((k) => { if (k !== KEY) parts.set(k.slice(KEY.length + 1), ''); });
+    clearTimeout(keepT); keepT = setTimeout(() => { if (lead) keep(); }, 6000);
+  });
   show();
   return writing;
 }
 async function read() {
-  meta = NOBODY; recs = {}; parts.clear();
+  meta = NOBODY; recs = {}; parts.clear(); clearTimeout(keepT);
   try {
     const m = JSON.parse((await AsyncStorage.getItem(KEY)) || 'null'); if (!m?.uid) return;
     meta = { uid: String(m.uid), email: String(m.email || ''), on: !!m.on, joined: !!m.joined, until: +m.until || 0 };
@@ -186,7 +190,10 @@ export async function deleteAccount() {
   const uid = meta.uid;
   busy = true; hush(); show();
   let done = false;
-  try { done = await cloud.deleteAccount(uid); } catch (e) { toast('Couldn’t delete your account · check your internet and try again'); }
+  // from here on what's online may be gone: if it stops halfway, everything goes back up
+  const starting = () => { resend(recs); checked = ''; return keep(); };
+  try { done = await cloud.deleteAccount(uid, starting); }
+  catch (e: any) { toast(e?.code === 'auth/user-mismatch' ? `That’s another account · choose ${meta.email} to delete it` : 'Couldn’t delete your account · check your internet and try again'); }
   if (done) { meta = NOBODY; recs = {}; checked = ''; await keep(); toast('Account deleted · your tasks are still on this device'); }
   busy = false; show();
   if (!done) hear();

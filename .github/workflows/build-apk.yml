@@ -12,6 +12,10 @@ jobs:
     if: "!contains(github.event.head_commit.message, '[phone-check]')"
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # one at a time, in order: an older build can never replace a newer one
+    concurrency:
+      group: build-apk
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,14 +55,19 @@ jobs:
 
       # Always-current download link:
       # https://github.com/<owner>/<repo>/releases/download/apk-latest/Grow.apk
+      # Only when a build is asked for (Run workflow), not for every pushed branch
       - name: Publish to the apk-latest release
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk Grow.apk
-          gh release delete apk-latest --yes --cleanup-tag || true
-          gh release create apk-latest Grow.apk \
-            --target "$GITHUB_SHA" \
-            --title "Grow · latest Android build" \
-            --notes "Built from ${GITHUB_REF_NAME} at ${GITHUB_SHA::7} on $(date -u '+%Y-%m-%d %H:%M UTC'). Download Grow.apk below and open it on your phone to install." \
-            --latest
+          NOTES="Built from ${GITHUB_REF_NAME} at ${GITHUB_SHA::7} on $(date -u '+%Y-%m-%d %H:%M UTC'). Download Grow.apk below and open it on your phone to install."
+          if gh release view apk-latest > /dev/null 2>&1; then
+            # the release stays, only its file is replaced
+            for i in 1 2 3; do gh release upload apk-latest Grow.apk --clobber && break; [ $i = 3 ] && exit 1; sleep 10; done
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/apk-latest" -f sha="$GITHUB_SHA" -F force=true > /dev/null
+            gh release edit apk-latest --notes "$NOTES" --latest
+          else
+            gh release create apk-latest Grow.apk --target "$GITHUB_SHA" --title "Grow · latest Android build" --notes "$NOTES" --latest
+          fi

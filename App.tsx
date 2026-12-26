@@ -10,7 +10,7 @@ import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium';
 import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
 import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
 import Svg, { Path } from 'react-native-svg';
-import { checkDay, loadState, useGrow } from './src/store';
+import { checkDay, loadState, update, useGrow } from './src/store';
 import { back, closeAll, getNav, goTab, setNav, useNav, type Tab } from './src/nav';
 import { st as ui, ToastHost, useKeyboard, useReveal } from './src/ui';
 import { C, F, ICON } from './src/theme';
@@ -20,7 +20,7 @@ import Win from './src/screens/Win';
 import Projects from './src/screens/Projects';
 import Blocks, { BlockSheet } from './src/screens/Blocks';
 import { focusOf } from './src/blockLogic';
-import { setBlockAlerts } from './src/reminders';
+import { setBlockAlerts, setFocusAlert } from './src/reminders';
 import { FocusScreen, ProjectSheet, TaskSheet } from './src/screens/ProjectOverlays';
 import Habits from './src/screens/Habits';
 import Garden from './src/screens/Garden';
@@ -36,15 +36,25 @@ export default function App() {
   const fonts = fontsIn || !!fontsFailed; // without its fonts the app still opens
   const [loaded, setLoaded] = useState(false);
   const [hello, setHello] = useState(false); // desktop, the very first time
+  const [stuck, setStuck] = useState(false), [tries, setTries] = useState(0); // the phone didn't hand over the saved tasks
   useEffect(() => {
     (async () => {
       const found = await loadState();
+      setStuck(found === 'failed'); if (found === 'failed') return;
       await startSync(found).catch(() => {});
       if (!found && !(await seenHello())) setHello(true);
       setLoaded(true);
     })();
-  }, []);
-  useEffect(() => { if (fonts && loaded) SplashScreen.hideAsync().catch(() => {}); }, [fonts, loaded]);
+  }, [tries]);
+  useEffect(() => { if (fonts && (loaded || stuck)) SplashScreen.hideAsync().catch(() => {}); }, [fonts, loaded, stuck]);
+  if (fonts && stuck) return (
+    <View style={a.failed}>
+      <StatusBar style="light" />
+      <Text style={a.failedT}>Grow couldn’t open your tasks.</Text>
+      <Text style={[a.failedS, { textAlign: 'center' }]}>They are still saved on this device. If this stays, restart it.</Text>
+      <View style={{ flexDirection: 'row', maxWidth: 260 }}><Pressable style={ui.main} onPress={() => setTries(tries + 1)} accessibilityRole="button"><Text style={ui.mainT}>Try again</Text></Pressable></View>
+    </View>
+  );
   if (!fonts || !loaded) return null;
   return (
     <SafeAreaProvider style={{ backgroundColor: C.bg }}>
@@ -107,6 +117,10 @@ function Main() {
   // a tab switched off while on it
   const hidden = nav.tab !== 'today' && nav.tab !== 'profile' && !s.settings[nav.tab];
   useEffect(() => { if (hidden) goTab('today'); }, [hidden]);
+  // Focus ended some other way (its tab switched off, its task deleted elsewhere): let go of it, and its alert
+  const focusing = !!focusOf(s), left = !focusing && !!s.projects.focus;
+  useEffect(() => { if (left) update((x) => { x.projects.focus = null; }); }, [left]);
+  useEffect(() => { if (!focusing) setFocusAlert(null); }, [focusing]);
   // phone: "Tell me when one starts"
   const alerts = JSON.stringify(s.settings.blocks && s.settings.blockAlert ? s.blocks.filter((b) => !b.d && b.at !== null) : []);
   useEffect(() => { setBlockAlerts(JSON.parse(alerts)); }, [alerts]);

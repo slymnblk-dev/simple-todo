@@ -75,15 +75,27 @@ export async function send(uid: string, l: Send[]) {
 // Phones don't tell Firebase that the internet is back: ask it to try again now
 export async function retry() { const { S, db } = await load(); await S.disableNetwork(db); await S.enableNetwork(db); }
 
+// Google asks who you are again. Another account is refused (auth/user-mismatch) and the one signed in stays. False when the window was closed.
+async function confirm(): Promise<boolean> {
+  const { A, auth } = await load(), u = auth.currentUser!;
+  try {
+    if (POPUP && !TEST) { const p = new A.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); await A.reauthenticateWithPopup(u, p); return true; }
+    const token = TEST ? JSON.stringify({ sub: 'tester', email: 'tester@example.com', email_verified: true }) : await googleIn();
+    if (!token) return false;
+    await A.reauthenticateWithCredential(u, A.GoogleAuthProvider.credential(token)); return true;
+  } catch (e: any) { if (CLOSED.includes(e?.code)) return false; throw e; }
+}
 // Deletes everything online, then the account itself. Google asks who you are again when the sign-in is old.
-// False when that window was closed, and then nothing is deleted.
-export async function deleteAccount(uid: string): Promise<boolean> {
+// False when that window was closed, and then nothing is deleted. `starting` runs right before the first record goes.
+export async function deleteAccount(uid: string, starting: () => Promise<unknown>): Promise<boolean> {
   const { S, auth, db } = await load();
-  const at = Date.parse(auth.currentUser?.metadata.lastSignInTime || '') || 0;
-  if (Date.now() - at > 180e3) { const p = await signIn(); if (!p) return false; if (p.uid !== uid) throw new Error('other account'); }
+  if (auth.currentUser?.uid !== uid) throw new Error('signed out');
+  const at = Date.parse(auth.currentUser.metadata.lastSignInTime || '') || 0;
+  if (Date.now() - at > 180e3) { try { if (!(await confirm())) return false; } catch (e: any) { if (e?.code === 'auth/user-mismatch') await googleOut(); throw e; } }
   const all = (await S.getDocsFromServer(await recs(uid))).docs;
+  await starting();
   for (let i = 0; i < all.length; i += 400) { const b = S.writeBatch(db); all.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
-  await auth.currentUser?.delete();
+  await auth.currentUser.delete();
   await googleOut();
   return true;
 }

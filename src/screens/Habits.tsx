@@ -26,7 +26,7 @@ export function logHabit(id: string, k: string) {
       toast(`🏅 ${after.cur}-${after.weekly ? 'week' : 'day'} badge · ${h.name}`);
     } else { play('habit'); tap('light'); }
   } else if (n > c) { play('step'); tap('tick'); }
-  else if (c >= t && !n) toast(`Cleared · ${h.name}`, () => update(() => { h.log[k] = c; }));
+  else if (c >= t && !n) toast(`Cleared · ${h.name}`, () => update((x) => { const now = x.habits.items.find((y) => y.id === id); if (now) now.log[k] = c; }));
 }
 
 // One circle of the week strip: soft ticks for past days, bright green for today, a small dot for a missed or coming day

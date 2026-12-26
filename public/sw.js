@@ -7,6 +7,6 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   const keep = (key) => (r) => { if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(key, copy))); } return r; };
-  if (e.request.mode === 'navigate') e.respondWith(fetch(e.request).then(keep('/')).catch(() => caches.match('/')));
+  if (e.request.mode === 'navigate') e.respondWith(fetch(e.request).then(url.pathname === '/' ? keep('/') : (r) => r).catch(() => caches.match('/')));
   else e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then(keep(e.request))));
 });

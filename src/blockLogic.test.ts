@@ -62,9 +62,16 @@ test('Focus on a block ends with it, and a new day starts empty', () => {
   const s = S([B('1', 600)]); s.projects.focus = { pid: '#', tid: '1', start: 1, ms: 0, min: 40 };
   assert.equal(focusOf(s)!.min, 40); assert.equal(readState(JSON.parse(JSON.stringify(s)), T)!.projects.focus!.min, 40);
   s.settings.blocks = false; assert.equal(focusOf(s), null); s.settings.blocks = true;
-  pruneBlocks(s, '2026-12-27'); assert.equal(blocksOf(s, '2026-12-27').length, 0); assert.equal(s.projects.focus, null);
+  s.projects.focus = null; pruneBlocks(s, '2026-12-27'); assert.equal(s.blocks.length, 0);
 });
 test('Loading: broken blocks are skipped or put right', () => {
   const v = readState({ days: {}, settings: { blockView: 'x', blocks: true }, blocks: [null, { id: 1 }, { id: 'a', t: 'x', day: T, at: 5000, min: -1, part: 'night' }, { id: 'b', t: 'y', day: 'no' }] }, T)!;
   assert.deepEqual(v.blocks, [{ id: 'a', day: T, t: 'x', d: false, at: null, min: 30, part: 'morning' }]); assert.equal(v.settings.blockView, 'now'); assert.deepEqual(readState({ days: {} }, T)!.blocks, []);
+});
+test('Focus on a block runs on past midnight, and finishing it leaves the new day alone', () => {
+  const N = '2026-12-27', s = S([B('1', 1430, 30, { t: 'Walk', from: '#0' }), B('2', 600)]); s.projects.focus = { pid: '#', tid: '1', start: 1, ms: 0, min: 30 };
+  pruneBlocks(s, N); s.days[N] = { items: [{ t: 'New', d: false }, { t: '', d: false }, { t: '', d: false }] }; settle(s, N);
+  assert.deepEqual(s.blocks.map((b) => b.id), ['1']); assert.ok(focusOf(s)); assert.equal(blocksOf(s, N).length, 0);
+  tickBlock(s, N, '1', true); assert.equal(focusOf(s)!.done, true); assert.equal(s.days[N].items[0].d, false);
+  s.projects.focus = null; pruneBlocks(s, N); assert.equal(s.blocks.length, 0);
 });
