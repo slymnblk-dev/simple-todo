@@ -94,7 +94,7 @@ def field(i=0):
     if len(l) <= i: ok(False, f'field {i} missing'); return
     b = l[i]['b']; sh(f'input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}'); time.sleep(0.9)
 
-def on_today(): return find('First', part=True) or find('Your three · all done')
+def on_today(): return find('of 3')
 def go_today():
     """By the bar, or with Android's back when there is none (only Today is on)."""
     for _ in range(5):
@@ -155,7 +155,7 @@ def moves():
 def blocks():
     """Time blocks: what's on now, Focus, and the message when one starts."""
     d = sh('date +%m%d').strip(); sh(f'date {d}1000'); time.sleep(1)
-    tap('Today'); field(0); time.sleep(1.5); write('Write the lesson'); key('KEYCODE_BACK')
+    go_today(); field(0); time.sleep(1.5); write('Write the lesson'); key('KEYCODE_BACK')
     profile(); tap('Settings'); tap('Time blocks tab', wait=1.5); see('Tell me when one starts'); tap('Tell me when one starts', last=True, wait=1.5)
     if find('Allow'): tap('Allow', wait=1.5)
     shot('b0-settings'); tap('Time blocks', last=True, wait=1.5); see('Add a block'); shot('b1-empty')
