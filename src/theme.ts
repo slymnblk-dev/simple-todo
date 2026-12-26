@@ -8,6 +8,10 @@ export const C = {
   unfilled: '#53665A', // letters of a project's name that aren't green yet
   green: '#62B67F',
   amber: '#F0B14A',
+  gold: '#EEB04A', // weekly goal: the dots, and "+10"
+  dotPast: '#6B9A77',
+  dotToday: '#8FC79A',
+  dotEmpty: '#1F2D24',
   pot: '#26362C',
   chip: '#17221B',
   on: '#0E1611',

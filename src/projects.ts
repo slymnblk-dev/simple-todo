@@ -6,6 +6,8 @@ import { play, tap } from './feedback';
 import { setFocusAlert } from './reminders';
 import { hideToast, toast } from './ui';
 import { keepLinks, tickBlock } from './moves';
+import { tickTask, type Goal } from './goalLogic';
+import { withFresh } from './goals';
 import { BLOCK, focusOf } from './blockLogic';
 import { cheerBlock } from './blocks';
 import { cheerDay, newId, wonToday } from './tasks';
@@ -15,11 +17,11 @@ const P = () => getState().projects;
 /* ───────── Projects ───────── */
 export const openProject = (id: string) => { update((s) => { s.projects.cur = id; }); setNav({ picker: false, plist: 'today' }); };
 // Returns an error to show, or null when saved
-export function saveProject(id: string | null, raw: string): string | null {
+export function saveProject(id: string | null, raw: string, goal?: Goal): string | null {
   const name = tidyText(raw);
   if (!name) return 'Give your project a name.';
   if (nameTaken(P(), name, id || undefined)) return 'You already have a project with this name.';
-  if (id) update((s) => { const p = s.projects.items.find((x) => x.id === id); if (p) p.name = name; });
+  if (id) update((s) => { const p = s.projects.items.find((x) => x.id === id); if (p) { p.name = name; if (goal && (goal.on || p.goal)) p.goal = goal; } });
   else { const n = newId(); update((s) => { s.projects.items.push({ id: n, name, tasks: [] }); }); openProject(n); }
   return null;
 }
@@ -47,7 +49,7 @@ function cheer(p: Project, t: PTask) {
 export function toggleTask(tid: string) {
   const p = current(P()), t = p?.tasks.find((x) => x.id === tid); if (!p || !t) return;
   hideToast();
-  update(() => { t.doneOn = t.doneOn ? undefined : getToday(); });
+  withFresh(p, tid, () => update((s) => tickTask(s, t, t.doneOn ? undefined : getToday())));
   if (t.doneOn) cheer(p, t); else tap('tick');
   cheerDay();
 }
@@ -77,10 +79,11 @@ export function stopFocus() { update((s) => { s.projects.focus = null; }); syncA
 export function finishFocusTask() {
   const x = focusOf(getState()); if (!x) return;
   const won = wonToday();
-  update((s) => {
+  const go = () => update((s) => {
     x.f.ms = elapsed(x.f, Date.now()); x.f.start = null;
-    if (x.task) x.task.doneOn = getToday(); else tickBlock(s, getToday(), x.id, true);
+    if (x.task) tickTask(s, x.task, getToday()); else tickBlock(s, getToday(), x.id, true);
   });
+  if (x.p) withFresh(x.p, x.id, go); else go();
   if (!won && wonToday()) wonInFocus = true;
   syncAlert(); if (x.p && x.task) cheer(x.p, x.task); else cheerBlock();
 }

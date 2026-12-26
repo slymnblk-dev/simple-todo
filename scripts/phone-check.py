@@ -171,6 +171,18 @@ def blocks():
     tap('Time blocks'); tap('Edit: Book the dentist', wait=1.5); field(-1); typing('b9-edit', ['Save', 'Delete']); key('KEYCODE_BACK'); tap('15 minutes later'); see('10:45'); tap('Save', wait=1.5); see('Now · until 10:45', 'free until then'); shot('b10-free')
     tap('Mark done: Book the dentist') if find('Mark done: Book the dentist') else (tap('Edit: Book the dentist', wait=1.5), tap('Done', last=True), tap('Save', wait=2)); see('2 tasks', part=True); shot('b13-done'); start(); tap('Time blocks'); see('2 tasks', 'kept after a restart', part=True)
 
+def goal():
+    """Weekly goal: switched on for one project, +10 in a task, and dots added on the grid."""
+    tap('Projects')
+    if find('What are you working on?'): field(0); time.sleep(1); write('Langobear'); tap('Create project', wait=1.5)
+    ok(not find('outreach', part=True), 'off by default'); tap('Switch project', part=True); tap('Langobear', part=True, hold=True, wait=1.5); tap('Weekly goal', last=True, wait=1); see('20 a day', part=True); shot('g0-project')
+    tap('Save', wait=1.5); tap('Langobear', part=True, wait=1.5); see('100 to go'); shot('g1-empty')
+    tap('Add a task'); typing('g2-typing', ['Add task']); write('Send emails +10'); see('10 dots', part=True); shot('g3-typed'); tap('Add task', wait=1.5); see('Mark done: Send emails'); see('+10')
+    tap('Mark done: Send emails', wait=1.5); see('+10 · Undo'); see('10 of 100 outreach', part=True); shot('g4-ticked'); tap('Added 10. Undo', wait=1.5); see('100 to go', 'undo'); tap('Mark done: Send emails', wait=1.5)
+    tap('Add outreach', part=True, wait=1.5); shot('g5-add'); tap('Add 5 outreach', wait=1.5); see('+5 · Undo'); see('15 of 100 outreach', part=True); shot('g6-added')
+    tap('Today', last=True); tap('Projects'); see('85 to go', 'green next time'); shot('g7-green'); start(); tap('Projects'); see('85 to go', 'kept after a restart')
+    profile(); tap('Settings'); tap('Weekly goals', last=True, wait=1.5); shot('g8-settings'); tap('Projects', last=True); ok(not find('outreach', part=True), 'hidden from Settings'); see('Mark not done: Send emails +10', 'plain text then')
+
 def win():
     tap('Today')
     # three quick ticks: nothing may cover the next circle
@@ -192,7 +204,7 @@ def projects():
     tap('This week'); shot('50-week'); tap('Later'); shot('51-later'); tap('Today', last=True)
     if not find('Langobear', part=True): tap('Projects')
     tap('Switch project', part=True); shot('52-picker'); tap('New project'); typing('53-new-project', ['Create project']); write('Redesign the company website'); tap('Create project', wait=1.5); shot('54-long-name')
-    tap('Switch project', part=True); tap('Redesign', part=True, hold=True, wait=1.5); typing('55-rename', ['Save', 'Delete']); tap('Delete', wait=1); shot('56-confirm'); tap('Delete', wait=1.5)  # the upper one: the question
+    tap('Switch project', part=True); tap('Redesign', part=True, hold=True, wait=1.5); see('Weekly goal'); field(0); typing('55-rename', ['Save', 'Delete']); tap('Delete', wait=1); shot('56-confirm'); tap('Delete', wait=1.5)  # the upper one: the question
     ok(not find('Redesign', part=True) and find('Langobear', part=True), 'only that project is deleted'); shot('57-project-deleted')
 
 def focus():
@@ -346,6 +358,6 @@ if __name__ == '__main__':
     print(subprocess.run(['adb', 'install', '-r', sys.argv[1]], capture_output=True, text=True).stdout)
     sh('logcat -c'); start()
     for f in sys.argv[2:] or 'today settings backlog win moves projects focus habits garden big_text'.split(): section(f, globals()[f])
-    log = sh('logcat -d -s ReactNativeJS:W AndroidRuntime:E'); print('LOG', log[-3000:]); ok('FATAL' not in log, 'no crash')
+    log = sh('logcat -d -s ReactNativeJS:W AndroidRuntime:E'); print('LOG', log[-3000:]); ok(f'Process: {PKG}' not in log, 'no crash')  # only Grow: the emulator's own tools crash now and then
     print(f'RESULT passed {passed}, failed {len(problems)}'); print('\n'.join('  - ' + p for p in problems))
     sys.exit(1 if problems else 0)

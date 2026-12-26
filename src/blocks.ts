@@ -2,6 +2,7 @@
 import { blocksOf} from './blockLogic';
 import { findTask, tickBlock } from './moves';
 import { tidyText } from './projectLogic';
+import { retext } from './goalLogic';
 import { getState, getToday, update } from './store';
 import { play, tap } from './feedback';
 import { hideToast, toast } from './ui';
@@ -22,7 +23,7 @@ export function saveBlock(id: string, v: Omit<BlockDraft, 'from'>): string | nul
     // reworded here: reworded where the task lives
     const slot = b.from?.[0] === '#' ? s.days[b.day]?.items[+b.from.slice(1)] : undefined, h = findTask(s, b.from);
     if (slot?.t.trim()) slot.t = t; if (!h) return;
-    h.x.t = t; s.days[b.day]?.items.forEach((x) => { if (x.from === b.from) x.t = t; });
+    retext(s, h.x, t); s.days[b.day]?.items.forEach((x) => { if (x.from === b.from) x.t = t; });
   });
   return null;
 }

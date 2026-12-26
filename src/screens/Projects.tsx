@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { countLetters, current, cutAfter, filledLetters, headLine, progress, tasksIn, type PList, type Project, type PTask } from '../projectLogic';
 import { slotOf } from '../moves';
+import { goalOn, tagged } from '../goalLogic';
+import { GoalGrid, GoalLine } from './Goal';
 import { useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { openProject, saveProject, startFocus, toggleTask } from '../projects';
@@ -51,7 +53,7 @@ function BigName({ text, share }: { text: string; share: number | null }) {
 export default function Projects({ height }: { height: number }) {
   const { s, today } = useGrow();
   const { picker, plist } = useNav(), wide = useWide();
-  const p = current(s.projects), week = s.settings.week;
+  const p = current(s.projects), week = s.settings.week, goal = goalOn(s, p);
   if (!p) return <FirstProject height={height} />;
   if (picker) return <Picker />;
 
@@ -65,10 +67,12 @@ export default function Projects({ height }: { height: number }) {
         <Text style={j.sub}>{headLine(p, list, week)}</Text>
         <Pressable style={j.icon} onPress={() => setNav({ task: { id: null } })} accessibilityLabel="Add a task"><Ico d={ICON.plus} size={24} /></Pressable>
       </View>
-      <View style={[j.nameBox, { minHeight: height < 700 ? 120 : 150 }, wide && { minHeight: 0, marginTop: 20, marginBottom: 30 }]}>
+      {goal ? <GoalGrid key={p.id} p={p} today={today} /> : null}
+      <View style={goal ? j.nameGoal : [j.nameBox, { minHeight: height < 700 ? 120 : 150 }, wide && { minHeight: 0, marginTop: 20, marginBottom: 30 }]}>
         <Pressable style={j.nameRow} onPress={() => setNav({ picker: true })} accessibilityRole="button" accessibilityLabel={`${p.name}, ${headLine(p, 'today', week)}. Switch project`}>
           <BigName key={p.id} text={p.name} share={list === 'today' ? (total ? done / total : 0) : null} />
         </Pressable>
+        {goal ? <GoalLine p={p} today={today} /> : null}
       </View>
       <View style={j.tabs} accessibilityRole="tablist">
         {tabs.map(([k, label]) => (
@@ -77,7 +81,7 @@ export default function Projects({ height }: { height: number }) {
           </Pressable>
         ))}
       </View>
-      <View style={wide && { maxWidth: 620 }}>{tasks.map((t) => <TaskRow key={t.id} t={t} next={t === next} note={NTH[slotOf(s, today, t.id)]} onFocus={() => startFocus(p.id, t.id)} />)}</View>
+      <View style={wide && { maxWidth: 620 }}>{tasks.map((t) => <TaskRow key={t.id} t={t} next={t === next} {...tagged(s, t.id, t.t)} note={NTH[slotOf(s, today, t.id)]} onFocus={() => startFocus(p.id, t.id)} />)}</View>
       {!wide && !s.ui.swiped && tasks.some((t) => !t.doneOn) ? <Text style={[j.hint, { marginTop: 14 }]}>Swipe a task right to focus</Text> : null}
       {!tasks.length ? (
         <Pressable style={j.empty} onPress={() => setNav({ task: { id: null } })} accessibilityRole="button">
@@ -127,7 +131,7 @@ export function SwipeFocus({ done, onFocus, style, children }: { done: boolean; 
 }
 
 // One task: its circle, its words (tap to edit), and a small word on the right
-export function FocusRow({ t, done, next, note, onToggle, onEdit, onFocus, hint, small }: { small?: boolean; t: string; done: boolean; next: boolean; note?: string; hint?: string; onToggle: () => void; onEdit: () => void; onFocus: () => void }) {
+export function FocusRow({ t, done, next, note, pts, onToggle, onEdit, onFocus, hint, small }: { small?: boolean; t: string; done: boolean; next: boolean; note?: string; pts?: number; hint?: string; onToggle: () => void; onEdit: () => void; onFocus: () => void }) {
   const wide = useWide();
   return (
     <SwipeFocus done={done} onFocus={onFocus} style={(hover) => wide && [j.wRow, hover && { backgroundColor: C.sheet }]}>{(press, hover) => (
@@ -141,13 +145,14 @@ export function FocusRow({ t, done, next, note, onToggle, onEdit, onFocus, hint,
         </Pressable>
         {note ? <Text style={j.note}>{note}</Text> : null}
         {wide && !done ? <HoverBtn shown={hover} label="Focus" name={`Focus on ${t}`} onPress={onFocus} color={C.green} /> : null}
+        {pts ? <Text style={[j.pts, done && { color: C.mut }]}>{`+${pts}`}</Text> : null}
       </View>
     )}</SwipeFocus>
   );
 }
 const NTH = ['First', 'Second', 'Third']; // borrowed as one of today's three
-function TaskRow({ t, next, note, onFocus }: { t: PTask; next: boolean; note?: string; onFocus: () => void }) {
-  return <FocusRow t={t.t} done={!!t.doneOn} next={next} note={note} hint={note ? `${note} of today’s three` : undefined} onToggle={() => toggleTask(t.id)} onEdit={() => setNav({ task: { id: t.id } })} onFocus={onFocus} />;
+function TaskRow({ t, text, pts, next, note, onFocus }: { t: PTask; text: string; pts: number; next: boolean; note?: string; onFocus: () => void }) {
+  return <FocusRow t={text} pts={pts} done={!!t.doneOn} next={next} note={note} hint={[note && `${note} of today’s three`, pts && `Adds ${pts} outreach`].filter(Boolean).join('. ') || undefined} onToggle={() => toggleTask(t.id)} onEdit={() => setNav({ task: { id: t.id } })} onFocus={onFocus} />;
 }
 
 // Shows while the mouse is over its row, or when reached with the Tab key
@@ -174,14 +179,14 @@ function Picker() {
           const { done, total } = progress(p);
           return (
             <Pressable key={p.id} style={({ pressed }) => [j.pRow, pressed && { opacity: 0.6 }]} onPress={() => openProject(p.id)} onLongPress={() => setNav({ project: { id: p.id } })}
-              accessibilityRole="button" accessibilityLabel={`${p.name}, ${total ? `${done} of ${total}` : 'nothing today'}`} accessibilityHint="Hold to rename or delete">
+              accessibilityRole="button" accessibilityLabel={`${p.name}, ${total ? `${done} of ${total}` : 'nothing today'}`} accessibilityHint="Hold to edit">
               <View style={{ flex: 1, minWidth: 0 }}><FillName text={p.name} share={total ? done / total : 0} size={34} /></View>
               <Text style={j.sub}>{total ? `${done} of ${total}` : 'Nothing today'}</Text>
             </Pressable>
           );
         })}
       </View>
-      {wide ? null : <Text style={j.hint}>Hold a project to rename or delete it</Text>}
+      {wide ? null : <Text style={j.hint}>{s.settings.goals ? 'Hold a project to rename it, set a weekly goal or delete it' : 'Hold a project to rename or delete it'}</Text>}
     </View>
   );
 }
@@ -223,6 +228,7 @@ const j = StyleSheet.create({
   sub: { fontFamily: F.body, fontSize: 14, color: C.mut },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   nameBox: { justifyContent: 'flex-end', marginBottom: 24 },
+  nameGoal: { marginTop: 4, marginBottom: 18 },
   nameRow: { alignSelf: 'flex-start', maxWidth: '100%' },
   tabs: { flexDirection: 'row', gap: 22, marginBottom: 8 },
   tab: { height: 44, justifyContent: 'center' },
@@ -237,6 +243,7 @@ const j = StyleSheet.create({
   taskBtn: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center', paddingVertical: 6 },
   task: { fontFamily: F.body, fontSize: 17.5, lineHeight: 23, color: C.ink },
   note: { fontFamily: F.body, fontSize: 14, color: C.pastTick },
+  pts: { fontFamily: F.bold, fontSize: 15, color: C.gold, marginLeft: 6 },
   behind: { ...StyleSheet.absoluteFill, justifyContent: 'center' },
   focusT: { fontFamily: F.semi, fontSize: 16, color: C.mut },
   wRow: { borderRadius: 16, marginHorizontal: -14, paddingHorizontal: 14 },

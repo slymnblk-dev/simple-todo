@@ -3,6 +3,7 @@
 import { backlogWaiting, BMAX, blankDay, syncDayBacklog, type BacklogItem, type Item, type State } from './logic.ts';
 import type { PList, Project, PTask } from './projectLogic.ts';
 import { BLOCK, type Block } from './blockLogic.ts';
+import { carry, retext, tickTask } from './goalLogic.ts';
 
 export const NONE = '-', BACKLOG = 'backlog'; // a home: one of these two, or a project's id
 export type Draft = { t: string; home: string; list: PList; min: number; on: boolean };
@@ -52,7 +53,7 @@ export function tickBlock(s: State, today: string, id: string, on: boolean) {
   b.d = on;
   const i = slotNo(b.from), h = findTask(s, b.from);
   if (i >= 0 && s.days[today]?.items[i]?.t.trim()) tickSlot(s, today, i, on);
-  else if (h) { h.x.doneOn = on ? today : undefined; if (h.home === BACKLOG) syncDayBacklog(s, today); }
+  else if (h) { tickTask(s, h.x, on ? today : undefined); if (h.home === BACKLOG) syncDayBacklog(s, today); }
   settle(s, today);
 }
 // Past days are history: they keep the words and the tick, not the link
@@ -63,7 +64,7 @@ export function unlinkPast(s: State, today: string) {
 export function tickSlot(s: State, today: string, i: number, on: boolean) {
   const x = s.days[today]?.items[i]; if (!x) return;
   x.d = on;
-  const h = findTask(s, x.from); if (h) h.x.doneOn = on ? today : undefined;
+  const h = findTask(s, x.from); if (h) tickTask(s, h.x, on ? today : undefined);
   if (h?.home === BACKLOG) syncDayBacklog(s, today);
 }
 
@@ -78,12 +79,12 @@ export function place(s: State, today: string, id: string, slot: number, v: Draf
   const to = !v.on ? -1 : at >= 0 ? at : freeSlot(s, today), target = s.projects.items.find((p) => p.id === v.home);
   if ((v.on && to < 0) || (v.home === NONE && !v.on) || (v.home === BACKLOG && was?.home !== BACKLOG && !doneOn && backlogFull(s)) || (v.home !== NONE && v.home !== BACKLOG && !target)) return false;
   const done = doneOn ? { doneOn } : {};
-  if (was && was.home === v.home) Object.assign(was.x, was.p ? { t: v.t, list: v.list, min: v.min } : { t: v.t });
+  if (was && was.home === v.home) { retext(s, was.x, v.t); if (was.p) Object.assign(was.x, { list: v.list, min: v.min }); }
   else {
     drop(s, id);
     if (s.projects.focus?.tid === id) s.projects.focus = null;
     if (v.home === BACKLOG) s.backlog.push({ id, t: v.t, ...done });
-    else if (target) target.tasks.push({ id, t: v.t, list: v.list, min: v.min, ...done });
+    else if (target) { const x: PTask = { id, t: v.t, list: v.list, min: v.min, ...done }; target.tasks.push(x); carry(s, x); }
   }
   s.blocks.forEach((b) => {
     if (was ? b.from !== id : at < 0 || b.from !== '#' + at) return;

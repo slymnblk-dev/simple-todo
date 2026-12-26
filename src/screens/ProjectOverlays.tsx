@@ -2,8 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { focusOf } from '../blockLogic';
-import { focusShare, MINUTES, minutesLeft, nextOpen, shownList, TASK_MAX, type PList, type PTask } from '../projectLogic';
+import { current, focusShare, MINUTES, minutesLeft, nextOpen, shownList, TASK_MAX, type PList, type PTask } from '../projectLogic';
 import { BACKLOG, backlogFull, findTask, freeSlot, NONE, slotOf } from '../moves';
+import { GOALS, goalOn, parseTask } from '../goalLogic';
+import { GoalHint } from './Goal';
 import { useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { addTask, deleteProject, finishFocusTask, nextFocus, pauseFocus, saveProject, stopFocus } from '../projects';
@@ -55,6 +57,7 @@ export function TaskSheet() {
     ...s.projects.items.filter((p) => s.settings.projects || p.id === was?.home).map((p) => [p.id, p.name] as [string, string]),
   ];
   const stuck = home === NONE || spot < 0;
+  const counts = goalOn(s, isNew ? current(s.projects) : s.projects.items.find((p) => p.id === home)); // its project has a weekly goal
   return (
     <Sheet open={!!now} onClose={close} footer={
       <>
@@ -65,6 +68,7 @@ export function TaskSheet() {
       <View>
         <TextInput ref={ref} value={t} onChangeText={(v) => { setT(oneLine(v)); setErr(''); }} {...WRAP} submitBehavior="submit" onSubmitEditing={once(save)} maxLength={TASK_MAX}
           placeholder="What needs doing?" placeholderTextColor={C.placeholder} style={st.bigIn} accessibilityLabel="Task" />
+        {counts ? <GoalHint pts={parseTask(t).pts} /> : null}
         {err ? <Text style={st.err}>{err}</Text> : null}
       </View>
       <View style={st.group}>
@@ -97,15 +101,17 @@ export function ProjectSheet() {
   const [name, setName] = useState('');
   const [err, setErr] = useState('');
   const [ask, setAsk] = useState(false);
+  const [on, setOn] = useState(false), [goal, setGoal] = useState(100), all = s.settings.goals;
   const ref = useRef<TextInputInstance>(null);
   useEffect(() => {
     if (!now) return;
-    setName(editing?.name || ''); setErr(''); setAsk(false);
+    setName(editing?.name || ''); setErr(''); setAsk(false); setOn(!!editing?.goal?.on); setGoal(editing?.goal?.n || 100);
+    if (now.id) return;
     const h = setTimeout(() => ref.current?.focus(), 400);
     return () => clearTimeout(h);
   }, [now]);
   const close = () => setNav({ project: null });
-  const save = () => { const e = saveProject(project?.id || null, name); if (e) setErr(e); else close(); };
+  const save = () => { const e = saveProject(project?.id || null, name, project?.id ? { on, n: goal } : undefined); if (e) setErr(e); else close(); };
   const n = editing?.tasks.length || 0;
   return (
     <Sheet open={!!now} asking={ask} onClose={ask ? () => setAsk(false) : close} overlay={
@@ -122,6 +128,15 @@ export function ProjectSheet() {
           placeholder="Name your project" placeholderTextColor={C.placeholder} style={st.bigIn} accessibilityLabel="Project name" />
         {err ? <Text style={st.err}>{err}</Text> : null}
       </View>
+      {project?.id ? (
+        <View style={st.group}>
+          <View style={[o.three, { marginTop: 0 }]}>
+            <View style={{ flex: 1, gap: 2 }}><Text style={[o.threeT, !all && { color: C.mut }]}>Weekly goal</Text><Text style={st.label}>{all ? 'Dots for your outreach, above the name' : 'Switched off in Settings'}</Text></View>
+            <View style={!all && { opacity: 0.45 }}><Switch on={on && all} off={!all} onPress={() => setOn(!on)} label="Weekly goal" /></View>
+          </View>
+          {on && all ? <View><Text style={st.label}>{`Outreach per week · ${goal / 5} a day, Monday to Friday`}</Text><Pick value={goal} onChange={setGoal} options={GOALS.map((n) => [n, String(n)] as [number, string])} /></View> : null}
+        </View>
+      ) : null}
     </Sheet>
   );
 }

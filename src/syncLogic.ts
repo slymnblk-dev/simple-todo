@@ -3,6 +3,7 @@
    field of a record remembers when it changed. Two devices are combined field by field: the newest change wins. */
 import { blankDay, DEFAULT_SETTINGS, doneCount, freshState, isPhoto, pruneBacklog, readState, syncDayBacklog, type Day, type Habit, type Item, type State } from './logic.ts';
 import { pruneProjects, tidyText, type PTask } from './projectLogic.ts';
+import { readGoal, readLog } from './goalLogic.ts';
 import { BACKLOG, findTask, settle, unlinkPast } from './moves.ts';
 import { BLOCK, pruneBlocks, type Block } from './blockLogic.ts';
 
@@ -12,11 +13,13 @@ export type Recs = Record<string, Rec>;
 type Flat = Record<string, Record<string, any>>;
 
 // Reminders, the open project and a running Focus belong to the device, so they are not in here
-const TABS = ['backlog', 'habits', 'garden', 'projects', 'week', 'blocks'] as const;
+const TABS = ['backlog', 'habits', 'garden', 'projects', 'week', 'goals', 'blocks'] as const;
 const val = (r: Rec | undefined, f: string): any => { try { return r?.[f] ? JSON.parse(r[f][1]) : undefined; } catch (e) { return undefined; } };
 const gone = (r?: Rec) => val(r, 'x') === 1;
 const idOf = (doc: string) => { try { return decodeURIComponent(doc.slice(2)); } catch (e) { return doc.slice(2); } };
 const docOf = (kind: 'd' | 't' | 'p' | 'h' | 'b', id: string) => `${kind}_${encodeURIComponent(id)}`;
+const LOG = 'g:'; // a project's outreach: one field for each addition
+const logOf = (r: Rec) => { const out: Record<string, any> = {}; for (const k in r) if (k.startsWith(LOG)) { const e = val(r, k); if (e) out[k.slice(LOG.length)] = e; } return out; };
 const isBlank = (d: Day) => !d.bonus?.length && d.items.every((x) => !x.t && !x.d);
 
 /* ───────── The saved data as records ───────── */
@@ -45,7 +48,11 @@ export function flatten(s: State, recs: Recs, now: number): Flat {
   s.projects.items.forEach((p) => tasks(p.id, p.tasks));
   const po = order('p', s.projects.items.map((p) => p.id)), ho = order('h', s.habits.items.map((h) => h.id)), bo = order('b', s.blocks.map((b) => b.id));
   s.blocks.forEach((b, i) => { out[docOf('b', b.id)] = { day: b.day, t: b.t, d: b.d, at: b.at, min: b.min, from: b.from ?? null, ord: bo[i], x: 0 }; });
-  s.projects.items.forEach((p, i) => { out[docOf('p', p.id)] = { name: p.name, ord: po[i], x: 0 }; });
+  s.projects.items.forEach((p, i) => {
+    const f: Record<string, any> = (out[docOf('p', p.id)] = { name: p.name, ord: po[i], goal: p.goal ?? null, x: 0 });
+    for (const k in p.log) f[LOG + k] = p.log[k];
+    for (const k in recs[docOf('p', p.id)]) if (k.startsWith(LOG) && !(k in f)) f[k] = null; // taken back
+  });
   s.habits.items.forEach((h, i) => {
     const f: Record<string, any> = (out[docOf('h', h.id)] = { name: h.name, freq: { type: h.freq.type, n: h.freq.n, days: h.freq.days }, target: h.target, createdAt: h.createdAt, ord: ho[i], x: 0 });
     for (const k in h.log) f['l' + k] = h.log[k];
@@ -102,7 +109,7 @@ export function build(recs: Recs, mine: State, today: string): State {
     const day: Day = { items: [0, 1, 2].map((i): Item => val(r, String(i)) || { t: '', d: false }), bonus: val(r, 'b') || undefined };
     if (!isBlank(day)) v.days[id] = day;
   }
-  for (const { id, r } of of('p')) v.projects.items.push({ id, name: val(r, 'name'), tasks: [] });
+  for (const { id, r } of of('p')) v.projects.items.push({ id, name: val(r, 'name'), tasks: [], goal: val(r, 'goal') ?? undefined, log: logOf(r) });
   for (const { id, r } of of('t')) {
     const home = val(r, 'home'), x = { id, t: val(r, 't'), list: val(r, 'list') ?? undefined, min: val(r, 'min') ?? undefined, doneOn: val(r, 'doneOn') ?? undefined };
     if (home === BACKLOG) v.backlog.push(x); else v.projects.items.find((p) => p.id === home)?.tasks.push(x);
@@ -142,6 +149,8 @@ export function combine(mine: State, recs: Recs, today: string, phone: boolean, 
     let to = s.projects.items.find((q) => q.id === p.id || same(q.name, p.name));
     if (!to) s.projects.items.push((to = { id: p.id, name: p.name, tasks: [] }));
     tasks(to.tasks, p.tasks as PTask[]);
+    to.goal ??= p.goal;
+    for (const k in p.log) { const id = now[k] || k; if (!to.log?.[id]) (to.log ||= {})[id] = p.log[k]; }
     if (mine.projects.cur === p.id) s.projects.cur = to.id;
   }
   if (mine.projects.focus && s.projects.items.some((p) => p.id === mine.projects.focus!.pid && p.tasks.some((t) => t.id === mine.projects.focus!.tid))) s.projects.focus = mine.projects.focus;
@@ -180,7 +189,7 @@ export function combine(mine: State, recs: Recs, today: string, phone: boolean, 
   for (const b of mine.blocks.map(find)) if (!dead('b', b.id) && !s.blocks.some((x) => x.id === b.id || (x.day === b.day && x.at === b.at && same(x.t, b.t)))) s.blocks.push(b);
   if (mine.projects.focus?.pid === BLOCK) s.projects.focus = mine.projects.focus;
   s.days[today] = { items: keep };
-  for (const k of TABS) (s.settings as any)[k] = s.settings[k] || mine.settings[k];
+  for (const k of TABS) (s.settings as any)[k] = k === 'goals' ? s.settings[k] && mine.settings[k] : s.settings[k] || mine.settings[k]; // goals are on until someone hides them
   if (moved) s.settings.backlog = true; // so they can be found
   s.name ||= mine.name; if (!s.photo && mine.photo) s.photo = mine.photo;
   s.ui = { ...mine.ui, ...s.ui };
@@ -191,6 +200,17 @@ export function combine(mine: State, recs: Recs, today: string, phone: boolean, 
 
 // A photo that came in while this device had a version that didn't know photos yet
 export const latePhoto = (s: State, recs: Recs): string | undefined => { const p = s.photo === undefined ? val(recs.me, 'photo') : undefined; return isPhoto(p) ? p : undefined; };
+
+// The same for weekly goals: takes in what came while this device didn't know them. True when something changed
+export function lateGoals(s: State, recs: Recs): boolean {
+  let any = false;
+  for (const p of s.projects.items) {
+    const r = recs[docOf('p', p.id)]; if (!r || p.goal || p.log) continue;
+    const goal = readGoal(val(r, 'goal')), log = readLog(logOf(r));
+    if (goal) p.goal = goal; if (log) p.log = log; any ||= !!(goal || log);
+  }
+  return any;
+}
 
 /* ───────── What to send ───────── */
 export const unsent = (recs: Recs) => { for (const d in recs) for (const f in recs[d]) if (recs[d][f][2]) return true; return false; };

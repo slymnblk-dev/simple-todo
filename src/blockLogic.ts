@@ -1,6 +1,7 @@
 /* Time blocks · pure logic (no React, no storage). A block is one thing you do today, at a time.
    `from` links it to a task: a task's id, or "#0" to "#2" for one of today's three that lives nowhere else. */
 import type { State } from './logic.ts';
+import { tagged } from './goalLogic.ts';
 import { focusTask, type Focus, type Project, type PTask } from './projectLogic.ts';
 
 export type Block = { id: string; day: string; t: string; d: boolean; at: number; min: number; from?: string }; // at: minutes after midnight
@@ -15,6 +16,8 @@ export const fmtMin = (n: number) => { const h = Math.floor(n / 60), m = n % 60;
 
 /* ───────── What the screens show ───────── */
 export const blocksOf = (s: State, day: string) => s.blocks.filter((b) => b.day === day);
+// as they show on screen: without a weekly goal's "+10"
+export const clean = (s: State, l: Block[]) => l.map((b) => { const t = tagged(s, b.from, b.t).text; return t === b.t ? b : { ...b, t }; });
 export type NowView = { kind: 'empty' | 'done' | 'timed' | 'free'; cur?: Block; until?: number; next?: Block; later: Block[]; missed: Block[] };
 export function nowView(l: Block[], now: number): NowView {
   const open = l.filter((b) => !b.d).sort((a, b) => a.at - b.at);
@@ -43,7 +46,7 @@ export type Choice = { from: string; t: string; note: string };
 // Open tasks you already have and that aren't in a block yet: today's three, the projects' Today lists, the Backlog
 export function choices(s: State, day: string): Choice[] {
   const out: Choice[] = [], has = new Set(blocksOf(s, day).map((b) => b.from));
-  const add = (from: string, t: string, note: string) => { if (t.trim() && !has.has(from)) { has.add(from); out.push({ from, t, note }); } };
+  const add = (from: string, t: string, note: string) => { if (t.trim() && !has.has(from)) { has.add(from); out.push({ from, t: tagged(s, from, t).text, note }); } };
   s.days[day]?.items.forEach((x, i) => { if (!x.d) add(x.from || '#' + i, x.t, ['First', 'Second', 'Third'][i]); });
   if (s.settings.projects) s.projects.items.forEach((p) => p.tasks.forEach((t) => { if (t.list === 'today' && !t.doneOn) add(t.id, t.t, p.name); }));
   if (s.settings.backlog) s.backlog.forEach((x) => { if (!x.doneOn) add(x.id, x.t, 'Backlog'); });
@@ -55,9 +58,9 @@ export const BLOCK = '#';
 export type InFocus = { f: Focus; label: string; id: string; t: string; min: number; done: boolean; p?: Project; task?: PTask; b?: Block };
 export function focusOf(s: State): InFocus | null {
   const f = s.projects.focus; if (!f) return null;
-  if (f.pid === BLOCK) { const b = s.settings.blocks && s.blocks.find((x) => x.id === f.tid); return b ? { f, label: 'Time blocks', id: b.id, t: b.t, min: f.min || 25, done: b.d, b } : null; }
+  if (f.pid === BLOCK) { const b = s.settings.blocks && s.blocks.find((x) => x.id === f.tid); return b ? { f, label: 'Time blocks', id: b.id, t: clean(s, [b])[0].t, min: f.min || 25, done: b.d, b } : null; }
   const x = s.settings.projects ? focusTask(s.projects) : null;
-  return x && { f, label: x.p.name, id: x.t.id, t: x.t.t, min: x.t.min, done: !!x.t.doneOn, p: x.p, task: x.t };
+  return x && { f, label: x.p.name, id: x.t.id, t: tagged(s, x.t.id, x.t.t).text, min: x.t.min, done: !!x.t.doneOn, p: x.p, task: x.t };
 }
 
 /* ───────── Loading a save, and a new day ───────── */

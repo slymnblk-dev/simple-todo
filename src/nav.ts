@@ -1,6 +1,7 @@
 // Which tab is showing and which overlays are open. Kept apart from the saved data.
 import { useSyncExternalStore } from 'react';
 import type { PList } from './projectLogic';
+import type { Fresh } from './goals';
 
 export type Tab = 'today' | 'blocks' | 'projects' | 'habits' | 'garden' | 'profile';
 export type Nav = {
@@ -16,12 +17,14 @@ export type Nav = {
   task: { id: string | null; slot?: number } | null; // task window: null id = new; slot = opened from Today's three
   project: { id: string | null } | null; // project sheet, null id = new
   block: { id: string | null } | null; // time block window: null id = new
+  outreach: boolean;         // window to add outreach to a weekly goal
+  fresh: Fresh | null;       // weekly goal: what was added since the page opened
   photo: boolean;            // window to change your photo
   ask: 'out' | 'delete' | null; // account: the question on screen
   bonusFocus: number;        // bumps to focus the first empty bonus row
   tabVisit: number;          // bumps on every tab change (scroll to top, replay the week bar)
 };
-const START: Nav = { tab: 'today', win: false, recap: null, detail: null, sheet: null, settings: false, backlog: false, picker: false, plist: 'today', task: null, project: null, block: null, photo: false, ask: null, bonusFocus: 0, tabVisit: 0 };
+const START: Nav = { tab: 'today', win: false, recap: null, detail: null, sheet: null, settings: false, backlog: false, picker: false, plist: 'today', task: null, project: null, block: null, outreach: false, fresh: null, photo: false, ask: null, bonusFocus: 0, tabVisit: 0 };
 let nav = START;
 const ls = new Set<() => void>();
 export function setNav(p: Partial<Nav>) { nav = { ...nav, ...p }; ls.forEach((l) => l()); }
@@ -40,6 +43,7 @@ export function back() {
   if (nav.task) { setNav({ task: null }); return true; }
   if (nav.project) { setNav({ project: null }); return true; }
   if (nav.block) { setNav({ block: null }); return true; }
+  if (nav.outreach) { setNav({ outreach: false }); return true; }
   if (nav.photo) { setNav({ photo: false }); return true; }
   if (nav.picker) { setNav({ picker: false }); return true; }
   if (nav.settings) { setNav({ settings: false }); return true; }

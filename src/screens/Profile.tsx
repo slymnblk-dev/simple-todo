@@ -114,12 +114,13 @@ function Settings() {
     const ok = await syncReminders(getState().settings);
     if (!ok) { update((x) => { x.settings.morning = x.settings.evening = false; }); toast('Notifications are off for Grow · allow them in Android settings'); }
   }
-  const flip = (k: 'morning' | 'evening' | 'projects' | 'week' | 'habits' | 'garden' | 'backlog' | 'blocks') => {
+  const flip = (k: 'morning' | 'evening' | 'projects' | 'week' | 'goals' | 'habits' | 'garden' | 'backlog' | 'blocks') => {
     update((x) => { x.settings[k] = !x.settings[k]; });
     const on = getState().settings[k];
     if (k === 'blocks') toast(on ? 'Time blocks tab added' : 'Time blocks tab hidden');
     if (k === 'projects') toast(on ? 'Projects tab added' : 'Projects tab hidden · your projects are kept');
     if (k === 'week') toast(on ? '“This week” list added to Projects' : '“This week” hidden · its tasks are under Later');
+    if (k === 'goals') toast(on ? 'Weekly goals on · hold a project in the list to set one' : 'Weekly goals hidden · your numbers are kept');
     if (k === 'habits') toast(on ? 'Habits tab added' : 'Habits tab hidden · your habits are kept');
     if (k === 'garden') toast(on ? 'Garden tab added' : 'Garden tab hidden · your history is kept');
     if (k === 'backlog') toast(on ? 'Backlog on · add tasks from Profile' : 'Backlog off · your tasks are kept');
@@ -178,7 +179,12 @@ function Settings() {
           </>
         ) : null}
         {row('Projects', <Switch on={st.projects} onPress={() => flip('projects')} label="Projects tab" />)}
-        {st.projects ? <View style={p.setSub}><Text style={p.setSubT}>This week list</Text><Switch on={st.week} onPress={() => flip('week')} label="This week list" /></View> : null}
+        {st.projects ? (
+          <>
+            <View style={p.setSub}><Text style={p.setSubT}>This week list</Text><Switch on={st.week} onPress={() => flip('week')} label="This week list" /></View>
+            <View style={p.setSub}><Text style={p.setSubT}>Weekly goals</Text><Switch on={st.goals} onPress={() => flip('goals')} label="Weekly goals" /></View>
+          </>
+        ) : null}
         {row('Habits', <Switch on={st.habits} onPress={() => flip('habits')} label="Habits tab" />)}
         {row('Garden', <Switch on={st.garden} onPress={() => flip('garden')} label="Garden tab" />)}
         {row('Backlog', <Switch on={st.backlog} onPress={() => flip('backlog')} label="Backlog" />)}

@@ -4,8 +4,9 @@ import { blankDay, freshState, PHOTO_MAX, readState, shiftK, syncDayBacklog, typ
 import { BACKLOG, findTask, leaveSlot, NONE, place, remove, settle, tickBlock, tickSlot, unlinkPast } from './moves.ts';
 import { choices, pruneBlocks } from './blockLogic.ts';
 import { pruneProjects } from './projectLogic.ts';
+import { addOutreach, forget, tickTask, weekCounts } from './goalLogic.ts';
 import { pruneBacklog } from './logic.ts';
-import { build, combine, latePhoto, merge, outbox, resend, sent, track, unsent, type Recs } from './syncLogic.ts';
+import { build, combine, lateGoals, latePhoto, merge, outbox, resend, sent, track, unsent, type Recs } from './syncLogic.ts';
 
 const T = '2026-12-25';
 const clone = <X,>(v: X): X => JSON.parse(JSON.stringify(v));
@@ -122,9 +123,21 @@ test('A block without a time, from an older version, gets one and the same every
   v.docs.b_o = Object.fromEntries(Object.entries({ day: T, t: 'Old', d: false, at: null, min: 30, part: 'afternoon', from: null, ord: 5, x: 0 }).map(([k, x]) => [k, '900|' + JSON.stringify(x)]));
   a.sync(); b.sync(); a.sync(); assert.equal(a.s.blocks[0].at, 780); same(a.s, b.s); assert.equal(unsent(a.recs), false); assert.equal(unsent(b.recs), false);
 });
+test('Weekly goal: both devices’ outreach adds up, a task counts once, and an older version loses nothing', () => {
+  const v = new Server(), a = new Dev(v), b = new Dev(v), P = (d: Dev) => d.s.projects.items[0], sum = (d: Dev) => weekCounts(P(d), T).reduce((x, y) => x + y, 0);
+  a.do(1000, (s) => { Object.assign(s, full()); s.projects.items[0].goal = { on: true, n: 50 }; s.projects.items[0].tasks[0].t = 'Mail +10'; }); a.sync(); b.sync(); assert.deepEqual(P(b).goal, { on: true, n: 50 });
+  a.do(2000, (s) => { tickTask(s, P(a).tasks[0], T); addOutreach(P(a), 'mA', T, 5); }); b.do(2001, (s) => { tickTask(s, P(b).tasks[0], T); addOutreach(P(b), 'mB', T, 1); });
+  a.sync(); b.sync(); a.sync(); same(a.s, b.s); assert.equal(sum(a), 16);
+  b.do(3000, (s) => { tickTask(s, P(b).tasks[0], undefined); addOutreach(P(b), 'mB', T, -1); }); b.sync(); a.sync(); assert.equal(sum(a), 5); assert.equal(sum(b), 5);
+  // an update from a version that saved the project without its goal, but kept the records
+  delete P(b).goal; delete P(b).log; assert.equal(lateGoals(b.s, b.recs), true); same(a.s, b.s); assert.equal(track(b.s, b.recs, T, 4000), 0); assert.equal(lateGoals(b.s, b.recs), false);
+  // first sign-in: the same project on both, each with its own outreach
+  const mine = full(), p = mine.projects.items[0]; p.id = 'other'; p.goal = { on: true, n: 25 }; addOutreach(p, 'mC', T, 7); mine.settings.goals = false;
+  const { s } = combine(mine, a.recs, T, true, () => 'n'); assert.equal(weekCounts(s.projects.items[0], T).reduce((x, y) => x + y, 0), 12); assert.equal(s.projects.items[0].goal!.n, 50); assert.equal(s.settings.goals, false);
+});
 test('Broken pieces from the internet never stop the app', () => {
   const recs: Recs = {}; track(full(), recs, T, 1);
-  merge(recs, 'd_' + T, { 0: '5|{oops', 1: 5, 2: 'x|1', b: '9|7' } as any); merge(recs, 't_b', { t: '9|null' }); merge(recs, 'h_h', { freq: '9|"no"', name: '9|3' }); merge(recs, 'zzz', { a: '1|1' }); merge(recs, 't_%E0%A4', { t: '1|"x"' });
+  merge(recs, 'd_' + T, { 0: '5|{oops', 1: 5, 2: 'x|1', b: '9|7' } as any); merge(recs, 't_b', { t: '9|null' }); merge(recs, 'h_h', { freq: '9|"no"', name: '9|3' }); merge(recs, 'p_p', { goal: '9|5', 'g:x': '9|"no"', 'g:y': '9|[1,2]' }); merge(recs, 'zzz', { a: '1|1' }); merge(recs, 't_%E0%A4', { t: '1|"x"' });
   const s = build(recs, freshState(), T); assert.ok(s.days['2026-12-20']); track(s, recs, T, 20); build(recs, s, T);
 });
 
@@ -136,23 +149,25 @@ test('Random use on three devices, offline and online, wrong clocks and new days
     devs[0].do(now, (s) => Object.assign(s, full())); devs.forEach((d) => d.sync());
     for (let i = 0; i < 60; i++) {
       now += rnd(900); const w = rnd(3), d = devs[w], k = d.today, all = (s: State) => [...s.backlog, ...s.projects.items.flatMap((p) => p.tasks)];
-      const op = rnd(18);
+      const op = rnd(21);
       if (op === 0) d.sync(); else if (op === 1) d.push(); else if (op === 2) d.pull();
       else if (op === 3 && rnd(4) === 0) { const nk = shiftK(k, 1); devs.forEach((e) => e.roll(nk)); undos.forEach((u) => { u.length = 0; }); }
       else d.do(now, (s) => {
         const l = all(s), t = l[rnd(l.length || 1)], homes = [NONE, BACKLOG, ...s.projects.items.map((p) => p.id)];
         if (op === 4) s.backlog.push({ id: 'n' + id++, t: 'task' + id });
-        else if (op === 5) place(s, k, t && rnd(3) ? t.id : 'n' + id++, -1, { t: 'move' + i, home: homes[rnd(homes.length)], list: 'later', min: 25, on: !!rnd(2) });
+        else if (op === 5) place(s, k, t && rnd(3) ? t.id : 'n' + id++, -1, { t: 'move' + i + (rnd(2) ? ' +' + (1 + rnd(20)) : ''), home: homes[rnd(homes.length)], list: 'later', min: 25, on: !!rnd(2) });
         else if (op === 6 && t) undos[w].push(remove(s, k, t.id, -1));
         else if (op === 7) undos[w].pop()?.(s);
         else if (op === 8) { s.days[k] ||= blankDay(); const n = rnd(3); if (s.days[k].items[n].t) tickSlot(s, k, n, !!rnd(2)); else s.days[k].items[n] = { t: 'typed' + i, d: false }; }
-        else if (op === 9 && t) { t.doneOn = t.doneOn ? undefined : k; syncDayBacklog(s, k); }
+        else if (op === 9 && t) { tickTask(s, t, t.doneOn ? undefined : k); syncDayBacklog(s, k); }
         else if (op === 10) { const h = s.habits.items[0]; if (h) { if (rnd(2)) h.log[k] = 1 + rnd(2); else delete h.log[k]; } }
         else if (op === 11) { if (rnd(3)) s.projects.items.push({ id: 'n' + id++, name: 'P' + id, tasks: [] }); else s.projects.items.splice(rnd(4), 1); }
         else if (op === 12) { if (rnd(4)) s.habits.items.push({ id: 'n' + id++, name: 'H' + id, freq: { type: 'daily', n: 3, days: [] }, target: 1, createdAt: k, log: {} }); else s.habits.items.splice(rnd(3), 1); }
         else if (op === 14) { const c = choices(s, k), x = c[rnd(c.length + 1)], at = rnd(96) * 15; s.blocks.push({ id: 'n' + id++, day: k, t: x?.t || 'block' + id, d: false, at, min: 30, ...(x ? { from: x.from } : {}) }); }
         else if (op === 15) { const b = s.blocks[rnd(s.blocks.length || 1)]; if (b) { if (rnd(3)) tickBlock(s, k, b.id, !b.d); else if (rnd(2)) s.blocks = s.blocks.filter((y) => y !== b); else b.at = rnd(96) * 15; } }
         else if (op === 16) { s.days[k] ||= blankDay(); const n = rnd(3); if (rnd(2)) { if (!s.days[k].items[n].from) { s.days[k].items[n].t = 'again' + i; } } else { s.days[k].items[n] = { t: '', d: false }; leaveSlot(s, k, n); } }
+        else if (op === 18) { const p = s.projects.items[rnd(s.projects.items.length || 1)]; if (p) p.goal = { on: rnd(4) > 0, n: [25, 100][rnd(2)] }; }
+        else if (op >= 19) { const p = s.projects.items[rnd(s.projects.items.length || 1)], m = `m${w}-${k}`; if (p) { if (rnd(4)) addOutreach(p, m, k, 1 + rnd(9)); else if (rnd(4)) forget(p, m); else s.settings.goals = !s.settings.goals; } }
         else if (op === 17) s.photo = rnd(3) ? 'AAA' + (i % 10) : '';
         else if (op === 13) { s.settings.garden = !s.settings.garden; s.name = 'N' + i; }
       });

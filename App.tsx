@@ -18,8 +18,9 @@ import { END, RAIL, SIDE, useKeys, useRoomy, useWide } from './src/wide';
 import Today from './src/screens/Today';
 import Win from './src/screens/Win';
 import Projects from './src/screens/Projects';
+import { OutreachSheet } from './src/screens/Goal';
 import Blocks, { BlockSheet } from './src/screens/Blocks';
-import { focusOf } from './src/blockLogic';
+import { clean, focusOf } from './src/blockLogic';
 import { setBlockAlerts, setFocusAlert } from './src/reminders';
 import { FocusScreen, ProjectSheet, TaskSheet } from './src/screens/ProjectOverlays';
 import Habits from './src/screens/Habits';
@@ -93,7 +94,7 @@ function Main() {
   const nav = useNav();
   const kb = useKeyboard();
   const scroll = useRef<ScrollViewInstance>(null), onScroll = useReveal(scroll, kb);
-  const covered = !!(nav.sheet || nav.detail || nav.task || nav.project || nav.block || nav.photo || nav.ask); // a sheet is on top: screen readers skip what's behind
+  const covered = !!(nav.sheet || nav.detail || nav.task || nav.project || nav.block || nav.outreach || nav.photo || nav.ask); // a sheet is on top: screen readers skip what's behind
   const typing = kb > 0 && !covered;
   const wide = useWide(), roomy = useRoomy();
   useKeys((k) => {
@@ -122,7 +123,7 @@ function Main() {
   useEffect(() => { if (left) update((x) => { x.projects.focus = null; }); }, [left]);
   useEffect(() => { if (!focusing) setFocusAlert(null); }, [focusing]);
   // phone: "Tell me when one starts"
-  const alerts = JSON.stringify(s.settings.blocks && s.settings.blockAlert ? s.blocks.filter((b) => !b.d) : []);
+  const alerts = JSON.stringify(s.settings.blocks && s.settings.blockAlert ? clean(s, s.blocks.filter((b) => !b.d)) : []);
   useEffect(() => { setBlockAlerts(JSON.parse(alerts)); }, [alerts]);
 
   const tabs = (['today', 'blocks', 'projects', 'habits', 'garden', 'profile'] as Tab[]).filter((t) => (t === 'today' ? true : t === 'profile' ? wide : s.settings[t])); // on the phone, Profile opens from Today's corner
@@ -167,6 +168,7 @@ function Main() {
       <TaskSheet />
       <ProjectSheet />
       <BlockSheet />
+      <OutreachSheet />
       <FocusScreen />
       <PhotoSheet />
       <AccountAsk />

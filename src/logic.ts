@@ -8,7 +8,7 @@ export type Item = { t: string; d: boolean; from?: string }; // from: the backlo
 export type Day = { items: Item[]; bonus?: Item[] };
 export type Freq = { type: 'daily' | 'weekly' | 'days'; n: number; days: number[] };
 export type Habit = { id: string; name: string; freq: Freq; target: number; createdAt: string; log: Record<string, number> };
-export type Settings = { morning: boolean; time: string; evening: boolean; backlog: boolean; habits: boolean; garden: boolean; projects: boolean; week: boolean; blocks: boolean; blockAlert: boolean };
+export type Settings = { morning: boolean; time: string; evening: boolean; backlog: boolean; habits: boolean; garden: boolean; projects: boolean; week: boolean; goals: boolean; blocks: boolean; blockAlert: boolean };
 // Backlog: up to 5 tasks kept for later. They show on Today only once the day's three are done.
 export type BacklogItem = { id: string; t: string; doneOn?: string };
 export type State = {
@@ -23,7 +23,7 @@ export type State = {
   ui: { recapSeen?: string; swiped?: boolean; held?: boolean };
 };
 
-export const DEFAULT_SETTINGS: Settings = { morning: false, time: '08:00', evening: false, backlog: false, habits: false, garden: false, projects: false, week: false, blocks: false, blockAlert: false };
+export const DEFAULT_SETTINGS: Settings = { morning: false, time: '08:00', evening: false, backlog: false, habits: false, garden: false, projects: false, week: false, goals: true, blocks: false, blockAlert: false };
 export const PHOTO_MAX = 90000; // letters
 export const isPhoto = (v: unknown): v is string => typeof v === 'string' && v.length <= PHOTO_MAX && /^[A-Za-z0-9+/]*={0,2}$/.test(v);
 export const freshState = (): State => ({ days: {}, name: '', settings: { ...DEFAULT_SETTINGS }, habits: { items: [] }, backlog: [], projects: freshProjects(), blocks: [], ui: {} });

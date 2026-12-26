@@ -5,6 +5,7 @@ import { addBacklog, canAddBacklog, setBacklogText, tidyAllBacklog, tidyBacklog,
 import { BACKLOG, findTask, leaveSlot, tickSlot } from '../moves';
 import { cheerDay } from '../tasks';
 import { TASK_MAX, tidyText } from '../projectLogic';
+import { retext, tagged } from '../goalLogic';
 import { getState, getToday, update, useGrow } from '../store';
 import { goTab, setNav, useNav } from '../nav';
 import { play, tap, type Sound } from '../feedback';
@@ -59,7 +60,7 @@ export default function Today({ height }: { height: number }) {
       const it = st.days[today]?.items[i]; if (!it) return;
       it.t = tidyText(it.t);
       if (!it.t) leaveSlot(st, today, i);
-      const h = findTask(st, it.from); if (h && it.t) h.x.t = it.t; // reworded here: reworded there
+      const h = findTask(st, it.from); if (h && it.t && h.x.t !== it.t) retext(st, h.x, it.t); // reworded here: reworded there
     });
   }
   useEffect(() => () => [0, 1, 2].forEach(tidy), []); // leaving the page mid-edit
@@ -126,22 +127,23 @@ export default function Today({ height }: { height: number }) {
         <View style={{ marginTop: active ? 8 : wide ? 0 : gapTop }}>
           {day.items.map((x, i) => {
             const empty = !x.t.trim(), done = x.d && !empty, isNext = i === nextIdx, can = places && !empty;
-            const h = findTask(s, x.from), from = h && (h.home === BACKLOG ? s.settings.backlog : s.settings.projects) ? h.name : '';
+            const { text, pts } = tagged(s, x.from, x.t), h = findTask(s, x.from), from = h && (h.home === BACKLOG ? s.settings.backlog : s.settings.projects) ? h.name : '';
             return (
-              <Row key={i} style={[t.row, { paddingVertical: wide ? 22 : rowPad }, i > 0 && t.sep]} name={x.t} onMove={wide && can ? () => move(i) : undefined}>
+              <Row key={i} style={[t.row, { paddingVertical: wide ? 22 : rowPad }, i > 0 && t.sep]} name={text} onMove={wide && can ? () => move(i) : undefined}>
                 <Pressable onPress={() => toggle(i)} onLongPress={can ? () => hold(i) : undefined} disabled={empty}
                   accessibilityActions={can ? [{ name: 'move', label: 'Move' }] : []} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'move') hold(i); }} hitSlop={4} style={t.check}
-                  accessibilityRole="checkbox" accessibilityState={{ checked: done, disabled: empty }} accessibilityLabel={(done ? 'Mark not done: ' : 'Mark done: ') + (x.t || 'empty priority')}>
+                  accessibilityRole="checkbox" accessibilityState={{ checked: done, disabled: empty }} accessibilityLabel={(done ? 'Mark not done: ' : 'Mark done: ') + (text || 'empty priority')}>
                   <View style={[t.ring, isNext && t.ringNext, done && t.ringDone]}>{done ? <Check size={17} /> : null}</View>
                 </Pressable>
                 <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
                   <Text style={t.label} numberOfLines={1}>{LABEL[i]}{from ? <> · <Text style={t.from}>{from}</Text></> : isNext ? ' · up next' : ''}</Text>
-                  <TextInput ref={(r) => { refs.current[i] = r; }} value={x.t} onChangeText={(v) => setText(i, oneLine(v))} onFocus={() => setTyping(i)} onBlur={() => { setTyping((v) => (v === i ? -1 : v)); tidy(i); }}
+                  <TextInput ref={(r) => { refs.current[i] = r; }} value={typing === i ? x.t : text} onChangeText={(v) => setText(i, oneLine(v))} onFocus={() => setTyping(i)} onBlur={() => { setTyping((v) => (v === i ? -1 : v)); tidy(i); }}
                     {...WRAP} onSubmitEditing={() => next(i)} submitBehavior="submit" maxLength={TASK_MAX} placeholder={PH[i]} placeholderTextColor={C.placeholder}
                     style={[t.input, wide && { fontSize: 20 }, done && { color: C.mut }]} accessibilityLabel={`Priority ${i + 1}`} />
                   {/* a text field would answer a hold with "select text": until you type in it, this takes the touch */}
                   {can && !wide && typing !== i ? <Pressable style={t.touch} onPress={() => refs.current[i]?.focus()} onLongPress={() => hold(i)} accessible={false} focusable={false} importantForAccessibility="no" aria-hidden /> : null}
                 </View>
+                {pts && typing !== i ? <Text style={[t.pts, done && { color: C.mut }]}>{`+${pts}`}</Text> : null}
               </Row>
             );
           })}
@@ -209,6 +211,7 @@ function Row({ style, children, name, onMove }: { style: StyleProp<ViewStyle>; c
 
 const t = StyleSheet.create({
   from: { fontFamily: F.medium, color: C.pastTick },
+  pts: { fontFamily: F.bold, fontSize: 15, color: C.gold, marginLeft: 10 },
   touch: { position: 'absolute', left: 0, right: 0, top: -10, bottom: -10 },
   hint: { marginTop: 8, fontFamily: F.body, fontSize: 13, color: C.mut },
   wide: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 90, paddingBottom: 30 },

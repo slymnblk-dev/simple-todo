@@ -1,8 +1,10 @@
 /* Projects · pure logic (no React, no storage): lists, progress, the letters that fill in, and the focus timer. */
 
+import { readGoal, readLog, type Goal, type Log } from './goalLogic.ts';
+
 export type PList = 'today' | 'week' | 'later';
 export type PTask = { id: string; t: string; list: PList; min: number; doneOn?: string };
-export type Project = { id: string; name: string; tasks: PTask[] };
+export type Project = { id: string; name: string; tasks: PTask[]; goal?: Goal; log?: Log }; // goal and log: see goalLogic.ts
 // start = when the clock last started (null while paused); ms = time already worked before that
 // A time block in Focus has pid "#" and brings its own minutes
 export type Focus = { pid: string; tid: string; start: number | null; ms: number; min?: number };
@@ -75,12 +77,14 @@ export function nextOpen(p: Project, tid: string, week: boolean): PTask | null {
 }
 
 /* ───────── Loading a save ───────── */
+const some = <T,>(k: string, v: T | undefined) => (v === undefined ? {} : { [k]: v });
 export function readProjects(v: any): Projects {
   const items: Project[] = (Array.isArray(v?.items) ? v.items : []).filter((p: any) => p && p.id && typeof p.name === 'string').map((p: any) => ({
     id: String(p.id), name: p.name,
     tasks: (Array.isArray(p.tasks) ? p.tasks : []).filter((t: any) => t && t.id && typeof t.t === 'string').map((t: any): PTask => ({
       id: String(t.id), t: t.t, list: ['today', 'week', 'later'].includes(t.list) ? t.list : 'today', min: MINUTES.includes(t.min) ? t.min : 25, ...(t.doneOn ? { doneOn: t.doneOn } : {}),
     })),
+    ...some('goal', readGoal(p.goal)), ...some('log', readLog(p.log)),
   }));
   const f = v?.focus;
   return { items, cur: v?.cur || null, focus: f && f.pid && f.tid && typeof f.ms === 'number' && (f.start === null || typeof f.start === 'number') ? { pid: f.pid, tid: f.tid, start: f.start, ms: f.ms, ...(f.min > 0 ? { min: +f.min } : {}) } : null };

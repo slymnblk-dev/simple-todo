@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { blockShare, blocksOf, choices, doneLine, fmtMin, fmtTime, freeAt, LENGTHS, minLeft, minutesNow, nowView, overlap, type Block, type NowView } from '../blockLogic';
+import { blockShare, blocksOf, choices, clean, doneLine, fmtMin, fmtTime, freeAt, LENGTHS, minLeft, minutesNow, nowView, overlap, type Block, type NowView } from '../blockLogic';
 import { fmtWeekday } from '../logic';
 import { TASK_MAX } from '../projectLogic';
 import { getState, useGrow } from '../store';
@@ -38,7 +38,7 @@ const Plus = ({ wide }: { wide?: boolean }) => <Pressable style={[k.plus, wide &
 /* ───────── One thing at a time, in letters as big as fits ───────── */
 const HOLD = 1200; // a finished one stays this long, all green, before the page moves on
 export default function Blocks({ height }: { height: number }) {
-  const { s, today } = useGrow(), now = useMinutes(), l = blocksOf(s, today);
+  const { s, today } = useGrow(), now = useMinutes(), l = clean(s, blocksOf(s, today));
   const wide = useWide(), { width } = useWindowDimensions(), ins = useSafeAreaInsets();
   const [held, setHeld] = useState<{ v: NowView; now: number } | null>(null), holdT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(holdT.current), []);
@@ -153,7 +153,7 @@ export function BlockSheet() {
   }
   const other = () => { setFrom(null); setTimeout(() => ref.current?.focus(), 50); };
   const step = (d: number) => setAt((v) => Math.max(0, Math.min(1425, d > 0 ? (Math.floor(v / 15) + 1) * 15 : (Math.ceil(v / 15) - 1) * 15)));
-  const clash = overlap(blocksOf(s, today), at, min, kept?.id || undefined);
+  const clash = overlap(clean(s, blocksOf(s, today)), at, min, kept?.id || undefined);
   const field = <TextInput ref={ref} value={t} onChangeText={(v) => { setT(oneLine(v)); setErr(''); }} {...WRAP} submitBehavior="submit" onSubmitEditing={once(save)} maxLength={TASK_MAX}
     placeholder="What will you do?" placeholderTextColor={C.placeholder} style={isNew && shown.length ? k.other : st.bigIn} accessibilityLabel="Task" />;
   return (
