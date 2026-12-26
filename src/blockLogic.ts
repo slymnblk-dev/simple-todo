@@ -31,7 +31,7 @@ export function upNext(l: Block[], now: number): Block | undefined {
   return order.flatMap(([p]) => inPart(l, p)).find((b) => !b.d);
 }
 export type Rest = { b: Block; label: string | null }; // label null: can be done any time from now, so it shows a circle
-export type NowView = { kind: 'empty' | 'done' | 'timed' | 'part' | 'free'; cur?: Block; next?: Block; rest: Rest[] };
+export type NowView = { kind: 'empty' | 'done' | 'timed' | 'part' | 'free'; cur?: Block; until?: number; next?: Block; rest: Rest[] };
 export function nowView(l: Block[], now: number): NowView {
   if (!l.length) return { kind: 'empty', rest: [] };
   const open = l.filter((b) => !b.d); if (!open.length) return { kind: 'done', rest: [] };
@@ -41,13 +41,15 @@ export function nowView(l: Block[], now: number): NowView {
   const key = (b: Block) => b.at ?? ENDS[b.part] - 0.5;
   const later = open.filter((b) => (b.at !== null ? b.at > now : ENDS[b.part] > ENDS[partAt(now)])).sort((a, b) => key(a) - key(b));
   const any = open.filter((b) => b !== show && !later.includes(b));
+  const next = timed.find((b) => b.at! > now);
   return {
-    kind: cur ? 'timed' : show ? 'part' : 'free', cur: show, next: timed.find((b) => b.at! > now),
+    kind: cur ? 'timed' : show ? 'part' : 'free', cur: show, next,
+    ...(cur ? { until: Math.min(endOf(cur), next?.at ?? DAY) } : {}), // the next one may start before this one is over
     rest: [...later.map((b) => ({ b, label: b.at === null ? partName(b.part) : fmtTime(b.at) })), ...any.map((b) => ({ b, label: null }))],
   };
 }
-export const minLeft = (b: Block, now: number) => Math.max(1, Math.ceil(endOf(b) - now));
-export const blockShare = (b: Block, now: number) => Math.max(0, Math.min(1, (now - b.at!) / Math.max(1, endOf(b) - b.at!)));
+export const minLeft = (until: number, now: number) => Math.max(1, Math.ceil(until - now));
+export const blockShare = (b: Block, until: number, now: number) => Math.max(0, Math.min(1, (now - b.at!) / Math.max(1, until - b.at!)));
 export function doneLine(l: Block[]) {
   const min = l.reduce((n, b) => n + (b.at === null ? 0 : endOf(b) - b.at), 0), h = Math.floor(min / 60), m = min % 60;
   return `${l.length} ${l.length === 1 ? 'task' : 'tasks'}` + (!min ? '' : !h ? `, ${m} minutes` : `, ${h} ${h === 1 ? 'hour' : 'hours'}${m ? ` ${m} min` : ''}`);

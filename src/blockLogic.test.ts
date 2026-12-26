@@ -13,13 +13,15 @@ const rest = (v: ReturnType<typeof nowView>) => v.rest.map((x) => [x.b.id, x.lab
 
 test('Now: the block you are in, what comes next, and what is left over', () => {
   const l = [B('eve', null, 30, { part: 'evening' }), B('b', 11.5 * H), B('a', 10 * H, 90), B('old', 8 * H), B('any', null)];
-  const v = nowView(l, 10 * H + 50); assert.equal(v.kind, 'timed'); assert.equal(v.cur!.id, 'a'); assert.equal(minLeft(v.cur!, 10 * H + 50), 40); assert.ok(Math.abs(blockShare(v.cur!, 650) - 5 / 9) < 1e-9);
+  const v = nowView(l, 10 * H + 50); assert.equal(v.kind, 'timed'); assert.equal(v.cur!.id, 'a'); assert.equal(minLeft(v.until!, 10 * H + 50), 40); assert.ok(Math.abs(blockShare(v.cur!, v.until!, 650) - 5 / 9) < 1e-9);
   assert.deepEqual(rest(v), [['b', '11:30'], ['eve', 'Evening'], ['old', null], ['any', null]]);
   assert.equal(nowView(l, 11.5 * H).cur!.id, 'b', 'at its time the next one takes over');
   const gap = nowView([B('a', 9 * H), B('c', 13.5 * H)], 13 * H); assert.equal(gap.kind, 'free'); assert.equal(gap.next!.id, 'c'); assert.deepEqual(rest(gap), [['c', '13:30'], ['a', null]]);
   const part = nowView([B('any', null)], 9 * H); assert.equal(part.kind, 'part'); assert.equal(part.cur!.id, 'any');
   assert.equal(nowView([], 5).kind, 'empty'); assert.equal(nowView([B('a', 0, 30, { d: true })], 5).kind, 'done');
   assert.equal(nowView([B('a', 600, 60), B('z', 630, 60)], 640).cur!.id, 'z', 'overlapping: the later one');
+  const cut = nowView([B('a', 1200, 45), B('z', 1215, 30)], 1202); assert.equal(cut.cur!.id, 'a'); assert.equal(cut.until, 1215, 'until the next one starts'); assert.equal(minLeft(cut.until!, 1202), 13);
+  assert.equal(nowView([B('a', 1200, 45), B('z', 1215, 30, { d: true })], 1202).until, 1245, 'one that is done doesn’t count');
   assert.equal(nowView([B('a', 600, 60, { d: true }), B('z', 700)], 640).kind, 'free', 'ticked early');
 });
 test('Parts of the day', () => {

@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputInstance } from 'react-native';
-import { blockShare, blocksOf, choices, doneLine, endOf, fmtMin, fmtTime, freeAt, inPart, LENGTHS, minLeft, minutesNow, nowView, overlap, partAt, partOf, PARTS, partName, upNext, type Block, type Part, type Rest } from '../blockLogic';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { blockShare, blocksOf, choices, doneLine, fmtMin, fmtTime, freeAt, inPart, LENGTHS, minLeft, minutesNow, nowView, overlap, partAt, partOf, PARTS, partName, upNext, type Block, type NowView, type Part, type Rest } from '../blockLogic';
 import { fmtWeekday } from '../logic';
 import { TASK_MAX } from '../projectLogic';
 import { getState, useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { addBlock, removeBlock, saveBlock, toggleBlock } from '../blocks';
 import { focusBlock } from '../projects';
-import { Ico, once, oneLine, Pick, Sheet, st, Switch, toast, useKept, WRAP } from '../ui';
+import { Check, Ico, once, oneLine, Pick, Sheet, st, Switch, toast, useKept, WRAP } from '../ui';
 import { FillName, FocusRow, HoverBtn, SwipeFocus } from './Projects';
 import { focusSize } from './ProjectOverlays';
 import { C, F, ICON } from '../theme';
@@ -39,57 +40,72 @@ export default function Blocks({ height }: { height: number }) {
 type Props = { l: Block[]; now: number; today: string; hint: boolean };
 const Plus = ({ wide }: { wide?: boolean }) => <Pressable style={[k.plus, wide && k.plusWide]} onPress={() => add()} accessibilityRole="button" accessibilityLabel="Add a block"><Ico d={ICON.plus} size={wide ? 26 : 24} /></Pressable>;
 
-/* ───────── Now: one thing, in letters as big as the screen ───────── */
+/* ───────── Now: one thing, in letters as big as fits ───────── */
+const HOLD = 1200; // a finished one stays this long, all green, before the page moves on
 function Now({ l, now, today, hint, height }: Props & { height: number }) {
-  const wide = useWide(), { width } = useWindowDimensions();
-  const v = nowView(l, now), b = v.cur, room = wide ? Math.min(width - 88, 1500) - 128 - 400 : width - 48;
-  const box = wide ? Math.max(260, height - 330) : height < 700 ? 230 : 300;
-  const head = b ? `Now · ${v.kind === 'timed' ? `until ${fmtTime(endOf(b))}` : partName(partOf(b)).toLowerCase()}` : v.next ? `Now · until ${fmtTime(v.next.at!)}` : v.kind === 'free' ? 'Now' : fmtWeekday(today);
+  const wide = useWide(), { width } = useWindowDimensions(), ins = useSafeAreaInsets();
+  const [held, setHeld] = useState<{ v: NowView; now: number } | null>(null), holdT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(holdT.current), []);
+  const done = !!held && !!l.find((x) => x.id === held.v.cur!.id)?.d; // not after Undo
+  const v = done ? held!.v : nowView(l, now), at = done ? held!.now : now;
+  const b = v.cur, timed = v.kind === 'timed', left = timed ? minLeft(v.until!, at) : 0;
+  const finish = () => {
+    if (done || !b) return;
+    setHeld({ v, now }); clearTimeout(holdT.current); holdT.current = setTimeout(() => setHeld(null), HOLD);
+    tick(b);
+  };
+  const head = b ? (timed ? `${fmtMin(left)} left · until ${fmtTime(v.until!)}` : `Any time this ${b.part}`) : v.next ? `Now · until ${fmtTime(v.next.at!)}` : v.kind === 'free' ? 'Now' : fmtWeekday(today);
   const text = stack(b ? b.t : v.kind === 'empty' ? 'What’s first?' : v.kind === 'done' ? 'All done' : 'Free time');
-  const share = b ? (v.kind === 'timed' ? blockShare(b, now) : 0) : v.kind === 'done' ? 1 : 0;
-  const name = <FillName text={text} share={share} size={focusSize(text, wide ? 148 : 82, room, box)} />;
-  const left = b ? (v.kind === 'timed' ? `${fmtMin(minLeft(b, now))} left` : `Any time this ${b.part}`)
-    : v.kind === 'done' ? doneLine(l) : v.next ? `${fmtMin(Math.max(1, Math.ceil(v.next.at! - now)))} until the next one` : `${v.rest.length} left for today`;
-  const say = <Text style={[k.left, wide && { fontSize: 20, lineHeight: 28 }]}>{left}</Text>;
-  const focus = (x: Block) => focusBlock(x.id, x === b && v.kind === 'timed' ? minLeft(x, now) : x.min);
+  const share = done || v.kind === 'done' ? 1 : timed ? blockShare(b!, v.until!, at) : 0;
+  // up to three words: as big as the screen. More: smaller, so it stays a name and not a wall of text
+  const room = wide ? Math.min(width - 88, 1500) - 128 - 400 : width - 48, short = !text.includes(' ');
+  const box = wide ? Math.min(short ? 9999 : 330, Math.max(260, height - 330)) : short ? (height < 700 ? 230 : 300) : 176;
+  const name = <FillName text={text} share={share} quick={done} size={focusSize(text, wide ? 148 : 82, room, box)} />;
+  const focus = (x: Block) => focusBlock(x.id, x === b && timed ? left : x.min);
   const main = b ? (
-    <SwipeFocus key={b.id} done={false} onFocus={() => focus(b)}>{(press, hover) => (
+    <SwipeFocus key={b.id} done={done} onFocus={() => focus(b)}>{(press, hover) => (
       <>
-        <Pressable style={[k.hero, { minHeight: box }, wide && k.heroWide]} onPress={press(() => edit(b))} accessibilityRole="button" accessibilityLabel={`Edit: ${b.t}`}
+        <Pressable style={k.hero} onPress={press(() => { if (!done) edit(b); })} accessibilityRole="button" accessibilityLabel={`Edit: ${b.t}`}
           accessibilityActions={[{ name: 'focus', label: 'Focus' }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'focus') focus(b); }}>{name}</Pressable>
         <View style={k.under}>
-          <Pressable style={k.tick} onPress={press(() => tick(b))} accessibilityRole="checkbox" accessibilityState={{ checked: false }} accessibilityLabel={`Mark done: ${b.t}`}><View style={[k.ring, wide && k.ringWide]} />{say}</Pressable>
-          {wide ? <HoverBtn shown={hover} label="Focus" name={`Focus on ${b.t}`} onPress={() => focus(b)} color={C.green} /> : null}
+          <Pressable style={({ pressed }) => [k.finish, done && k.finished, pressed && !done && { backgroundColor: C.sheet }]} onPress={press(finish)} accessibilityRole="button" accessibilityLabel={done ? `Done: ${b.t}` : `Mark done: ${b.t}`}>
+            {done ? <Check size={18} /> : null}<Text style={[k.finishT, done && { color: C.on }]}>{done ? 'Done' : 'Mark as done'}</Text>
+          </Pressable>
+          {wide && !done ? <HoverBtn shown={hover} label="Focus" name={`Focus on ${b.t}`} onPress={() => focus(b)} color={C.green} /> : null}
         </View>
       </>
     )}</SwipeFocus>
   ) : (
     <>
-      <View style={[k.hero, { minHeight: box }, wide && k.heroWide]}>{name}</View>
-      {v.kind === 'empty' ? <View style={{ flexDirection: 'row', maxWidth: wide ? 260 : undefined }}><Pressable style={st.main} onPress={() => add()} accessibilityRole="button"><Text style={st.mainT}>Add a block</Text></Pressable></View> : <View style={k.under}>{say}</View>}
+      <View style={k.hero}>{name}</View>
+      {v.kind === 'empty' ? <View style={[k.under, { maxWidth: wide ? 260 : undefined }]}><Pressable style={st.main} onPress={() => add()} accessibilityRole="button"><Text style={st.mainT}>Add a block</Text></Pressable></View>
+        : <View style={k.under}><Text style={[k.left, wide && { fontSize: 20, lineHeight: 28 }]}>{v.kind === 'done' ? doneLine(l) : v.next ? `${fmtMin(Math.max(1, Math.ceil(v.next.at! - now)))} until the next one` : `${v.rest.length} left for today`}</Text></View>}
     </>
   );
   const rest = v.kind === 'done'
     ? PARTS.flatMap(([p]) => inPart(l, p)).map((x) => <FocusRow key={x.id} small t={x.t} done next={false} onToggle={() => toggleBlock(x.id)} onEdit={() => edit(x)} onFocus={() => {}} />)
-    : v.rest.map((x) => <RestRow key={x.b.id} x={x} onFocus={() => focus(x.b)} />);
+    : v.rest.map((x, i) => <RestRow key={x.b.id} x={x} first={!i} onFocus={() => focus(x.b)} />);
   if (wide) return (
     <View style={k.wide}>
-      <View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}><Text style={[k.sub, k.subWide, { marginBottom: 22 }]}>{head}</Text>{main}</View>
+      <View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}><Text style={[k.sub, k.subWide]}>{head}</Text>{main}</View>
       {rest.length ? <View style={{ width: 360, justifyContent: 'center' }}>{rest}</View> : null}
       <Plus wide />
     </View>
   );
+  // phone: what's now at the top, what's next at the bottom, near the thumb
   return (
-    <View>
+    <View style={{ minHeight: height - ins.top - ins.bottom - 134 }}>
       <View style={k.top}><Text style={k.sub}>{head}</Text><Plus /></View>
       {main}
-      <View style={{ marginTop: 16 }}>{rest}</View>
-      {hint && l.some((x) => !x.d) ? <Text style={k.hint}>Swipe a task right to focus</Text> : null}
+      <View style={[{ marginTop: 28 }, v.kind !== 'done' && { marginTop: 'auto', paddingTop: 32 }]}>
+        {rest}
+        {hint && l.some((x) => !x.d) ? <Text style={k.hint}>Swipe a task right to focus</Text> : null}
+      </View>
     </View>
   );
 }
 // What comes later has its time in front; what can be done whenever has a circle
-function RestRow({ x: { b, label }, onFocus }: { x: Rest; onFocus: () => void }) {
+function RestRow({ x: { b, label }, first, onFocus }: { x: Rest; first: boolean; onFocus: () => void }) {
   const wide = useWide();
   return (
     <SwipeFocus done={false} onFocus={onFocus}>{(press, hover) => (
@@ -99,7 +115,7 @@ function RestRow({ x: { b, label }, onFocus }: { x: Rest; onFocus: () => void })
           : <Text style={[k.col, k.at, wide && [k.colWide, { fontSize: 18 }]]} maxFontSizeMultiplier={1.1} numberOfLines={1}>{label}</Text>}
         <Pressable style={k.name} onPress={press(() => edit(b))} accessibilityRole="button" accessibilityLabel={`Edit: ${b.t}`} accessibilityHint={label || undefined}
           accessibilityActions={[{ name: 'focus', label: 'Focus' }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'focus') onFocus(); }}>
-          <Text style={[k.nameT, wide && { fontSize: 19, lineHeight: 25 }]}>{b.t}</Text>
+          <Text style={[k.nameT, first && k.nameNext, wide && { fontSize: 19, lineHeight: 25 }]}>{b.t}</Text>
         </Pressable>
         {wide ? <HoverBtn shown={hover} label="Focus" name={`Focus on ${b.t}`} onPress={onFocus} color={C.green} /> : null}
       </View>
@@ -229,21 +245,21 @@ const k = StyleSheet.create({
   plus: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   plusWide: { position: 'absolute', right: -50, top: -12, width: 48, height: 48 },
   wide: { flex: 1, flexDirection: 'row', gap: 40 },
-  hero: { justifyContent: 'center' },
-  heroWide: { minHeight: 0, marginBottom: 22 },
-  under: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
-  tick: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 48, paddingRight: 16 },
-  ring: { width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderColor: C.amber },
-  ringWide: { width: 48, height: 48, borderRadius: 24 },
+  hero: { marginTop: 22 },
+  under: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52, marginTop: 30 },
+  finish: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minWidth: 172, minHeight: 52, paddingHorizontal: 22, borderRadius: 16, borderWidth: 1.5, borderColor: C.faint },
+  finished: { backgroundColor: C.green, borderColor: C.green },
+  finishT: { fontFamily: F.semi, fontSize: 16, color: C.ink },
   left: { fontFamily: F.medium, fontSize: 17, lineHeight: 24, color: C.ink },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 50 },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 46 },
   col: { width: 70 },
   colWide: { width: 88 },
   colTick: { height: 44, justifyContent: 'center' },
-  at: { fontFamily: F.body, fontSize: 16, color: C.mut },
+  at: { fontFamily: F.body, fontSize: 16, color: C.mut, fontVariant: ['tabular-nums'] },
   small: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: C.faint },
   name: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center', paddingVertical: 6 },
-  nameT: { fontFamily: F.body, fontSize: 17, lineHeight: 23, color: C.ink },
+  nameT: { fontFamily: F.body, fontSize: 17, lineHeight: 23, color: C.soft },
+  nameNext: { fontFamily: F.medium, color: C.ink },
   hint: { marginTop: 14, fontFamily: F.body, fontSize: 13, color: C.mut },
   title: { fontFamily: F.display, fontSize: 27, lineHeight: 34, letterSpacing: -0.8, color: C.ink },
   choice: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 44, paddingVertical: 4 },

@@ -11,14 +11,14 @@ import { C, F, ICON } from '../theme';
 import { END, RAIL, SIDE, useHover, useWide, WEB } from '../wide';
 
 /* A name whose letters turn green one after another. share = null: plain. */
-export function FillName({ text, share, size, lines, start }: { text: string; share: number | null; size: number; lines?: number; start?: number }) {
+export function FillName({ text, share, size, lines, start, quick }: { quick?: boolean; text: string; share: number | null; size: number; lines?: number; start?: number }) {
   const goal = share === null ? 0 : filledLetters(share, countLetters(text));
   const [n, setN] = useState(start ?? goal);
   const lastText = useRef(text);
   useEffect(() => {
     if (lastText.current !== text) { lastText.current = text; setN(goal); return; } // another name: no replay
     if (n === goal) return;
-    const t = setTimeout(() => setN(n + Math.sign(goal - n)), 35);
+    const t = setTimeout(() => setN(quick ? Math.min(goal, n + Math.ceil(countLetters(text) / 18)) : n + Math.sign(goal - n)), 35); // quick: any name within 0.7 s
     return () => clearTimeout(t);
   }, [n, goal, text]);
   const [head, rest] = cutAfter(text, n);
