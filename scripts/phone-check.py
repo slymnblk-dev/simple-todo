@@ -153,10 +153,10 @@ def moves():
     tap('Projects'); see('1 of 1 · done for today', 'ticked in its project too'); see('First'); shot('a9-project')
 
 def blocks():
-    """Time blocks: the clock view, the three parts of the day, Focus, and the message when one starts."""
+    """Time blocks: what's on now, Focus, and the message when one starts."""
     d = sh('date +%m%d').strip(); sh(f'date {d}1000'); time.sleep(1)
     tap('Today'); field(0); time.sleep(1.5); write('Write the lesson'); key('KEYCODE_BACK')
-    profile(); tap('Settings'); tap('Time blocks tab', wait=1.5); see('Parts of the day'); tap('Tell me when one starts', last=True, wait=1.5)
+    profile(); tap('Settings'); tap('Time blocks tab', wait=1.5); see('Tell me when one starts'); tap('Tell me when one starts', last=True, wait=1.5)
     if find('Allow'): tap('Allow', wait=1.5)
     shot('b0-settings'); tap('Time blocks', last=True, wait=1.5); see('Add a block'); shot('b1-empty')
     tap('Add a block', last=True, wait=1.5); see('10:00'); see('First'); shot('b2-new'); tap('Add', wait=1.5); see('until 10:30', part=True); see('Mark as done'); see('Mark done: Write the lesson'); shot('b3-now')
@@ -169,9 +169,7 @@ def blocks():
     ok('Starts now' in sh('dumpsys notification --noredact'), 'the message when one starts')
     tap('Mark done: Write the lesson', wait=1.5); tap('Today'); see('Mark not done: Write the lesson', 'ticked on Today too')
     tap('Time blocks'); tap('Edit: Book the dentist', wait=1.5); field(-1); typing('b9-edit', ['Save', 'Delete']); key('KEYCODE_BACK'); tap('15 minutes later'); see('10:45'); tap('Save', wait=1.5); see('Now · until 10:45', 'free until then'); shot('b10-free')
-    profile(); tap('Settings'); tap('Parts of the day'); tap('Time blocks', last=True, wait=1.5); see('1 of 2 done', part=True); shot('b11-parts')
-    tap('Evening, 0 of 0 done. Add a task', wait=1.5); time.sleep(1); write('Walk'); shot('b12-parts-add'); tap('Add', wait=1.5); see('Mark done: Walk'); tap('Mark done: Walk'); tap('Mark done: Book the dentist', wait=1.5); see('3 of 3 done', part=True)
-    profile(); tap('Settings'); tap('Now'); tap('Time blocks', last=True, wait=1.5); see('3 tasks', part=True); shot('b13-done'); start(); tap('Time blocks'); see('3 tasks', 'kept after a restart', part=True)
+    tap('Mark done: Book the dentist') if find('Mark done: Book the dentist') else (tap('Edit: Book the dentist', wait=1.5), tap('Done', last=True), tap('Save', wait=2)); see('2 tasks', part=True); shot('b13-done'); start(); tap('Time blocks'); see('2 tasks', 'kept after a restart', part=True)
 
 def win():
     tap('Today')

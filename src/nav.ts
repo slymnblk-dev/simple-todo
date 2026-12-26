@@ -1,7 +1,6 @@
 // Which tab is showing and which overlays are open. Kept apart from the saved data.
 import { useSyncExternalStore } from 'react';
 import type { PList } from './projectLogic';
-import type { Part } from './blockLogic';
 
 export type Tab = 'today' | 'blocks' | 'projects' | 'habits' | 'garden' | 'profile';
 export type Nav = {
@@ -16,7 +15,7 @@ export type Nav = {
   plist: PList;              // Projects: which list is showing
   task: { id: string | null; slot?: number } | null; // task window: null id = new; slot = opened from Today's three
   project: { id: string | null } | null; // project sheet, null id = new
-  block: { id: string | null; part?: Part } | null; // time block window: null id = new
+  block: { id: string | null } | null; // time block window: null id = new
   photo: boolean;            // window to change your photo
   ask: 'out' | 'delete' | null; // account: the question on screen
   bonusFocus: number;        // bumps to focus the first empty bonus row

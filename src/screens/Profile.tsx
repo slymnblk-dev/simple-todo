@@ -9,7 +9,7 @@ import { getState, getToday, update, useGrow } from '../store';
 import { pickPhoto, usePicked } from '../photo';
 import { goTab, setNav, useNav } from '../nav';
 import { mayNotify, syncReminders } from '../reminders';
-import { Ico, Line, once, oneLine, Pick, Sheet, st, Switch, toast, useDraft, WRAP } from '../ui';
+import { Ico, Line, once, oneLine, Sheet, st, Switch, toast, useDraft, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
 import { useWide, WEB } from '../wide';
 import { useSync } from '../sync';
@@ -174,7 +174,6 @@ function Settings() {
         {row('Time blocks', <Switch on={st.blocks} onPress={() => flip('blocks')} label="Time blocks tab" />)}
         {st.blocks ? (
           <>
-            <View style={p.setSub}><Text style={p.setSubT}>View</Text><Pick value={st.blockView} onChange={(v) => update((x) => { x.settings.blockView = v; })} options={[['now', 'Now'], ['parts', 'Parts of the day']]} size={16} gap={20} /></View>
             {WEB ? null : <View style={p.setSub}><Text style={[p.setSubT, { flex: 1 }]}>Tell me when one starts</Text><Switch on={st.blockAlert} onPress={flipAlert} label="Tell me when one starts" /></View>}
           </>
         ) : null}

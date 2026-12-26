@@ -29,7 +29,7 @@ const full = (): State => readState({
   name: 'Me', settings: { projects: true, backlog: true, morning: true }, ui: { swiped: true },
   habits: { items: [{ id: 'h', name: 'Read', freq: { type: 'days', n: 3, days: [0, 2] }, target: 2, createdAt: '2026-12-01', log: { '2026-12-02': 2, '2026-12-03': 1 } }] },
   backlog: [{ id: 'b', t: 'Call' }, { id: 'c', t: 'Photos' }], projects: { cur: 'p', items: [{ id: 'p', name: 'Site', tasks: [{ id: 't', t: 'Intro', list: 'later', min: 45 }, { id: 'u', t: 'Logo', list: 'today', min: 15, doneOn: T }] }] },
-  blocks: [{ id: 'B', day: T, t: 'Call', d: false, at: 600, min: 45, part: 'morning', from: 'b' }, { id: 'C', day: T, t: 'Walk', d: true, at: null, min: 30, part: 'evening', from: '#1' }, { id: 'D', day: T, t: 'Lunch', d: false, at: 720, min: 60, part: 'afternoon' }],
+  blocks: [{ id: 'B', day: T, t: 'Call', d: false, at: 600, min: 45, from: 'b' }, { id: 'C', day: T, t: 'Walk', d: true, at: 1080, min: 30, from: '#1' }, { id: 'D', day: T, t: 'Lunch', d: false, at: 720, min: 60 }],
 }, T)!;
 
 test('Cut into records and put together again: nothing changes, nothing more to send', () => {
@@ -117,6 +117,11 @@ test('Your photo: comes along, can be taken away, and survives a version that di
   for (const bad of ['"><script>', 'A'.repeat(PHOTO_MAX + 1), 5, null, {}]) assert.equal(readState({ days: {}, photo: bad }, T)!.photo, undefined);
   merge(a.recs, 'me', { photo: '9000|{"a":1}' }); assert.equal(build(a.recs, a.s, T).photo, undefined);
 });
+test('A block without a time, from an older version, gets one and the same everywhere', () => {
+  const v = new Server(), a = new Dev(v), b = new Dev(v); a.do(1000, (s) => { s.name = 'A'; }); a.sync();
+  v.docs.b_o = Object.fromEntries(Object.entries({ day: T, t: 'Old', d: false, at: null, min: 30, part: 'afternoon', from: null, ord: 5, x: 0 }).map(([k, x]) => [k, '900|' + JSON.stringify(x)]));
+  a.sync(); b.sync(); a.sync(); assert.equal(a.s.blocks[0].at, 780); same(a.s, b.s); assert.equal(unsent(a.recs), false); assert.equal(unsent(b.recs), false);
+});
 test('Broken pieces from the internet never stop the app', () => {
   const recs: Recs = {}; track(full(), recs, T, 1);
   merge(recs, 'd_' + T, { 0: '5|{oops', 1: 5, 2: 'x|1', b: '9|7' } as any); merge(recs, 't_b', { t: '9|null' }); merge(recs, 'h_h', { freq: '9|"no"', name: '9|3' }); merge(recs, 'zzz', { a: '1|1' }); merge(recs, 't_%E0%A4', { t: '1|"x"' });
@@ -145,7 +150,7 @@ test('Random use on three devices, offline and online, wrong clocks and new days
         else if (op === 10) { const h = s.habits.items[0]; if (h) { if (rnd(2)) h.log[k] = 1 + rnd(2); else delete h.log[k]; } }
         else if (op === 11) { if (rnd(3)) s.projects.items.push({ id: 'n' + id++, name: 'P' + id, tasks: [] }); else s.projects.items.splice(rnd(4), 1); }
         else if (op === 12) { if (rnd(4)) s.habits.items.push({ id: 'n' + id++, name: 'H' + id, freq: { type: 'daily', n: 3, days: [] }, target: 1, createdAt: k, log: {} }); else s.habits.items.splice(rnd(3), 1); }
-        else if (op === 14) { const c = choices(s, k), x = c[rnd(c.length + 1)], at = rnd(3) ? rnd(96) * 15 : null; s.blocks.push({ id: 'n' + id++, day: k, t: x?.t || 'block' + id, d: false, at, min: 30, part: 'morning', ...(x ? { from: x.from } : {}) }); }
+        else if (op === 14) { const c = choices(s, k), x = c[rnd(c.length + 1)], at = rnd(96) * 15; s.blocks.push({ id: 'n' + id++, day: k, t: x?.t || 'block' + id, d: false, at, min: 30, ...(x ? { from: x.from } : {}) }); }
         else if (op === 15) { const b = s.blocks[rnd(s.blocks.length || 1)]; if (b) { if (rnd(3)) tickBlock(s, k, b.id, !b.d); else if (rnd(2)) s.blocks = s.blocks.filter((y) => y !== b); else b.at = rnd(96) * 15; } }
         else if (op === 16) { s.days[k] ||= blankDay(); const n = rnd(3); if (rnd(2)) { if (!s.days[k].items[n].from) { s.days[k].items[n].t = 'again' + i; } } else { s.days[k].items[n] = { t: '', d: false }; leaveSlot(s, k, n); } }
         else if (op === 17) s.photo = rnd(3) ? 'AAA' + (i % 10) : '';

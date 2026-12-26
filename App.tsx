@@ -122,7 +122,7 @@ function Main() {
   useEffect(() => { if (left) update((x) => { x.projects.focus = null; }); }, [left]);
   useEffect(() => { if (!focusing) setFocusAlert(null); }, [focusing]);
   // phone: "Tell me when one starts"
-  const alerts = JSON.stringify(s.settings.blocks && s.settings.blockAlert ? s.blocks.filter((b) => !b.d && b.at !== null) : []);
+  const alerts = JSON.stringify(s.settings.blocks && s.settings.blockAlert ? s.blocks.filter((b) => !b.d) : []);
   useEffect(() => { setBlockAlerts(JSON.parse(alerts)); }, [alerts]);
 
   const tabs = (['today', 'blocks', 'projects', 'habits', 'garden', 'profile'] as Tab[]).filter((t) => (t === 'today' ? true : t === 'profile' ? wide : s.settings[t])); // on the phone, Profile opens from Today's corner

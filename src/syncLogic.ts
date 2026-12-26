@@ -12,7 +12,7 @@ export type Recs = Record<string, Rec>;
 type Flat = Record<string, Record<string, any>>;
 
 // Reminders, the open project and a running Focus belong to the device, so they are not in here
-const TABS = ['backlog', 'habits', 'garden', 'projects', 'week', 'blocks', 'blockView'] as const;
+const TABS = ['backlog', 'habits', 'garden', 'projects', 'week', 'blocks'] as const;
 const val = (r: Rec | undefined, f: string): any => { try { return r?.[f] ? JSON.parse(r[f][1]) : undefined; } catch (e) { return undefined; } };
 const gone = (r?: Rec) => val(r, 'x') === 1;
 const idOf = (doc: string) => { try { return decodeURIComponent(doc.slice(2)); } catch (e) { return doc.slice(2); } };
@@ -44,7 +44,7 @@ export function flatten(s: State, recs: Recs, now: number): Flat {
   tasks(BACKLOG, s.backlog);
   s.projects.items.forEach((p) => tasks(p.id, p.tasks));
   const po = order('p', s.projects.items.map((p) => p.id)), ho = order('h', s.habits.items.map((h) => h.id)), bo = order('b', s.blocks.map((b) => b.id));
-  s.blocks.forEach((b, i) => { out[docOf('b', b.id)] = { day: b.day, t: b.t, d: b.d, at: b.at, min: b.min, part: b.part, from: b.from ?? null, ord: bo[i], x: 0 }; });
+  s.blocks.forEach((b, i) => { out[docOf('b', b.id)] = { day: b.day, t: b.t, d: b.d, at: b.at, min: b.min, from: b.from ?? null, ord: bo[i], x: 0 }; });
   s.projects.items.forEach((p, i) => { out[docOf('p', p.id)] = { name: p.name, ord: po[i], x: 0 }; });
   s.habits.items.forEach((h, i) => {
     const f: Record<string, any> = (out[docOf('h', h.id)] = { name: h.name, freq: { type: h.freq.type, n: h.freq.n, days: h.freq.days }, target: h.target, createdAt: h.createdAt, ord: ho[i], x: 0 });
@@ -112,7 +112,7 @@ export function build(recs: Recs, mine: State, today: string): State {
     for (const k in r) if (/^l\d/.test(k)) { const n = val(r, k); if (n > 0) log[k.slice(1)] = n; }
     v.habits.items.push({ id, name: val(r, 'name'), freq: val(r, 'freq'), target: val(r, 'target'), createdAt: val(r, 'createdAt'), log });
   }
-  for (const { id, r } of of('b')) v.blocks.push({ id, day: val(r, 'day'), t: val(r, 't'), d: val(r, 'd'), at: val(r, 'at'), min: val(r, 'min'), part: val(r, 'part'), from: val(r, 'from') });
+  for (const { id, r } of of('b')) v.blocks.push({ id, day: val(r, 'day'), t: val(r, 't'), d: val(r, 'd'), at: val(r, 'at'), min: val(r, 'min'), part: val(r, 'part'), /* before 2.9 */ from: val(r, 'from') });
   const me = recs.me;
   v.name = val(me, 'name') ?? mine.name; v.photo = val(me, 'photo') ?? mine.photo;
   v.settings = { ...DEFAULT_SETTINGS, ...mine.settings };
@@ -177,7 +177,7 @@ export function combine(mine: State, recs: Recs, today: string, phone: boolean, 
     return id ? { ...rest, from: id } : rest;
   };
   s.blocks = s.blocks.map(find);
-  for (const b of mine.blocks.map(find)) if (!dead('b', b.id) && !s.blocks.some((x) => x.id === b.id || (x.day === b.day && x.at === b.at && x.part === b.part && same(x.t, b.t)))) s.blocks.push(b);
+  for (const b of mine.blocks.map(find)) if (!dead('b', b.id) && !s.blocks.some((x) => x.id === b.id || (x.day === b.day && x.at === b.at && same(x.t, b.t)))) s.blocks.push(b);
   if (mine.projects.focus?.pid === BLOCK) s.projects.focus = mine.projects.focus;
   s.days[today] = { items: keep };
   for (const k of TABS) (s.settings as any)[k] = s.settings[k] || mine.settings[k];

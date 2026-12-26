@@ -66,7 +66,7 @@ export function setBlockAlerts(l: Block[]) {
     if (!l.length || !(await Notifications.getPermissionsAsync()).granted) return;
     await Notifications.setNotificationChannelAsync('blocks', { name: 'Time blocks', importance: Notifications.AndroidImportance.HIGH });
     for (const b of l) {
-      const [y, m, d] = b.day.split('-').map(Number), date = new Date(y, m - 1, d, 0, b.at!).getTime();
+      const [y, m, d] = b.day.split('-').map(Number), date = new Date(y, m - 1, d, 0, b.at).getTime();
       if (date <= Date.now()) continue;
       await Notifications.scheduleNotificationAsync({
         identifier: BLOCKS + b.id, content: { title: b.t, body: `Starts now · until ${fmtTime(endOf(b))}`, sound: true },

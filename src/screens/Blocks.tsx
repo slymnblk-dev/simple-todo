@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { blockShare, blocksOf, choices, doneLine, fmtMin, fmtTime, freeAt, inPart, LENGTHS, minLeft, minutesNow, nowView, overlap, partAt, partOf, PARTS, partName, upNext, type Block, type NowView, type Part, type Rest } from '../blockLogic';
+import { blockShare, blocksOf, choices, doneLine, fmtMin, fmtTime, freeAt, LENGTHS, minLeft, minutesNow, nowView, overlap, type Block, type NowView } from '../blockLogic';
 import { fmtWeekday } from '../logic';
 import { TASK_MAX } from '../projectLogic';
 import { getState, useGrow } from '../store';
@@ -14,9 +14,9 @@ import { focusSize } from './ProjectOverlays';
 import { C, F, ICON } from '../theme';
 import { useWide } from '../wide';
 
-const add = (part?: Part) => setNav({ block: { id: null, part } });
+const add = () => setNav({ block: { id: null } });
 const edit = (b: Block) => setNav({ block: { id: b.id } });
-// In Now a finished one leaves the screen, so a slip can be undone
+// A finished one leaves the screen, so a slip can be undone
 function tick(b: Block) {
   toggleBlock(b.id);
   if (getState().blocks.find((x) => x.id === b.id)?.d) toast('Ticked off', () => { if (getState().blocks.find((x) => x.id === b.id)?.d) toggleBlock(b.id); });
@@ -33,35 +33,31 @@ function useMinutes() {
   return now;
 }
 
+const Plus = ({ wide }: { wide?: boolean }) => <Pressable style={[k.plus, wide && k.plusWide]} onPress={add} accessibilityRole="button" accessibilityLabel="Add a block"><Ico d={ICON.plus} size={wide ? 26 : 24} /></Pressable>;
+
+/* ───────── One thing at a time, in letters as big as fits ───────── */
+const HOLD = 1200; // a finished one stays this long, all green, before the page moves on
 export default function Blocks({ height }: { height: number }) {
   const { s, today } = useGrow(), now = useMinutes(), l = blocksOf(s, today);
-  return s.settings.blockView === 'parts' ? <Parts l={l} now={now} today={today} hint={!s.ui.swiped} /> : <Now l={l} now={now} today={today} hint={!s.ui.swiped} height={height} />;
-}
-type Props = { l: Block[]; now: number; today: string; hint: boolean };
-const Plus = ({ wide }: { wide?: boolean }) => <Pressable style={[k.plus, wide && k.plusWide]} onPress={() => add()} accessibilityRole="button" accessibilityLabel="Add a block"><Ico d={ICON.plus} size={wide ? 26 : 24} /></Pressable>;
-
-/* ───────── Now: one thing, in letters as big as fits ───────── */
-const HOLD = 1200; // a finished one stays this long, all green, before the page moves on
-function Now({ l, now, today, hint, height }: Props & { height: number }) {
   const wide = useWide(), { width } = useWindowDimensions(), ins = useSafeAreaInsets();
   const [held, setHeld] = useState<{ v: NowView; now: number } | null>(null), holdT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(holdT.current), []);
   const done = !!held && !!l.find((x) => x.id === held.v.cur!.id)?.d; // not after Undo
   const v = done ? held!.v : nowView(l, now), at = done ? held!.now : now;
-  const b = v.cur, timed = v.kind === 'timed', left = timed ? minLeft(v.until!, at) : 0;
+  const b = v.cur, left = b ? minLeft(v.until!, at) : 0;
   const finish = () => {
     if (done || !b) return;
     setHeld({ v, now }); clearTimeout(holdT.current); holdT.current = setTimeout(() => setHeld(null), HOLD);
     tick(b);
   };
-  const head = b ? (timed ? `${fmtMin(left)} left · until ${fmtTime(v.until!)}` : `Any time this ${b.part}`) : v.next ? `Now · until ${fmtTime(v.next.at!)}` : v.kind === 'free' ? 'Now' : fmtWeekday(today);
+  const head = b ? `${fmtMin(left)} left · until ${fmtTime(v.until!)}` : v.next ? `Now · until ${fmtTime(v.next.at)}` : v.kind === 'free' ? 'Now' : fmtWeekday(today);
   const text = stack(b ? b.t : v.kind === 'empty' ? 'What’s first?' : v.kind === 'done' ? 'All done' : 'Free time');
-  const share = done || v.kind === 'done' ? 1 : timed ? blockShare(b!, v.until!, at) : 0;
+  const share = done || v.kind === 'done' ? 1 : b ? blockShare(b, v.until!, at) : 0;
   // up to three words: as big as the screen. More: smaller, so it stays a name and not a wall of text
   const room = wide ? Math.min(width - 88, 1500) - 128 - 400 : width - 48, short = !text.includes(' ');
   const box = wide ? Math.min(short ? 9999 : 330, Math.max(260, height - 330)) : short ? (height < 700 ? 230 : 300) : 176;
   const name = <FillName text={text} share={share} quick={done} size={focusSize(text, wide ? 148 : 82, room, box)} />;
-  const focus = (x: Block) => focusBlock(x.id, x === b && timed ? left : x.min);
+  const focus = (x: Block) => focusBlock(x.id, x === b ? left : x.min);
   const main = b ? (
     <SwipeFocus key={b.id} done={done} onFocus={() => focus(b)}>{(press, hover) => (
       <>
@@ -78,13 +74,13 @@ function Now({ l, now, today, hint, height }: Props & { height: number }) {
   ) : (
     <>
       <View style={k.hero}>{name}</View>
-      {v.kind === 'empty' ? <View style={[k.under, { maxWidth: wide ? 260 : undefined }]}><Pressable style={st.main} onPress={() => add()} accessibilityRole="button"><Text style={st.mainT}>Add a block</Text></Pressable></View>
-        : <View style={k.under}><Text style={[k.left, wide && { fontSize: 20, lineHeight: 28 }]}>{v.kind === 'done' ? doneLine(l) : v.next ? `${fmtMin(Math.max(1, Math.ceil(v.next.at! - now)))} until the next one` : `${v.rest.length} left for today`}</Text></View>}
+      {v.kind === 'empty' ? <View style={[k.under, { maxWidth: wide ? 260 : undefined }]}><Pressable style={st.main} onPress={add} accessibilityRole="button"><Text style={st.mainT}>Add a block</Text></Pressable></View>
+        : <View style={k.under}><Text style={[k.left, wide && { fontSize: 20, lineHeight: 28 }]}>{v.kind === 'done' ? doneLine(l) : v.next ? `${fmtMin(Math.max(1, Math.ceil(v.next.at - now)))} until the next one` : `${v.missed.length} left for today`}</Text></View>}
     </>
   );
   const rest = v.kind === 'done'
-    ? PARTS.flatMap(([p]) => inPart(l, p)).map((x) => <FocusRow key={x.id} small t={x.t} done next={false} onToggle={() => toggleBlock(x.id)} onEdit={() => edit(x)} onFocus={() => {}} />)
-    : v.rest.map((x, i) => <RestRow key={x.b.id} x={x} first={!i} onFocus={() => focus(x.b)} />);
+    ? [...l].sort((x, y) => x.at - y.at).map((x) => <FocusRow key={x.id} small t={x.t} done next={false} onToggle={() => toggleBlock(x.id)} onEdit={() => edit(x)} onFocus={() => {}} />)
+    : [...v.later, ...v.missed].map((x, i) => <RestRow key={x.id} b={x} missed={v.missed.includes(x)} first={!i} onFocus={() => focus(x)} />);
   if (wide) return (
     <View style={k.wide}>
       <View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}><Text style={[k.sub, k.subWide]}>{head}</Text>{main}</View>
@@ -99,24 +95,24 @@ function Now({ l, now, today, hint, height }: Props & { height: number }) {
       {main}
       <View style={[{ marginTop: 28 }, v.kind !== 'done' && { marginTop: 'auto', paddingTop: 32 }]}>
         {rest}
-        {hint && l.some((x) => !x.d) ? <Text style={k.hint}>Swipe a task right to focus</Text> : null}
+        {!s.ui.swiped && l.some((x) => !x.d) ? <Text style={k.hint}>Swipe a task right to focus</Text> : null}
       </View>
     </View>
   );
 }
-// What comes later has its time in front; what can be done whenever has a circle
-function RestRow({ x: { b, label, was }, first, onFocus }: { x: Rest; first: boolean; onFocus: () => void }) {
+// What comes later has its time in front; what was missed has a circle, and its time below
+function RestRow({ b, missed, first, onFocus }: { b: Block; missed: boolean; first: boolean; onFocus: () => void }) {
   const wide = useWide();
   return (
     <SwipeFocus done={false} onFocus={onFocus}>{(press, hover) => (
       <View style={[k.row, wide && { minHeight: 68 }]}>
-        {label === null
+        {missed
           ? <Pressable style={[k.col, wide && k.colWide, k.colTick]} onPress={press(() => tick(b))} accessibilityRole="checkbox" accessibilityState={{ checked: false }} accessibilityLabel={`Mark done: ${b.t}`}><View style={k.small} /></Pressable>
-          : <Text style={[k.col, k.at, wide && [k.colWide, { fontSize: 18 }]]} maxFontSizeMultiplier={1.1} numberOfLines={1}>{label}</Text>}
-        <Pressable style={k.name} onPress={press(() => edit(b))} accessibilityRole="button" accessibilityLabel={`Edit: ${b.t}`} accessibilityHint={label || (was && `Planned for ${was}`) || undefined}
+          : <Text style={[k.col, k.at, wide && [k.colWide, { fontSize: 18 }]]} maxFontSizeMultiplier={1.1} numberOfLines={1}>{fmtTime(b.at)}</Text>}
+        <Pressable style={k.name} onPress={press(() => edit(b))} accessibilityRole="button" accessibilityLabel={`Edit: ${b.t}`} accessibilityHint={missed ? `Planned for ${fmtTime(b.at)}` : fmtTime(b.at)}
           accessibilityActions={[{ name: 'focus', label: 'Focus' }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'focus') onFocus(); }}>
           <Text style={[k.nameT, first && k.nameNext, wide && { fontSize: 19, lineHeight: 25 }]}>{b.t}</Text>
-          {was ? <Text style={k.was}>Planned for {was}</Text> : null}
+          {missed ? <Text style={k.was}>{`Planned for ${fmtTime(b.at)}`}</Text> : null}
         </Pressable>
         {wide ? <HoverBtn shown={hover} label="Focus" name={`Focus on ${b.t}`} onPress={onFocus} color={C.green} /> : null}
       </View>
@@ -124,40 +120,15 @@ function RestRow({ x: { b, label, was }, first, onFocus }: { x: Rest; first: boo
   );
 }
 
-/* ───────── Parts of the day: morning, afternoon, evening ───────── */
-function Parts({ l, now, today, hint }: Props) {
-  const wide = useWide(), { width } = useWindowDimensions(), next = upNext(l, now), done = l.filter((b) => b.d).length;
-  const size = wide ? Math.min(68, Math.floor(((Math.min(width - 88, 1500) - 128 - 80) / 3) * 0.2)) : Math.min(68, Math.floor((width - 48) * 0.198));
-  const head = fmtWeekday(today) + (l.length ? ` · ${done} of ${l.length} done` : '');
-  const parts = PARTS.map(([p, label]) => {
-    const has = inPart(l, p), n = has.filter((b) => b.d).length;
-    return (
-      <View key={p} style={wide ? { flex: 1, minWidth: 0 } : { marginBottom: 32 }}>
-        <Pressable style={{ alignSelf: 'flex-start', marginBottom: 8 }} onPress={() => add(p)} accessibilityRole="button" accessibilityLabel={`${label}, ${n} of ${has.length} done. Add a task`}><FillName text={label} share={has.length ? n / has.length : 0} size={size} lines={1} /></Pressable>
-        {has.map((b) => <FocusRow key={b.id} small t={b.t} done={b.d} next={b === next} hint={b.at === null ? undefined : fmtTime(b.at)} onToggle={() => toggleBlock(b.id)} onEdit={() => edit(b)} onFocus={() => focusBlock(b.id, b.min)} />)}
-      </View>
-    );
-  });
-  if (wide) return <View style={{ flex: 1 }}><Text style={[k.sub, k.subWide]}>{head}</Text><View style={{ flexDirection: 'row', gap: 40, paddingTop: 140 }}>{parts}</View><Plus wide /></View>;
-  return (
-    <View>
-      <View style={[k.top, { marginBottom: 18 }]}><Text style={k.sub}>{head}</Text><Plus /></View>
-      {parts}
-      {hint && done < l.length ? <Text style={[k.hint, { marginTop: 0 }]}>Swipe a task right to focus</Text> : null}
-    </View>
-  );
-}
-
 /* ───────── New block, or change one ───────── */
 const FEW = 5;
 export function BlockSheet() {
   const { block: open } = useNav(), kept = useKept(open), { s, today } = useGrow();
-  const b = kept?.id ? s.blocks.find((x) => x.id === kept.id) : undefined, isNew = !kept?.id, clock = s.settings.blockView === 'now';
+  const b = kept?.id ? s.blocks.find((x) => x.id === kept.id) : undefined, isNew = !kept?.id;
   const [t, setT] = useState('');
   const [from, setFrom] = useState<string | null>(null); // a task you already have; null: type something else
-  const [at, setAt] = useState<number | null>(null);
+  const [at, setAt] = useState(0);
   const [min, setMin] = useState(30);
-  const [part, setPart] = useState<Part>('morning');
   const [done, setDone] = useState(false);
   const [all, setAll] = useState(false);
   const [err, setErr] = useState('');
@@ -165,9 +136,8 @@ export function BlockSheet() {
   const list = open && isNew ? choices(s, today) : [], last = useKept(list.length ? list : null), shown = open ? list : last || []; // stays while the window closes
   useEffect(() => {
     if (!open) return;
-    const now = minutesNow(Date.now()), l = blocksOf(s, today);
     setErr(''); setAll(false); setT(b?.t || ''); setFrom(isNew ? list[0]?.from ?? null : null); setMin(b?.min || 30); setDone(!!b?.d);
-    setAt(b ? b.at : clock ? freeAt(l, now) : null); setPart(b ? partOf(b) : open.part || partAt(now));
+    setAt(b ? b.at : freeAt(blocksOf(s, today), minutesNow(Date.now())));
     if (!isNew || list.length) return;
     const h = setTimeout(() => ref.current?.focus(), 400);
     return () => clearTimeout(h);
@@ -175,16 +145,15 @@ export function BlockSheet() {
   const close = () => setNav({ block: null });
   function save() {
     const x = from === null ? undefined : shown.find((c) => c.from === from);
-    const v = { t: x ? x.t : t, at, min, part: at === null ? part : partAt(at) };
+    const v = { t: x ? x.t : t, at, min };
     const e = isNew ? addBlock({ ...v, ...(x ? { from: x.from } : {}) }) : saveBlock(kept!.id!, v);
     if (e) { setErr(e); ref.current?.focus(); return; }
     if (b && done !== b.d) toggleBlock(b.id);
     close();
   }
   const other = () => { setFrom(null); setTimeout(() => ref.current?.focus(), 50); };
-  // the first press gives a task without a time one
-  const step = (d: number) => setAt((v) => (v === null ? freeAt(blocksOf(getState(), today).filter((x) => x.id !== kept?.id), minutesNow(Date.now())) : Math.max(0, Math.min(1425, d > 0 ? (Math.floor(v / 15) + 1) * 15 : (Math.ceil(v / 15) - 1) * 15))));
-  const clash = at === null ? undefined : overlap(blocksOf(s, today), at, min, kept?.id || undefined);
+  const step = (d: number) => setAt((v) => Math.max(0, Math.min(1425, d > 0 ? (Math.floor(v / 15) + 1) * 15 : (Math.ceil(v / 15) - 1) * 15)));
+  const clash = overlap(blocksOf(s, today), at, min, kept?.id || undefined);
   const field = <TextInput ref={ref} value={t} onChangeText={(v) => { setT(oneLine(v)); setErr(''); }} {...WRAP} submitBehavior="submit" onSubmitEditing={once(save)} maxLength={TASK_MAX}
     placeholder="What will you do?" placeholderTextColor={C.placeholder} style={isNew && shown.length ? k.other : st.bigIn} accessibilityLabel="Task" />;
   return (
@@ -212,21 +181,15 @@ export function BlockSheet() {
       ) : <View style={isNew && { marginTop: 14 }}>{field}</View>}
       {err ? <Text style={st.err}>{err}</Text> : null}
       <View style={[st.group, { marginTop: 18, gap: 16 }]}>
-        {clock ? (
-          <>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={st.label} numberOfLines={1}>{clash ? `Starts · same time as ${clash.t}` : 'Starts'}</Text>
-                <Text style={k.time} allowFontScaling={false} numberOfLines={1} accessibilityLiveRegion="polite">{at === null ? partName(part) : fmtTime(at)}</Text>
-              </View>
-              <Round d={ICON.minus} label="15 minutes earlier" onStep={() => step(-1)} />
-              <Round d={ICON.plusSm} label="15 minutes later" onStep={() => step(1)} />
-            </View>
-            {at === null ? null : <View><Text style={st.label}>Minutes</Text><Pick value={min} onChange={setMin} options={LENGTHS.map((n) => [n, String(n)] as [number, string])} gap={22} /></View>}
-          </>
-        ) : (
-          <View><Text style={st.label}>When</Text><Pick value={part} onChange={(v) => { if (v !== part) setAt(null); setPart(v); }} options={PARTS} /></View>
-        )}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={st.label} numberOfLines={1}>{clash ? `Starts · same time as ${clash.t}` : 'Starts'}</Text>
+            <Text style={k.time} allowFontScaling={false} numberOfLines={1} accessibilityLiveRegion="polite">{fmtTime(at)}</Text>
+          </View>
+          <Round d={ICON.minus} label="15 minutes earlier" onStep={() => step(-1)} />
+          <Round d={ICON.plusSm} label="15 minutes later" onStep={() => step(1)} />
+        </View>
+        <View><Text style={st.label}>Minutes</Text><Pick value={min} onChange={setMin} options={LENGTHS.map((n) => [n, String(n)] as [number, string])} gap={22} /></View>
         {isNew ? null : <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}><Text style={[k.choiceT, { color: C.ink }]}>Done</Text><Switch on={done} onPress={() => setDone(!done)} label="Done" /></View>}
       </View>
     </Sheet>
