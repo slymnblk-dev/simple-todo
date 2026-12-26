@@ -101,7 +101,8 @@ export function remove(s: State, today: string, id: string | null, slot: number)
   if (slot >= 0 && s.days[today]) { s.days[today].items[slot] = { t: '', d: false }; leaveSlot(s, today, slot); }
   settle(s, today); syncDayBacklog(s, today);
   return (st) => {
-    if (h?.p) st.projects.items.find((p) => p.id === h.home)?.tasks.splice(i, 0, h.x as PTask);
+    if (h && findTask(st, h.x.id)) {} // another device already brought it back
+    else if (h?.p) st.projects.items.find((p) => p.id === h.home)?.tasks.splice(i, 0, h.x as PTask);
     else if (h) st.backlog.splice(i, 0, h.x);
     back(st); syncDayBacklog(st, today);
   };

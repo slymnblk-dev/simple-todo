@@ -230,6 +230,43 @@ def account():
         key('KEYCODE_BACK'); time.sleep(1.5)
     shot('89-after-google'); start(); ok(find('Today'), 'Grow opens again')
 
+def face():
+    """The colour in the middle of the profile picture."""
+    n = find('Change your photo')
+    if not n: return None
+    im = Image.open(io.BytesIO(sh('screencap -p', raw=True))).convert('RGB'); l, t, r, b = n['b']; return im.getpixel(((l + r) // 2, (t + b) // 2))
+def purple(c): return bool(c) and c[0] > 130 and c[1] < 90 and c[2] > 130
+def everything():
+    """All that's on screen, other apps too: (package, text or description, middle)."""
+    sh('uiautomator dump /data/local/tmp/u.xml'); x = sh('cat /data/local/tmp/u.xml'); out = []
+    try:
+        for n in ET.fromstring(x[x.index('<?xml'):]).iter('node'):
+            l, t, r, b = map(int, re.findall(r'-?\d+', n.get('bounds'))); out.append((n.get('package') or '', n.get('text') or n.get('content-desc') or '', (l + r) // 2, (t + b) // 2))
+    except (ValueError, ET.ParseError): pass
+    return out
+def pick(button):
+    """Chooses a photo in Android's own window and cuts it."""
+    tap(button, wait=4); shot('90-picker'); ok(not find('Allow', part=True), 'no permission asked')
+    for _ in range(6):
+        hit = next((n for n in everything() if n[0] != PKG and re.search(r'^(photo|image|media item)\b.*(taken|\d)', n[1], re.I)), None)
+        if hit: break
+        time.sleep(2)
+    if not hit: ok(False, 'a photo to choose'); print('SCREEN', everything()[:60], flush=True); key('KEYCODE_BACK'); return
+    sh(f'input tap {hit[2]} {hit[3]}'); time.sleep(4); shot('91-crop')
+    cut = next((n for n in everything() if n[0] == PKG and n[1].lower() == 'crop'), None)
+    if not cut: ok(False, 'the crop window'); print('SCREEN', everything()[:60], flush=True); return
+    sh(f'input tap {cut[2]} {cut[3]}'); time.sleep(3)
+def a_photo():
+    Image.new('RGB', (1200, 1600), (190, 30, 190)).save('/tmp/p.jpg'); subprocess.run(['adb', 'push', '/tmp/p.jpg', '/sdcard/Pictures/p.jpg'], capture_output=True)
+    sh('content call --uri content://media --method scan_volume --arg external_primary'); time.sleep(3)
+def photo():
+    a_photo(); tap('Profile'); shot('90-no-photo'); ok(not purple(face()), 'no photo yet')
+    tap('Change your photo'); pick('Choose a photo'); shot('92-photo'); ok(purple(face()), f'the photo shows {face()}'); ok(not find('Choose another photo'), 'the window closed')
+    start(); tap('Profile'); ok(purple(face()), 'the photo is still there after closing the app')
+    tap('Change your photo'); shot('93-change'); tap('Choose another photo', wait=4); key('KEYCODE_BACK'); time.sleep(1.5)
+    see('Remove photo', 'back without choosing: nothing changed'); tap('Remove photo'); ok(not purple(face()), 'the photo is gone'); shot('94-removed'); tap('Undo'); ok(purple(face()), 'Undo brings it back')
+    ok('android.permission.CAMERA' not in sh(f'dumpsys package {PKG}'), 'no camera permission')
+
 def down(): sh('input swipe 540 1700 540 500 250'); time.sleep(1.2)
 def web(path, body=None, method=None):
     r = urllib.request.Request('http://127.0.0.1:8080/' + path, json.dumps(body).encode() if body else None, {'authorization': 'Bearer owner', 'content-type': 'application/json'}, method=method)
@@ -273,6 +310,10 @@ def sync():
     internet(False); tap('Mark done: Send five emails', wait=2); to_account(); until(lambda: find('Waiting for internet'), 'says it waits for internet', 60); shot('73-offline')
     start(); see('Mark not done: Send five emails', 'kept while offline'); computer(day, '2', {'t': 'Meanwhile', 'd': False}); internet(True)
     until(lambda: online()[day]['0']['d'], 'the offline tick arrives later', 90); until(lambda: find('Meanwhile'), 'and what changed meanwhile', 60); shot('74-online-again')
+    # a photo goes both ways
+    a_photo(); tap('Profile'); tap('Change your photo'); pick('Choose a photo'); until(lambda: len(online()['me']['photo']) > 500, 'the photo is in the account')
+    b = io.BytesIO(); Image.new('RGB', (320, 320), (20, 40, 220)).save(b, 'JPEG'); computer('me', 'photo', base64.b64encode(b.getvalue()).decode())
+    until(lambda: face()[2] > 180 and face()[0] < 80, 'the computer’s photo shows on the phone'); shot('74-photo')
     # sign out keeps the tasks
     to_account(); tap('Sign out'); shot('75-sign-out'); tap('Sign out', last=True, wait=3); see('Sync with your computer', 'signed out'); tap('Today', last=True); see('Meanwhile', 'tasks stay after signing out')
     # a phone that already has its own three: they stay, the account's go to the Backlog

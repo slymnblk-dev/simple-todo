@@ -1,30 +1,55 @@
-import React, { useRef, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import React, { useEffect, useRef, useState } from 'react';
+import { Image, Keyboard, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import Constants from 'expo-constants';
 import { backlogWaiting, firstUsedKey, fmtShort, nextMilestone, stats } from '../logic';
 import { addBacklog, BACKLOG_MAX, tidyAllBacklog } from '../backlog';
 import { slotOf } from '../moves';
 import { TASK_MAX } from '../projectLogic';
 import { getState, getToday, update, useGrow } from '../store';
+import { pickPhoto, usePicked } from '../photo';
 import { goTab, setNav, useNav } from '../nav';
 import { mayNotify, syncReminders } from '../reminders';
-import { Ico, Line, once, oneLine, Pick, Switch, toast, useDraft, WRAP } from '../ui';
+import { Ico, Line, once, oneLine, Pick, Sheet, st, Switch, toast, useDraft, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
 import { useWide, WEB } from '../wide';
 import { useSync } from '../sync';
 import { AccountRows } from './Account';
 
-function Sunny() {
+// Your photo, or the first letter of your name
+function Face({ size }: { size: number }) {
+  const { s } = useGrow(), first = [...s.name.trim()][0] || '', letter = /[\p{L}\p{N}]/u.test(first) ? first.toUpperCase().slice(0, 1) : '';
   return (
-    <Svg width={46} height={46} viewBox="0 0 48 48">
-      <Circle cx={24} cy={21} r={16} fill="#FFE3A3" opacity={0.45} />
-      <Circle cx={24} cy={21} r={12} fill="#F2A93B" stroke="#C9781C" strokeWidth={1.4} />
-      <Path d="M0 48 V42 C10 33 38 33 48 42 V48Z" fill="#4C9363" />
-      <Circle cx={20} cy={20} r={1.5} fill="#5A3A08" /><Circle cx={28} cy={20} r={1.5} fill="#5A3A08" />
-      <Path d="M20.6 24.4 q3.4 3 6.8 0" fill="none" stroke="#5A3A08" strokeWidth={1.5} strokeLinecap="round" />
-      <Circle cx={17.6} cy={23.4} r={1.6} fill="#F29A8E" opacity={0.8} /><Circle cx={30.4} cy={23.4} r={1.6} fill="#F29A8E" opacity={0.8} />
-    </Svg>
+    <View style={[p.face, { width: size, height: size, borderRadius: size / 2 }]}>
+      {s.photo ? <Image source={{ uri: `data:image/jpeg;base64,${s.photo}` }} style={{ width: size, height: size }} resizeMode="cover" />
+        : letter ? <Text allowFontScaling={false} style={[p.letter, { fontSize: size * 0.54, lineHeight: size * 0.72 }]}>{letter}</Text>
+          : <Ico d={ICON.profile} size={size * 0.52} color={C.on} w={2} />}
+    </View>
+  );
+}
+
+export function PhotoSheet() {
+  const { s } = useGrow(), { photo: open } = useNav();
+  const [busy, setBusy] = useState(false), [err, setErr] = useState(''), turn = useRef(0);
+  useEffect(() => { if (open) setErr(''); else { turn.current++; setBusy(false); } }, [open]); // closed: a photo still being picked no longer counts
+  const close = () => setNav({ photo: false });
+  const choose = async () => {
+    const mine = ++turn.current; setErr('');
+    try {
+      const x = await pickPhoto(); if (!x || mine !== turn.current) return;
+      setBusy(true); await usePicked(x);
+      if (mine === turn.current) close();
+    } catch (e) { if (mine === turn.current) { setBusy(false); setErr('That photo couldn’t be opened · try another one'); } }
+  };
+  const remove = () => { const was = s.photo; close(); update((x) => { x.photo = ''; }); toast('Photo removed', () => update((x) => { x.photo = was; })); };
+  return (
+    <Sheet open={open} onClose={close}>
+      <View style={p.photo}>
+        <Face size={112} />
+        {err ? <Text style={st.err}>{err}</Text> : null}
+      </View>
+      <Pressable style={[st.main, { flexGrow: 0 }]} onPress={once(choose)} disabled={busy} accessibilityRole="button"><Text style={st.mainT}>{busy ? 'One moment…' : s.photo ? 'Choose another photo' : 'Choose a photo'}</Text></Pressable>
+      {s.photo ? <Pressable style={p.photoDel} onPress={once(remove)} disabled={busy} accessibilityRole="button"><Text style={st.quietDelT}>Remove photo</Text></Pressable> : null}
+    </Sheet>
   );
 }
 
@@ -45,7 +70,7 @@ function Main() {
   return (
     <View>
       <View style={p.who}>
-        <View style={p.avatar}><Sunny /></View>
+        <Pressable onPress={() => setNav({ photo: true })} hitSlop={6} accessibilityRole="button" accessibilityLabel="Change your photo"><Face size={60} /></Pressable>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <TextInput {...WRAP} value={s.name} onChangeText={(v) => update((x) => { x.name = oneLine(v); })} onBlur={() => update((x) => { x.name = x.name.replace(/\s+/g, ' ').trim(); })}
             maxLength={24} placeholder="Your name" placeholderTextColor={C.placeholder} style={p.name} accessibilityLabel="Your name" />
@@ -205,7 +230,10 @@ function BacklogPage() {
 const p = StyleSheet.create({
   wide: { flexDirection: 'row', gap: 120 },
   who: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  avatar: { width: 52, height: 52, borderRadius: 26, overflow: 'hidden', backgroundColor: '#F0B14A', alignItems: 'center', justifyContent: 'center' },
+  face: { overflow: 'hidden', backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' },
+  letter: { fontFamily: F.display, color: C.on, textAlign: 'center', letterSpacing: 0 },
+  photo: { alignItems: 'center', gap: 6, paddingTop: 14, paddingBottom: 24 },
+  photoDel: { height: 52, marginTop: 6, marginBottom: -10, alignItems: 'center', justifyContent: 'center' },
   name: { fontFamily: F.display, fontSize: 24, letterSpacing: -0.5, color: C.ink, padding: 0, margin: 0 },
   whoSub: { fontFamily: F.body, fontSize: 14, color: C.mut },
   gear: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },

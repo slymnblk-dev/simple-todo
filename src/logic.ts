@@ -14,6 +14,7 @@ export type BacklogItem = { id: string; t: string; doneOn?: string };
 export type State = {
   days: Record<string, Day>;
   name: string;
+  photo?: string; // small square JPEG in base64. '' = taken away, missing = saved by a version that didn't know photos
   settings: Settings;
   habits: { items: Habit[] };
   backlog: BacklogItem[];
@@ -23,6 +24,8 @@ export type State = {
 };
 
 export const DEFAULT_SETTINGS: Settings = { morning: false, time: '08:00', evening: false, backlog: false, habits: false, garden: false, projects: false, week: false, blocks: false, blockView: 'now', blockAlert: false };
+export const PHOTO_MAX = 90000; // letters
+export const isPhoto = (v: unknown): v is string => typeof v === 'string' && v.length <= PHOTO_MAX && /^[A-Za-z0-9+/]*={0,2}$/.test(v);
 export const freshState = (): State => ({ days: {}, name: '', settings: { ...DEFAULT_SETTINGS }, habits: { items: [] }, backlog: [], projects: freshProjects(), blocks: [], ui: {} });
 
 /* ───────── Loading a save ───────── */
@@ -50,7 +53,7 @@ export function readState(v: any, todayKey: string): State | null {
   });
   const backlog = arr(v.backlog).filter((x) => x?.id && typeof x.t === 'string').map((x): BacklogItem => ({ id: String(x.id), t: x.t, ...(KEY.test(x.doneOn) ? { doneOn: x.doneOn } : {}) }));
   const ui = obj(v.ui);
-  return { days, name: typeof v.name === 'string' ? v.name : '', settings, habits: { items: habits }, backlog, projects: readProjects(v.projects), blocks: readBlocks(v.blocks), ui: { ...(KEY.test(ui.recapSeen) ? { recapSeen: ui.recapSeen } : {}), ...(ui.swiped ? { swiped: true } : {}), ...(ui.held ? { held: true } : {}) } };
+  return { days, name: typeof v.name === 'string' ? v.name : '', ...(isPhoto(v.photo) ? { photo: v.photo } : {}), settings, habits: { items: habits }, backlog, projects: readProjects(v.projects), blocks: readBlocks(v.blocks), ui: { ...(KEY.test(ui.recapSeen) ? { recapSeen: ui.recapSeen } : {}), ...(ui.swiped ? { swiped: true } : {}), ...(ui.held ? { held: true } : {}) } };
 }
 
 /* ───────── Dates ───────── */

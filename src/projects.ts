@@ -28,7 +28,7 @@ export function deleteProject(id: string) {
   const gone = P().items[i], cur = P().cur, back = keepLinks(getState(), getToday());
   update((s) => { s.projects.items = s.projects.items.filter((p) => p.id !== id); if (cur === id) s.projects.cur = s.projects.items[0]?.id || null; });
   if (!P().items.length) setNav({ picker: false });
-  toast('Project deleted', () => update((s) => { s.projects.items.splice(i, 0, gone); s.projects.cur = cur; back(s); }));
+  toast('Project deleted', () => update((s) => { if (!s.projects.items.some((p) => p.id === id)) s.projects.items.splice(i, 0, gone); s.projects.cur = cur; back(s); }));
 }
 
 /* ───────── Tasks ───────── */

@@ -24,7 +24,7 @@ import { setBlockAlerts, setFocusAlert } from './src/reminders';
 import { FocusScreen, ProjectSheet, TaskSheet } from './src/screens/ProjectOverlays';
 import Habits from './src/screens/Habits';
 import Garden from './src/screens/Garden';
-import Profile from './src/screens/Profile';
+import Profile, { PhotoSheet } from './src/screens/Profile';
 import { AccountAsk, Hello, seenHello } from './src/screens/Account';
 import { startSync, useSync } from './src/sync';
 import { HabitDetail, HabitSheet, Recap } from './src/screens/HabitOverlays';
@@ -93,7 +93,7 @@ function Main() {
   const nav = useNav();
   const kb = useKeyboard();
   const scroll = useRef<ScrollViewInstance>(null), onScroll = useReveal(scroll, kb);
-  const covered = !!(nav.sheet || nav.detail || nav.task || nav.project || nav.block || nav.ask); // a sheet is on top: screen readers skip what's behind
+  const covered = !!(nav.sheet || nav.detail || nav.task || nav.project || nav.block || nav.photo || nav.ask); // a sheet is on top: screen readers skip what's behind
   const typing = kb > 0 && !covered;
   const wide = useWide(), roomy = useRoomy();
   useKeys((k) => {
@@ -167,6 +167,7 @@ function Main() {
       <ProjectSheet />
       <BlockSheet />
       <FocusScreen />
+      <PhotoSheet />
       <AccountAsk />
     </View>
   );

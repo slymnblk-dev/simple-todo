@@ -17,11 +17,12 @@ export type Nav = {
   task: { id: string | null; slot?: number } | null; // task window: null id = new; slot = opened from Today's three
   project: { id: string | null } | null; // project sheet, null id = new
   block: { id: string | null; part?: Part } | null; // time block window: null id = new
+  photo: boolean;            // window to change your photo
   ask: 'out' | 'delete' | null; // account: the question on screen
   bonusFocus: number;        // bumps to focus the first empty bonus row
   tabVisit: number;          // bumps on every tab change (scroll to top, replay the week bar)
 };
-const START: Nav = { tab: 'today', win: false, recap: null, detail: null, sheet: null, settings: false, backlog: false, picker: false, plist: 'today', task: null, project: null, block: null, ask: null, bonusFocus: 0, tabVisit: 0 };
+const START: Nav = { tab: 'today', win: false, recap: null, detail: null, sheet: null, settings: false, backlog: false, picker: false, plist: 'today', task: null, project: null, block: null, photo: false, ask: null, bonusFocus: 0, tabVisit: 0 };
 let nav = START;
 const ls = new Set<() => void>();
 export function setNav(p: Partial<Nav>) { nav = { ...nav, ...p }; ls.forEach((l) => l()); }
@@ -40,6 +41,7 @@ export function back() {
   if (nav.task) { setNav({ task: null }); return true; }
   if (nav.project) { setNav({ project: null }); return true; }
   if (nav.block) { setNav({ block: null }); return true; }
+  if (nav.photo) { setNav({ photo: false }); return true; }
   if (nav.picker) { setNav({ picker: false }); return true; }
   if (nav.settings) { setNav({ settings: false }); return true; }
   if (nav.backlog) { setNav({ backlog: false }); return true; }

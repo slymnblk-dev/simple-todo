@@ -31,7 +31,7 @@ export function removeBlock(id: string) {
   update((s) => { s.blocks.splice(i, 1); });
   toast(b.from ? 'Block removed · the task is kept' : 'Block deleted', () => update((s) => {
     if (s.blocks.some((x) => x.id === id)) return;
-    s.blocks.splice(i, 0, b);
+    if (!s.blocks.some((x) => x.id === id)) s.blocks.splice(i, 0, b);
   }));
 }
 export function toggleBlock(id: string) {

@@ -1,16 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blankDay, freshState, readState, shiftK, syncDayBacklog, type State } from './logic.ts';
+import { blankDay, freshState, PHOTO_MAX, readState, shiftK, syncDayBacklog, type State } from './logic.ts';
 import { BACKLOG, findTask, leaveSlot, NONE, place, remove, settle, tickBlock, tickSlot, unlinkPast } from './moves.ts';
 import { choices, pruneBlocks } from './blockLogic.ts';
 import { pruneProjects } from './projectLogic.ts';
 import { pruneBacklog } from './logic.ts';
-import { build, combine, merge, outbox, resend, sent, track, unsent, type Recs } from './syncLogic.ts';
+import { build, combine, latePhoto, merge, outbox, resend, sent, track, unsent, type Recs } from './syncLogic.ts';
 
 const T = '2026-12-25';
 const clone = <X,>(v: X): X => JSON.parse(JSON.stringify(v));
 // what must be equal on every device
-const shared = (s: State) => { const { morning, time, evening, blockAlert, ...tabs } = s.settings; return { days: Object.fromEntries(Object.entries(s.days).filter(([, d]) => d.bonus || d.items.some((x) => x.t || x.d)).sort()), name: s.name, tabs, habits: s.habits.items.map((h) => ({ ...h, log: Object.fromEntries(Object.entries(h.log).filter(([, n]) => n > 0).sort()) })), backlog: s.backlog, projects: s.projects.items, blocks: s.blocks }; };
+const shared = (s: State) => { const { morning, time, evening, blockAlert, ...tabs } = s.settings; return { days: Object.fromEntries(Object.entries(s.days).filter(([, d]) => d.bonus || d.items.some((x) => x.t || x.d)).sort()), name: s.name, photo: s.photo || '', tabs, habits: s.habits.items.map((h) => ({ ...h, log: Object.fromEntries(Object.entries(h.log).filter(([, n]) => n > 0).sort()) })), backlog: s.backlog, projects: s.projects.items, blocks: s.blocks }; };
 const same = (a: State, b: State, m?: string) => assert.deepEqual(clone(shared(a)), clone(shared(b)), m);
 
 class Server { docs: Record<string, Record<string, string>> = {}; }
@@ -103,6 +103,20 @@ test('A block in Focus outlives midnight when another device changes something',
   const s = full(), recs: Recs = {}; s.projects.focus = { pid: '#', tid: 'D', start: 1, ms: 0, min: 60 }; track(s, recs, T, 1);
   const n = build(recs, s, shiftK(T, 1)); assert.deepEqual(n.blocks.map((b) => b.id), ['D']); assert.ok(n.projects.focus);
 });
+test('Your photo: comes along, can be taken away, and survives a version that didn’t know photos', () => {
+  const v = new Server(), a = new Dev(v), b = new Dev(v);
+  a.do(1000, (s) => { s.photo = 'AbC+/9=='; }); a.sync(); b.sync(); assert.equal(b.s.photo, 'AbC+/9==');
+  // the older version saves without the photo, but keeps the record
+  delete b.s.photo; b.do(2000, (s) => { s.name = 'B'; }); b.sync(); a.sync(); assert.equal(a.s.photo, 'AbC+/9=='); assert.equal(a.s.name, 'B');
+  assert.equal(latePhoto(b.s, b.recs), 'AbC+/9=='); assert.equal(latePhoto(a.s, a.recs), undefined);
+  b.do(3000, (s) => { s.photo = ''; }); b.sync(); a.sync(); assert.equal(a.s.photo, ''); assert.equal(latePhoto(a.s, a.recs), undefined);
+  // first sign-in: the account's photo wins, else this device's
+  const mine = { ...freshState(), photo: 'Mine' }; assert.equal(combine(mine, a.recs, T, true, () => 'n').s.photo, 'Mine');
+  a.do(4000, (s) => { s.photo = 'Acct'; }); assert.equal(combine(mine, a.recs, T, true, () => 'n').s.photo, 'Acct');
+  // anything that isn't a small photo is left out
+  for (const bad of ['"><script>', 'A'.repeat(PHOTO_MAX + 1), 5, null, {}]) assert.equal(readState({ days: {}, photo: bad }, T)!.photo, undefined);
+  merge(a.recs, 'me', { photo: '9000|{"a":1}' }); assert.equal(build(a.recs, a.s, T).photo, undefined);
+});
 test('Broken pieces from the internet never stop the app', () => {
   const recs: Recs = {}; track(full(), recs, T, 1);
   merge(recs, 'd_' + T, { 0: '5|{oops', 1: 5, 2: 'x|1', b: '9|7' } as any); merge(recs, 't_b', { t: '9|null' }); merge(recs, 'h_h', { freq: '9|"no"', name: '9|3' }); merge(recs, 'zzz', { a: '1|1' }); merge(recs, 't_%E0%A4', { t: '1|"x"' });
@@ -117,7 +131,7 @@ test('Random use on three devices, offline and online, wrong clocks and new days
     devs[0].do(now, (s) => Object.assign(s, full())); devs.forEach((d) => d.sync());
     for (let i = 0; i < 60; i++) {
       now += rnd(900); const w = rnd(3), d = devs[w], k = d.today, all = (s: State) => [...s.backlog, ...s.projects.items.flatMap((p) => p.tasks)];
-      const op = rnd(17);
+      const op = rnd(18);
       if (op === 0) d.sync(); else if (op === 1) d.push(); else if (op === 2) d.pull();
       else if (op === 3 && rnd(4) === 0) { const nk = shiftK(k, 1); devs.forEach((e) => e.roll(nk)); undos.forEach((u) => { u.length = 0; }); }
       else d.do(now, (s) => {
@@ -134,6 +148,7 @@ test('Random use on three devices, offline and online, wrong clocks and new days
         else if (op === 14) { const c = choices(s, k), x = c[rnd(c.length + 1)], at = rnd(3) ? rnd(96) * 15 : null; s.blocks.push({ id: 'n' + id++, day: k, t: x?.t || 'block' + id, d: false, at, min: 30, part: 'morning', ...(x ? { from: x.from } : {}) }); }
         else if (op === 15) { const b = s.blocks[rnd(s.blocks.length || 1)]; if (b) { if (rnd(3)) tickBlock(s, k, b.id, !b.d); else if (rnd(2)) s.blocks = s.blocks.filter((y) => y !== b); else b.at = rnd(96) * 15; } }
         else if (op === 16) { s.days[k] ||= blankDay(); const n = rnd(3); if (rnd(2)) { if (!s.days[k].items[n].from) { s.days[k].items[n].t = 'again' + i; } } else { s.days[k].items[n] = { t: '', d: false }; leaveSlot(s, k, n); } }
+        else if (op === 17) s.photo = rnd(3) ? 'AAA' + (i % 10) : '';
         else if (op === 13) { s.settings.garden = !s.settings.garden; s.name = 'N' + i; }
       });
       if (!unsent(d.recs)) same(build(d.recs, d.s, d.today), d.s, `seed ${seed} step ${i}: records and app agree`);

@@ -1,7 +1,7 @@
 /* Sync · pure logic (no React, no storage, no internet).
    The saved data is cut into small records (one per day, task, project, habit, time block, and one for you), and every
    field of a record remembers when it changed. Two devices are combined field by field: the newest change wins. */
-import { blankDay, DEFAULT_SETTINGS, doneCount, freshState, pruneBacklog, readState, syncDayBacklog, type Day, type Habit, type Item, type State } from './logic.ts';
+import { blankDay, DEFAULT_SETTINGS, doneCount, freshState, isPhoto, pruneBacklog, readState, syncDayBacklog, type Day, type Habit, type Item, type State } from './logic.ts';
 import { pruneProjects, tidyText, type PTask } from './projectLogic.ts';
 import { BACKLOG, findTask, settle, unlinkPast } from './moves.ts';
 import { BLOCK, pruneBlocks, type Block } from './blockLogic.ts';
@@ -52,6 +52,7 @@ export function flatten(s: State, recs: Recs, now: number): Flat {
     for (const k in recs[docOf('h', h.id)]) if (/^l\d/.test(k) && !(k in f)) f[k] = null; // a day that was unticked
   });
   const me: Record<string, any> = (out.me = { name: s.name, recapSeen: s.ui.recapSeen ?? null, swiped: s.ui.swiped || null, held: s.ui.held || null });
+  if (s.photo !== undefined) me.photo = s.photo;
   for (const k of TABS) me[k] = s.settings[k];
   return out;
 }
@@ -95,7 +96,7 @@ export function merge(recs: Recs, doc: string, from: Record<string, unknown>): b
 
 // The records as saved data again. `mine` gives what belongs to this device only.
 export function build(recs: Recs, mine: State, today: string): State {
-  const v = { days: {} as any, name: '', settings: {} as any, habits: { items: [] as any[] }, backlog: [] as any[], projects: { items: [] as any[] }, blocks: [] as any[], ui: {} as any };
+  const v = { days: {} as any, name: '', photo: undefined as unknown, settings: {} as any, habits: { items: [] as any[] }, backlog: [] as any[], projects: { items: [] as any[] }, blocks: [] as any[], ui: {} as any };
   const of = (kind: string) => Object.keys(recs).filter((k) => k.startsWith(kind + '_') && !gone(recs[k])).map((k) => ({ id: idOf(k), r: recs[k], ord: +val(recs[k], 'ord') || 0 })).sort((a, b) => a.ord - b.ord || (a.id < b.id ? -1 : 1));
   for (const { id, r } of of('d')) {
     const day: Day = { items: [0, 1, 2].map((i): Item => val(r, String(i)) || { t: '', d: false }), bonus: val(r, 'b') || undefined };
@@ -113,7 +114,7 @@ export function build(recs: Recs, mine: State, today: string): State {
   }
   for (const { id, r } of of('b')) v.blocks.push({ id, day: val(r, 'day'), t: val(r, 't'), d: val(r, 'd'), at: val(r, 'at'), min: val(r, 'min'), part: val(r, 'part'), from: val(r, 'from') });
   const me = recs.me;
-  v.name = val(me, 'name') ?? mine.name;
+  v.name = val(me, 'name') ?? mine.name; v.photo = val(me, 'photo') ?? mine.photo;
   v.settings = { ...DEFAULT_SETTINGS, ...mine.settings };
   for (const k of TABS) v.settings[k] = val(me, k) ?? mine.settings[k];
   v.ui = { recapSeen: val(me, 'recapSeen') ?? undefined, swiped: val(me, 'swiped'), held: val(me, 'held') };
@@ -181,12 +182,15 @@ export function combine(mine: State, recs: Recs, today: string, phone: boolean, 
   s.days[today] = { items: keep };
   for (const k of TABS) (s.settings as any)[k] = s.settings[k] || mine.settings[k];
   if (moved) s.settings.backlog = true; // so they can be found
-  s.name ||= mine.name;
+  s.name ||= mine.name; if (!s.photo && mine.photo) s.photo = mine.photo;
   s.ui = { ...mine.ui, ...s.ui };
   settle(s, today); syncDayBacklog(s, today);
   if (isBlank(s.days[today])) delete s.days[today];
   return { s, moved };
 }
+
+// A photo that came in while this device had a version that didn't know photos yet
+export const latePhoto = (s: State, recs: Recs): string | undefined => { const p = s.photo === undefined ? val(recs.me, 'photo') : undefined; return isPhoto(p) ? p : undefined; };
 
 /* ───────── What to send ───────── */
 export const unsent = (recs: Recs) => { for (const d in recs) for (const f in recs[d]) if (recs[d][f][2]) return true; return false; };

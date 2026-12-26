@@ -45,7 +45,7 @@ jobs:
           EXPO_NO_TELEMETRY: 1
           GRADLE_OPTS: -Xmx4g -Dorg.gradle.jvmargs=-Xmx4g
 
-  # six phones at the same time, each with its own part of the walk-through
+  # eight phones at the same time, each with its own part of the walk-through
   check:
     needs: build
     runs-on: ubuntu-latest
@@ -53,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [today settings backlog win, settings projects focus big_text, settings habits garden, settings moves account, blocks, settings random_taps, sync]
+        part: [photo, today settings backlog win, settings projects focus big_text, settings habits garden, settings moves account, blocks, settings random_taps, sync]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4

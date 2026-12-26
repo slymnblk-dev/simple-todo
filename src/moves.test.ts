@@ -101,3 +101,7 @@ test('links survive a restart; past days keep only the words', () => {
   unlinkPast(r, '2026-12-26'); assert.deepEqual(r.days[T].items[1], { t: 'Call', d: false });
   assert.equal(r.backlog[0].t, 'Call');
 });
+test('Undo after another device already brought the task back: it’s there once', () => {
+  const s = readState({ days: {}, backlog: [{ id: 'a', t: 'A' }] }, '2026-12-25')!, undo = remove(s, '2026-12-25', 'a', -1);
+  s.backlog.push({ id: 'a', t: 'A' }); undo(s); assert.equal(s.backlog.length, 1);
+});

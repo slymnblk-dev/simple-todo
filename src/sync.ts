@@ -6,8 +6,8 @@ import { useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 import * as cloud from './cloud';
 import { freshState } from './logic';
-import { getState, getToday, replaceState, saveNow, subscribe } from './store';
-import { build, combine, merge, outbox, resend, sent, track, unsent, type Recs } from './syncLogic';
+import { getState, getToday, replaceState, saveNow, subscribe, update } from './store';
+import { build, combine, latePhoto, merge, outbox, resend, sent, track, unsent, type Recs } from './syncLogic';
 import { newId } from './tasks';
 import { toast } from './ui';
 
@@ -205,6 +205,7 @@ export async function startSync(found: boolean) {
   await read();
   // the save on this device was lost or damaged: the synced copy fills it again (and nothing counts as deleted)
   if (!found && meta.joined && Object.keys(recs).length) replaceState(build(recs, getState(), getToday()));
+  const photo = latePhoto(getState(), recs); if (photo) update((s) => { s.photo = photo; });
   subscribe(() => { if (!noteT) noteT = setTimeout(note, 300); });
   if (WEB) {
     const w = globalThis as any;

@@ -2,14 +2,14 @@
   "expo": {
     "name": "Grow",
     "slug": "grow",
-    "version": "2.7.2",
+    "version": "2.8.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0E1611",
     "android": {
       "package": "com.simpletodo.app",
-      "versionCode": 15,
+      "versionCode": 16,
       "permissions": [
         "android.permission.USE_EXACT_ALARM"
       ],
@@ -20,6 +20,7 @@
       "softwareKeyboardLayoutMode": "resize",
       "predictiveBackGestureEnabled": false,
       "blockedPermissions": [
+        "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.SYSTEM_ALERT_WINDOW",
@@ -51,6 +52,16 @@
           "backgroundColor": "#0E1611",
           "image": "./assets/icon.png",
           "imageWidth": 120
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": false,
+          "cameraPermission": false,
+          "microphonePermission": false,
+          "colors": { "cropToolbarColor": "#0E1611", "cropToolbarIconColor": "#E6EDE5", "cropToolbarActionTextColor": "#62B67F", "cropBackButtonIconColor": "#E6EDE5", "cropBackgroundColor": "#0E1611" },
+          "dark": { "colors": { "cropToolbarColor": "#0E1611", "cropToolbarIconColor": "#E6EDE5", "cropToolbarActionTextColor": "#62B67F", "cropBackButtonIconColor": "#E6EDE5", "cropBackgroundColor": "#0E1611" } }
         }
       ],
       [
