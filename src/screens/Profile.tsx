@@ -8,10 +8,10 @@ import { slotOf } from '../moves';
 import { TASK_MAX } from '../projectLogic';
 import { getState, getToday, update, useGrow } from '../store';
 import { goTab, setNav, useNav } from '../nav';
-import { syncReminders } from '../reminders';
-import { Ico, Line, once, oneLine, Switch, toast, useDraft, WRAP } from '../ui';
+import { mayNotify, syncReminders } from '../reminders';
+import { Ico, Line, once, oneLine, Pick, Switch, toast, useDraft, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
-import { useWide } from '../wide';
+import { useWide, WEB } from '../wide';
 import { useSync } from '../sync';
 import { AccountRows } from './Account';
 
@@ -88,9 +88,10 @@ function Settings() {
     const ok = await syncReminders(getState().settings);
     if (!ok) { update((x) => { x.settings.morning = x.settings.evening = false; }); toast('Notifications are off for Grow · allow them in Android settings'); }
   }
-  const flip = (k: 'morning' | 'evening' | 'projects' | 'week' | 'habits' | 'garden' | 'backlog') => {
+  const flip = (k: 'morning' | 'evening' | 'projects' | 'week' | 'habits' | 'garden' | 'backlog' | 'blocks') => {
     update((x) => { x.settings[k] = !x.settings[k]; });
     const on = getState().settings[k];
+    if (k === 'blocks') toast(on ? 'Time blocks tab added' : 'Time blocks tab hidden');
     if (k === 'projects') toast(on ? 'Projects tab added' : 'Projects tab hidden · your projects are kept');
     if (k === 'week') toast(on ? '“This week” list added to Projects' : '“This week” hidden · its tasks are under Later');
     if (k === 'habits') toast(on ? 'Habits tab added' : 'Habits tab hidden · your habits are kept');
@@ -98,10 +99,15 @@ function Settings() {
     if (k === 'backlog') toast(on ? 'Backlog on · add tasks from Profile' : 'Backlog off · your tasks are kept');
     if (k === 'morning' || k === 'evening') reminders();
   };
+  async function flipAlert() {
+    const on = !st.blockAlert;
+    if (on && !(await mayNotify())) return toast('Notifications are off for Grow · allow them in Android settings');
+    update((x) => { x.settings.blockAlert = on; });
+  }
   function clearToday() {
     if (!armed) { setArmed(true); clearTimeout(armT.current); armT.current = setTimeout(() => setArmed(false), 3000); return; }
     setArmed(false);
-    update((x) => { const k = getToday(); delete x.days[k]; x.backlog.forEach((b) => { if (b.doneOn === k) b.doneOn = undefined; }); });
+    update((x) => { const k = getToday(); delete x.days[k]; x.blocks = x.blocks.filter((b) => b.day !== k); x.backlog.forEach((b) => { if (b.doneOn === k) b.doneOn = undefined; }); });
     goTab('today'); toast('Today cleared');
   }
 
@@ -134,6 +140,13 @@ function Settings() {
 
       <Text style={[p.group, wide && { marginTop: 0 }]}>Show in the app</Text>
       <View>
+        {row('Time blocks', <Switch on={st.blocks} onPress={() => flip('blocks')} label="Time blocks tab" />)}
+        {st.blocks ? (
+          <>
+            <View style={p.setSub}><Text style={p.setSubT}>View</Text><Pick value={st.blockView} onChange={(v) => update((x) => { x.settings.blockView = v; })} options={[['now', 'Now'], ['parts', 'Parts of the day']]} size={16} gap={20} /></View>
+            {WEB ? null : <View style={p.setSub}><Text style={[p.setSubT, { flex: 1 }]}>Tell me when one starts</Text><Switch on={st.blockAlert} onPress={flipAlert} label="Tell me when one starts" /></View>}
+          </>
+        ) : null}
         {row('Projects', <Switch on={st.projects} onPress={() => flip('projects')} label="Projects tab" />)}
         {st.projects ? <View style={p.setSub}><Text style={p.setSubT}>This week list</Text><Switch on={st.week} onPress={() => flip('week')} label="This week list" /></View> : null}
         {row('Habits', <Switch on={st.habits} onPress={() => flip('habits')} label="Habits tab" />)}

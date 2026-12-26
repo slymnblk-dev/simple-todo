@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { focusShare, focusTask, MINUTES, minutesLeft, nextOpen, shownList, TASK_MAX, type PList, type PTask } from '../projectLogic';
+import { focusOf } from '../blockLogic';
+import { focusShare, MINUTES, minutesLeft, nextOpen, shownList, TASK_MAX, type PList, type PTask } from '../projectLogic';
 import { BACKLOG, backlogFull, findTask, freeSlot, NONE, slotOf } from '../moves';
 import { useGrow } from '../store';
 import { setNav, useNav } from '../nav';
@@ -128,19 +129,18 @@ export function ProjectSheet() {
 /* ───────── Focus: one task, a real timer, a thin line that fills as time passes ───────── */
 export function FocusScreen() {
   const { s } = useGrow();
-  const x = s.settings.projects ? focusTask(s.projects) : null;
-  if (!x || !s.projects.focus) return null;
+  const x = focusOf(s); if (!x) return null;
   return (
     <Modal visible statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={stopFocus}>
-      <FocusBody key={x.t.id} />
+      <FocusBody key={x.id} />
     </Modal>
   );
 }
 // As big as fits, so the line and the minutes always stay on the screen under a long name
-function focusSize(text: string, big: number, w: number, h: number) {
-  const longest = Math.max(...text.split(' ').map((x) => x.length));
+export function focusSize(text: string, big: number, w: number, h: number) {
+  const longest = Math.max(...text.split(/\s/).map((x) => x.length));
   for (let z = big; z > 24; z -= 2) {
-    const perLine = Math.floor(w / (z * 0.53)), lines = Math.ceil((text.length * 1.15) / perLine);
+    const perLine = Math.floor(w / (z * 0.53)), lines = text.split('\n').reduce((n, x) => n + Math.max(1, Math.ceil((x.length * (x.includes(' ') ? 1.15 : 1)) / perLine)), 0);
     if (longest <= perLine && lines * z * 1.08 <= h && (lines <= 3 || z <= big * 0.76)) return z;
   }
   return 24;
@@ -148,9 +148,9 @@ function focusSize(text: string, big: number, w: number, h: number) {
 function FocusBody() {
   const ins = useSafeAreaInsets(), wide = useWide(), { width, height } = useWindowDimensions();
   const { s } = useGrow();
-  const f = s.projects.focus!, { p, t } = focusTask(s.projects)!;
+  const x = focusOf(s)!, { f, p } = x;
   const [now, setNow] = useState(Date.now());
-  const done = !!t.doneOn;
+  const done = x.done;
   useEffect(() => {
     const iv = setInterval(() => setNow(Date.now()), 1000);
     const sub = AppState.addEventListener('change', () => setNow(Date.now()));
@@ -158,8 +158,8 @@ function FocusBody() {
   }, []);
   // done: every letter fills, a short pause, then the next one (also after a restart in between)
   useEffect(() => { if (!done) return; const h = setTimeout(nextFocus, 1600); return () => clearTimeout(h); }, [done]);
-  const at = Math.max(now, f.start || 0), left = minutesLeft(f, t.min, at), share = focusShare(f, t.min, at), paused = f.start === null;
-  const size = focusSize(t.t, wide ? 128 : 58, width - (wide ? 144 : 48), height - ins.top - ins.bottom - 310);
+  const at = Math.max(now, f.start || 0), left = minutesLeft(f, x.min, at), share = focusShare(f, x.min, at), paused = f.start === null;
+  const size = focusSize(x.t, wide ? 128 : 58, width - (wide ? 144 : 48), height - ins.top - ins.bottom - 310);
   // three seconds in, everything but the name, the line and the minutes fades; a tap brings it back
   const running = !paused && share < 1 && !done;
   const [shown, setShown] = useState(true), [touch, setTouch] = useState(0), [reader, setReader] = useState(false);
@@ -187,11 +187,11 @@ function FocusBody() {
   return (
     <View ref={root} {...(WEB ? { tabIndex: -1 as const } : null)} style={[o.focus, WEB && ({ outlineStyle: 'none' } as object), { paddingTop: 22 + ins.top, paddingBottom: 26 + ins.bottom }, wide && o.focusWide]} onStartShouldSetResponderCapture={() => { if (shown) setTouch((n) => n + 1); return false; }}>
       <Animated.View style={[o.fTop, { opacity: fade }]}>
-        <Text style={[st.label, { fontSize: 15, flex: 1 }]} numberOfLines={1}>{p.name}</Text>
+        <Text style={[st.label, { fontSize: 15, flex: 1 }]} numberOfLines={1}>{x.label}</Text>
         <Pressable style={o.x} onPress={stopFocus} accessibilityLabel="Leave Focus"><Ico d={ICON.close} size={20} color={C.mut} w={2} /></Pressable>
       </Animated.View>
       <ScrollView contentContainerStyle={o.fMid} showsVerticalScrollIndicator={false}>
-        <FillName text={t.t} share={null} size={size} />
+        <FillName text={x.t} share={null} size={size} />
         <View style={{ marginTop: wide ? 44 : 30, marginBottom: 16 }}>
           {done ? <Bar pct={100} from={pct} h={3} /> : <View style={o.track}><View style={[o.line, { width: `${pct}%` }]} /></View>}
         </View>
@@ -202,7 +202,7 @@ function FocusBody() {
           <Pressable style={[o.big, wide && { width: 220 }]} onPress={finishFocusTask} accessibilityRole="button"><Text style={st.mainT}>Done</Text></Pressable>
           <View style={[{ flexDirection: 'row' }, wide && { width: 220 }]}>
             {share < 1 ? <Pressable style={o.quiet} onPress={pauseFocus} accessibilityRole="button"><Text style={o.quietT}>{paused ? 'Resume' : 'Pause'}</Text></Pressable> : null}
-            {nextOpen(p, t.id, s.settings.week) ? <Pressable style={o.quiet} onPress={nextFocus} accessibilityRole="button"><Text style={o.quietT}>Skip</Text></Pressable> : null}
+            {p && nextOpen(p, x.id, s.settings.week) ? <Pressable style={o.quiet} onPress={nextFocus} accessibilityRole="button"><Text style={o.quietT}>Skip</Text></Pressable> : null}
           </View>
           {wide ? <Text style={[st.label, { fontSize: 15, marginLeft: 'auto' }]}>{share < 1 ? `Space to ${paused ? 'resume' : 'pause'} · Enter when done` : 'Enter when done'}</Text> : null}
         </View>

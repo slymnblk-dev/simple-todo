@@ -2,6 +2,7 @@
    A borrowed priority keeps the task's id in `from`: ticking either one ticks both. */
 import { backlogWaiting, BMAX, blankDay, syncDayBacklog, type BacklogItem, type Item, type State } from './logic.ts';
 import type { PList, Project, PTask } from './projectLogic.ts';
+import { BLOCK, type Block } from './blockLogic.ts';
 
 export const NONE = '-', BACKLOG = 'backlog'; // a home: one of these two, or a project's id
 export type Draft = { t: string; home: string; list: PList; min: number; on: boolean };
@@ -25,6 +26,34 @@ export function settle(s: State, today: string) {
     if (h) x.d = !!h.x.doneOn;
     else l[i] = x.d ? { t: x.t, d: true } : { t: '', d: false };
   });
+  settleBlocks(s, today);
+}
+// Time blocks follow their task the same way
+const slotNo = (from?: string) => (from?.[0] === '#' ? +from.slice(1) : -1);
+function settleBlocks(s: State, today: string) {
+  s.blocks = s.blocks.filter((b) => {
+    if (!b.from) return true;
+    const i = slotNo(b.from), x = i >= 0 && b.day === today ? s.days[today]?.items[i] : undefined;
+    if (x?.from) b.from = x.from; // that priority got a home meanwhile
+    else if (i >= 0) { if (x?.t.trim()) { b.t = x.t; b.d = x.d; } return true; } // empty: maybe just being typed (see leaveSlot)
+    const h = findTask(s, b.from);
+    if (h) { if (h.x.t.trim()) b.t = h.x.t; b.d = !!h.x.doneOn; return true; }
+    delete b.from; return b.d;
+  });
+  if (s.projects.focus?.pid === BLOCK && !s.blocks.some((b) => b.id === s.projects.focus!.tid)) s.projects.focus = null;
+}
+// One of today's three was emptied: an open block for it goes too, and a finished Backlog task counts there again
+export function leaveSlot(s: State, today: string, i: number) {
+  s.blocks = s.blocks.filter((b) => { if (b.from !== '#' + i) return true; delete b.from; return b.d; });
+  syncDayBacklog(s, today);
+}
+export function tickBlock(s: State, today: string, id: string, on: boolean) {
+  const b = s.blocks.find((x) => x.id === id); if (!b) return;
+  b.d = on;
+  const i = slotNo(b.from), h = findTask(s, b.from);
+  if (i >= 0 && s.days[today]?.items[i]?.t.trim()) tickSlot(s, today, i, on);
+  else if (h) { h.x.doneOn = on ? today : undefined; if (h.home === BACKLOG) syncDayBacklog(s, today); }
+  settle(s, today);
 }
 // Past days are history: they keep the words and the tick, not the link
 export function unlinkPast(s: State, today: string) {
@@ -56,6 +85,10 @@ export function place(s: State, today: string, id: string, slot: number, v: Draf
     if (v.home === BACKLOG) s.backlog.push({ id, t: v.t, ...done });
     else if (target) target.tasks.push({ id, t: v.t, list: v.list, min: v.min, ...done });
   }
+  s.blocks.forEach((b) => {
+    if (was ? b.from !== id : at < 0 || b.from !== '#' + at) return;
+    b.from = v.home === NONE ? '#' + to : id; b.t = v.t;
+  });
   if (at >= 0 && at !== to) day.items[at] = { t: '', d: false };
   if (to >= 0) day.items[to] = { t: v.t, d: !!doneOn, ...(v.home === NONE ? {} : { from: id }) };
   syncDayBacklog(s, today);
@@ -65,7 +98,7 @@ export function place(s: State, today: string, id: string, slot: number, v: Draf
 export function remove(s: State, today: string, id: string | null, slot: number): (st: State) => void {
   const h = findTask(s, id), list = h ? (h.p ? h.p.tasks : s.backlog) : [], i = h ? (list as { id: string }[]).indexOf(h.x) : -1, back = keepLinks(s, today, slot);
   if (id) drop(s, id);
-  if (slot >= 0 && s.days[today]) s.days[today].items[slot] = { t: '', d: false };
+  if (slot >= 0 && s.days[today]) { s.days[today].items[slot] = { t: '', d: false }; leaveSlot(s, today, slot); }
   settle(s, today); syncDayBacklog(s, today);
   return (st) => {
     if (h?.p) st.projects.items.find((p) => p.id === h.home)?.tasks.splice(i, 0, h.x as PTask);
@@ -73,11 +106,17 @@ export function remove(s: State, today: string, id: string | null, slot: number)
     back(st); syncDayBacklog(st, today);
   };
 }
-// Remembers today's borrowed tasks (and one more place), to put them back with Undo where nothing else was written since
+// Remembers today's borrowed tasks (and one more place) and the time blocks, to put them back with Undo where nothing else was written since
 export function keepLinks(s: State, today: string, slot = -1) {
   const was = (s.days[today]?.items || []).map((x, i): Item | null => (x.from || i === slot ? { ...x } : null));
-  return (st: State) => was.forEach((x, i) => {
+  const blocks = s.blocks.filter((b) => b.from).map((b): Block => ({ ...b }));
+  return (st: State) => { was.forEach((x, i) => {
     const now = st.days[today]?.items[i];
     if (x && now && !now.from && (!now.t.trim() || now.t === x.t) && (!x.from || findTask(st, x.from))) st.days[today].items[i] = { ...x };
   });
+  for (const b of blocks) {
+    const i = slotNo(b.from), now = st.blocks.find((x) => x.id === b.id);
+    if (now?.from || (i >= 0 ? st.days[today]?.items[i]?.t !== b.t || !!st.days[today].items[i].from : !findTask(st, b.from))) continue;
+    if (now) now.from = b.from; else st.blocks.push({ ...b });
+  } };
 }

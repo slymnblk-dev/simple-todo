@@ -4,7 +4,8 @@ export type PList = 'today' | 'week' | 'later';
 export type PTask = { id: string; t: string; list: PList; min: number; doneOn?: string };
 export type Project = { id: string; name: string; tasks: PTask[] };
 // start = when the clock last started (null while paused); ms = time already worked before that
-export type Focus = { pid: string; tid: string; start: number | null; ms: number };
+// A time block in Focus has pid "#" and brings its own minutes
+export type Focus = { pid: string; tid: string; start: number | null; ms: number; min?: number };
 export type Projects = { items: Project[]; cur: string | null; focus: Focus | null };
 
 export const TASK_MAX = 80; // letters in a task, wherever it lives
@@ -27,7 +28,7 @@ export function headLine(p: Project, list: PList, week: boolean) {
 // A new day: finished tasks leave, the rest stay where they are
 export function pruneProjects(s: Projects, todayKey: string) {
   s.items.forEach((p) => { p.tasks = p.tasks.filter((t) => !t.doneOn || t.doneOn >= todayKey); });
-  if (s.focus && !focusTask(s)) s.focus = null;
+  if (s.focus && s.focus.pid !== '#' && !focusTask(s)) s.focus = null;
 }
 
 /* ───────── Letters ───────── */
@@ -44,7 +45,7 @@ export function letters(text: string): string[] {
   }
   return out;
 }
-export const countLetters = (text: string) => letters(text).filter((x) => x !== ' ').length;
+export const countLetters = (text: string) => letters(text).filter((x) => x.trim()).length;
 // Whole letters only: at least one once something is done, never all before everything is
 export function filledLetters(share: number, total: number) {
   if (total <= 0 || share <= 0) return 0;
@@ -53,7 +54,7 @@ export function filledLetters(share: number, total: number) {
 }
 export function cutAfter(text: string, n: number): [string, string] {
   let left = n, head = '';
-  for (const x of letters(text)) { if (left <= 0) break; head += x; if (x !== ' ') left--; }
+  for (const x of letters(text)) { if (left <= 0) break; head += x; if (x.trim()) left--; }
   return [head, text.slice(head.length)];
 }
 
@@ -82,5 +83,5 @@ export function readProjects(v: any): Projects {
     })),
   }));
   const f = v?.focus;
-  return { items, cur: v?.cur || null, focus: f && f.pid && f.tid && typeof f.ms === 'number' && (f.start === null || typeof f.start === 'number') ? { pid: f.pid, tid: f.tid, start: f.start, ms: f.ms } : null };
+  return { items, cur: v?.cur || null, focus: f && f.pid && f.tid && typeof f.ms === 'number' && (f.start === null || typeof f.start === 'number') ? { pid: f.pid, tid: f.tid, start: f.start, ms: f.ms, ...(f.min > 0 ? { min: +f.min } : {}) } : null };
 }

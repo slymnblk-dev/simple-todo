@@ -18,6 +18,9 @@ import { END, RAIL, SIDE, useKeys, useRoomy, useWide } from './src/wide';
 import Today from './src/screens/Today';
 import Win from './src/screens/Win';
 import Projects from './src/screens/Projects';
+import Blocks, { BlockSheet } from './src/screens/Blocks';
+import { focusOf } from './src/blockLogic';
+import { setBlockAlerts } from './src/reminders';
 import { FocusScreen, ProjectSheet, TaskSheet } from './src/screens/ProjectOverlays';
 import Habits from './src/screens/Habits';
 import Garden from './src/screens/Garden';
@@ -80,14 +83,15 @@ function Main() {
   const nav = useNav();
   const kb = useKeyboard();
   const scroll = useRef<ScrollViewInstance>(null), onScroll = useReveal(scroll, kb);
-  const covered = !!(nav.sheet || nav.detail || nav.task || nav.project || nav.ask); // a sheet is on top: screen readers skip what's behind
+  const covered = !!(nav.sheet || nav.detail || nav.task || nav.project || nav.block || nav.ask); // a sheet is on top: screen readers skip what's behind
   const typing = kb > 0 && !covered;
   const wide = useWide(), roomy = useRoomy();
   useKeys((k) => {
-    if (nav.win || (s.settings.projects && s.projects.focus)) return; // those screens have their own keys
+    if (nav.win || focusOf(s)) return; // those screens have their own keys
     if (k === 'Escape') return back();
     if (k.toLowerCase() !== 'n' || covered || nav.recap) return;
     if (nav.tab === 'projects' && s.projects.items.length) { setNav(getNav().picker ? { project: { id: null } } : { task: { id: null } }); return true; }
+    if (nav.tab === 'blocks') { setNav({ block: { id: null } }); return true; }
     if (nav.tab === 'habits') { setNav({ sheet: { id: null } }); return true; }
   });
 
@@ -101,9 +105,13 @@ function Main() {
   }, []);
   useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [nav.tabVisit, nav.settings, nav.picker, nav.backlog, wide && nav.detail]);
   // a tab switched off while on it
-  useEffect(() => { if ((!s.settings.habits && nav.tab === 'habits') || (!s.settings.garden && nav.tab === 'garden') || (!s.settings.projects && nav.tab === 'projects')) goTab('today'); }, [s.settings.habits, s.settings.garden, s.settings.projects]);
+  const hidden = nav.tab !== 'today' && nav.tab !== 'profile' && !s.settings[nav.tab];
+  useEffect(() => { if (hidden) goTab('today'); }, [hidden]);
+  // phone: "Tell me when one starts"
+  const alerts = JSON.stringify(s.settings.blocks && s.settings.blockAlert ? s.blocks.filter((b) => !b.d && b.at !== null) : []);
+  useEffect(() => { setBlockAlerts(JSON.parse(alerts)); }, [alerts]);
 
-  const tabs = (['today', 'projects', 'habits', 'garden', 'profile'] as Tab[]).filter((t) => (t === 'today' || t === 'profile' ? true : s.settings[t]));
+  const tabs = (['today', 'blocks', 'projects', 'habits', 'garden', 'profile'] as Tab[]).filter((t) => (t === 'today' || t === 'profile' ? true : s.settings[t]));
   const navH = wide ? 24 : 80 + ins.bottom;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
@@ -111,6 +119,7 @@ function Main() {
       <ScrollView ref={scroll} onScroll={onScroll} scrollEventThrottle={16} style={{ flex: 1, marginBottom: typing ? kb : 0, marginLeft: wide ? RAIL : 0 }} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
         contentContainerStyle={wide ? a.page : { ...(roomy ? a.column : null), paddingTop: 30 + ins.top, paddingHorizontal: 24, paddingBottom: 32 + (typing ? 0 : navH) }}>
         {nav.tab === 'today' && <Today height={height} />}
+        {nav.tab === 'blocks' && <Blocks height={height} />}
         {nav.tab === 'projects' && <Projects height={height} />}
         {nav.tab === 'habits' && <Habits />}
         {nav.tab === 'garden' && <Garden height={height} />}
@@ -125,7 +134,7 @@ function Main() {
           {tabs.map((t) => {
             const on = nav.tab === t;
             return (
-              <Pressable key={t} style={wide ? [a.railBtn, t === 'profile' && { marginTop: 'auto' }] : a.navBtn} onPress={() => goTab(t)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t[0].toUpperCase() + t.slice(1)}>
+              <Pressable key={t} style={wide ? [a.railBtn, t === 'profile' && { marginTop: 'auto' }] : a.navBtn} onPress={() => goTab(t)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t === 'blocks' ? 'Time blocks' : t[0].toUpperCase() + t.slice(1)}>
                 <Svg width={30} height={30} viewBox="0 0 24 24" fill="none">
                   <Path d={ICON[t]} stroke={on ? C.ink : C.navOff} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
                 </Svg>
@@ -142,6 +151,7 @@ function Main() {
       <Recap />
       <TaskSheet />
       <ProjectSheet />
+      <BlockSheet />
       <FocusScreen />
       <AccountAsk />
     </View>

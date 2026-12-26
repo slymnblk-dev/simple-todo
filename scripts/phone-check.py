@@ -138,6 +138,26 @@ def moves():
     tap('Today', last=True); see('Second · Backlog'); time.sleep(2); tap('Mark done: Call the printer', wait=1.5); tap('Mark done: Walk', part=True, wait=1.5); see('2'); shot('a8-ticked')
     tap('Projects'); see('1 of 1 · done for today', 'ticked in its project too'); see('First'); shot('a9-project')
 
+def blocks():
+    """Time blocks: the clock view, the three parts of the day, Focus, and the message when one starts."""
+    d = sh('date +%m%d').strip(); sh(f'date {d}1007'); time.sleep(1)
+    tap('Today'); field(0); time.sleep(1.5); write('Write the lesson'); key('KEYCODE_BACK')
+    tap('Profile'); tap('Settings'); tap('Time blocks tab', wait=1.5); see('Parts of the day'); tap('Tell me when one starts', wait=1.5)
+    if find('Allow'): tap('Allow', wait=1.5)
+    shot('b0-settings'); tap('Time blocks', last=True, wait=1.5); see('Add a block'); shot('b1-empty')
+    tap('Add a block', last=True, wait=1.5); see('10:00'); see('First'); shot('b2-new'); tap('Add', wait=1.5); see('Now · until 10:30'); see('Mark done: Write the lesson'); shot('b3-now')
+    tap('Add a block', wait=1.5); see('10:30', 'the next free time'); typing('b4-typing', ['Add']); write('Book the dentist'); shot('b5-typed'); tap('Add', wait=1.5); see('10:30'); shot('b6-two')
+    n = find('Edit: Write the lesson')
+    if n: y = (n['b'][1] + n['b'][3]) // 2; sh(f'input swipe 300 {y} 800 {y} 500'); time.sleep(2)
+    see('min left', part=True); see('Pause', 'swiping the big name starts Focus'); shot('b7-focus'); tap('Leave Focus', wait=1.5)
+    sh(f'date {d}1029.40'); time.sleep(28); see('Now · until 11:00', 'the next one takes over'); shot('b8-next')
+    ok('Starts now' in sh('dumpsys notification --noredact'), 'the message when one starts')
+    tap('Mark done: Write the lesson', wait=1.5); tap('Today'); see('Mark not done: Write the lesson', 'ticked on Today too')
+    tap('Time blocks'); tap('Edit: Book the dentist', wait=1.5); field(-1); typing('b9-edit', ['Save', 'Delete']); key('KEYCODE_BACK'); tap('15 minutes later'); see('10:45'); tap('Save', wait=1.5); see('Now · until 10:45', 'free until then'); shot('b10-free')
+    tap('Profile'); tap('Settings'); tap('Parts of the day'); tap('Time blocks', last=True, wait=1.5); see('1 of 2 done', part=True); shot('b11-parts')
+    tap('Evening, 0 of 0 done. Add a task', wait=1.5); time.sleep(1); write('Walk'); shot('b12-parts-add'); tap('Add', wait=1.5); see('Mark done: Walk'); tap('Mark done: Walk'); tap('Mark done: Book the dentist', wait=1.5); see('3 of 3 done', part=True)
+    tap('Profile'); tap('Settings'); tap('Now'); tap('Time blocks', last=True, wait=1.5); see('3 tasks', part=True); shot('b13-done'); start(); tap('Time blocks'); see('3 tasks', 'kept after a restart', part=True)
+
 def win():
     tap('Today')
     # three quick ticks: nothing may cover the next circle

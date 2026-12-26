@@ -1,9 +1,10 @@
 /* Sync · pure logic (no React, no storage, no internet).
-   The saved data is cut into small records (one per day, task, project, habit, and one for you), and every
+   The saved data is cut into small records (one per day, task, project, habit, time block, and one for you), and every
    field of a record remembers when it changed. Two devices are combined field by field: the newest change wins. */
 import { blankDay, DEFAULT_SETTINGS, doneCount, freshState, pruneBacklog, readState, syncDayBacklog, type Day, type Habit, type Item, type State } from './logic.ts';
 import { pruneProjects, tidyText, type PTask } from './projectLogic.ts';
 import { BACKLOG, findTask, settle, unlinkPast } from './moves.ts';
+import { BLOCK, pruneBlocks, type Block } from './blockLogic.ts';
 
 export type Field = [t: number, json: string, unsent?: 1]; // when it changed, its value, still to be sent
 export type Rec = Record<string, Field>;
@@ -11,18 +12,18 @@ export type Recs = Record<string, Rec>;
 type Flat = Record<string, Record<string, any>>;
 
 // Reminders, the open project and a running Focus belong to the device, so they are not in here
-const TABS = ['backlog', 'habits', 'garden', 'projects', 'week'] as const;
+const TABS = ['backlog', 'habits', 'garden', 'projects', 'week', 'blocks', 'blockView'] as const;
 const val = (r: Rec | undefined, f: string): any => { try { return r?.[f] ? JSON.parse(r[f][1]) : undefined; } catch (e) { return undefined; } };
 const gone = (r?: Rec) => val(r, 'x') === 1;
 const idOf = (doc: string) => { try { return decodeURIComponent(doc.slice(2)); } catch (e) { return doc.slice(2); } };
-const docOf = (kind: 'd' | 't' | 'p' | 'h', id: string) => `${kind}_${encodeURIComponent(id)}`;
+const docOf = (kind: 'd' | 't' | 'p' | 'h' | 'b', id: string) => `${kind}_${encodeURIComponent(id)}`;
 const isBlank = (d: Day) => !d.bonus?.length && d.items.every((x) => !x.t && !x.d);
 
 /* ───────── The saved data as records ───────── */
 export function flatten(s: State, recs: Recs, now: number): Flat {
   const out: Flat = {};
   // keeps the order of a list; only what really moved gets a new place
-  const order = (kind: 't' | 'p' | 'h', ids: string[]) => {
+  const order = (kind: 't' | 'p' | 'h' | 'b', ids: string[]) => {
     let prev = -Infinity;
     return ids.map((id, i) => {
       const o = val(recs[docOf(kind, id)], 'ord');
@@ -42,7 +43,8 @@ export function flatten(s: State, recs: Recs, now: number): Flat {
   };
   tasks(BACKLOG, s.backlog);
   s.projects.items.forEach((p) => tasks(p.id, p.tasks));
-  const po = order('p', s.projects.items.map((p) => p.id)), ho = order('h', s.habits.items.map((h) => h.id));
+  const po = order('p', s.projects.items.map((p) => p.id)), ho = order('h', s.habits.items.map((h) => h.id)), bo = order('b', s.blocks.map((b) => b.id));
+  s.blocks.forEach((b, i) => { out[docOf('b', b.id)] = { day: b.day, t: b.t, d: b.d, at: b.at, min: b.min, part: b.part, from: b.from ?? null, ord: bo[i], x: 0 }; });
   s.projects.items.forEach((p, i) => { out[docOf('p', p.id)] = { name: p.name, ord: po[i], x: 0 }; });
   s.habits.items.forEach((h, i) => {
     const f: Record<string, any> = (out[docOf('h', h.id)] = { name: h.name, freq: { type: h.freq.type, n: h.freq.n, days: h.freq.days }, target: h.target, createdAt: h.createdAt, ord: ho[i], x: 0 });
@@ -65,7 +67,8 @@ export function track(s: State, recs: Recs, today: string, now: number): number 
   };
   for (const doc in flat) for (const f in flat[doc]) put(doc, f, flat[doc][f]);
   for (const doc in recs) {
-    if (doc in flat || !/^[tph]_/.test(doc) || gone(recs[doc])) continue;
+    if (doc in flat || !/^[tphb]_/.test(doc) || gone(recs[doc])) continue;
+    if (doc[0] === 'b' && val(recs[doc], 'day') < today) continue; // yesterday's blocks leave every device by themselves
     if (doc[0] === 't') {
       // finished tasks leave every device by themselves the next day; a deleted project takes its tasks with it
       const done = val(recs[doc], 'doneOn'), home = val(recs[doc], 'home');
@@ -92,7 +95,7 @@ export function merge(recs: Recs, doc: string, from: Record<string, unknown>): b
 
 // The records as saved data again. `mine` gives what belongs to this device only.
 export function build(recs: Recs, mine: State, today: string): State {
-  const v = { days: {} as any, name: '', settings: {} as any, habits: { items: [] as any[] }, backlog: [] as any[], projects: { items: [] as any[] }, ui: {} as any };
+  const v = { days: {} as any, name: '', settings: {} as any, habits: { items: [] as any[] }, backlog: [] as any[], projects: { items: [] as any[] }, blocks: [] as any[], ui: {} as any };
   const of = (kind: string) => Object.keys(recs).filter((k) => k.startsWith(kind + '_') && !gone(recs[k])).map((k) => ({ id: idOf(k), r: recs[k], ord: +val(recs[k], 'ord') || 0 })).sort((a, b) => a.ord - b.ord || (a.id < b.id ? -1 : 1));
   for (const { id, r } of of('d')) {
     const day: Day = { items: [0, 1, 2].map((i): Item => val(r, String(i)) || { t: '', d: false }), bonus: val(r, 'b') || undefined };
@@ -108,6 +111,7 @@ export function build(recs: Recs, mine: State, today: string): State {
     for (const k in r) if (/^l\d/.test(k)) { const n = val(r, k); if (n > 0) log[k.slice(1)] = n; }
     v.habits.items.push({ id, name: val(r, 'name'), freq: val(r, 'freq'), target: val(r, 'target'), createdAt: val(r, 'createdAt'), log });
   }
+  for (const { id, r } of of('b')) v.blocks.push({ id, day: val(r, 'day'), t: val(r, 't'), d: val(r, 'd'), at: val(r, 'at'), min: val(r, 'min'), part: val(r, 'part'), from: val(r, 'from') });
   const me = recs.me;
   v.name = val(me, 'name') ?? mine.name;
   v.settings = { ...DEFAULT_SETTINGS, ...mine.settings };
@@ -115,7 +119,7 @@ export function build(recs: Recs, mine: State, today: string): State {
   v.ui = { recapSeen: val(me, 'recapSeen') ?? undefined, swiped: val(me, 'swiped'), held: val(me, 'held') };
   const s = readState(v, today)!;
   s.projects.cur = mine.projects.cur; s.projects.focus = mine.projects.focus;
-  pruneBacklog(s, today); pruneProjects(s.projects, today); unlinkPast(s, today); settle(s, today);
+  pruneBacklog(s, today); pruneProjects(s.projects, today); unlinkPast(s, today); pruneBlocks(s, today); settle(s, today);
   if (s.days[today]) { syncDayBacklog(s, today); if (isBlank(s.days[today])) delete s.days[today]; }
   return s;
 }
@@ -123,8 +127,8 @@ export function build(recs: Recs, mine: State, today: string): State {
 /* ───────── The first sign-in on a device that already has tasks ───────── */
 // Nothing is lost: both are put together. When today differs, the phone's three stay and the others go to the Backlog.
 export function combine(mine: State, recs: Recs, today: string, phone: boolean, mk: () => string): { s: State; moved: number } {
-  const s = build(recs, { ...freshState(), settings: { ...mine.settings, backlog: false, habits: false, garden: false, projects: false, week: false } }, today);
-  const same = (a: string, b: string) => tidyText(a).toLowerCase() === tidyText(b).toLowerCase(), dead = (kind: 't' | 'p' | 'h', id: string) => gone(recs[docOf(kind, id)]);
+  const s = build(recs, { ...freshState(), settings: { ...mine.settings, backlog: false, habits: false, garden: false, projects: false, week: false, blocks: false } }, today);
+  const same = (a: string, b: string) => tidyText(a).toLowerCase() === tidyText(b).toLowerCase(), dead = (kind: 't' | 'p' | 'h' | 'b', id: string) => gone(recs[docOf(kind, id)]);
   const now: Record<string, string> = {}; // a task that was on both: its id here → its id there
   const tasks = (l: { id: string; t: string; doneOn?: string }[], from: { id: string; t: string; doneOn?: string }[]) => from.forEach((x) => {
     if (dead('t', x.id) || findTask(s, x.id)) return;
@@ -165,8 +169,17 @@ export function combine(mine: State, recs: Recs, today: string, phone: boolean, 
     if (free >= 0) keep[free] = x;
     else if (!x.from) { s.backlog.push({ id: mk(), t: x.t, ...(x.d ? { doneOn: today } : {}) }); moved++; }
   }
+  // time blocks: today's three may have changed places, so their blocks look for them again
+  const find = (b: Block): Block => {
+    if (b.from?.[0] !== '#') return { ...b, ...(b.from ? { from: now[b.from] || b.from } : {}) };
+    const i = keep.findIndex((x) => same(x.t, b.t)), id = i >= 0 ? keep[i].from || '#' + i : s.backlog.find((x) => same(x.t, b.t))?.id, { from, ...rest } = b;
+    return id ? { ...rest, from: id } : rest;
+  };
+  s.blocks = s.blocks.map(find);
+  for (const b of mine.blocks.map(find)) if (!dead('b', b.id) && !s.blocks.some((x) => x.id === b.id || (x.day === b.day && x.at === b.at && x.part === b.part && same(x.t, b.t)))) s.blocks.push(b);
+  if (mine.projects.focus?.pid === BLOCK) s.projects.focus = mine.projects.focus;
   s.days[today] = { items: keep };
-  for (const k of TABS) s.settings[k] = s.settings[k] || mine.settings[k];
+  for (const k of TABS) (s.settings as any)[k] = s.settings[k] || mine.settings[k];
   if (moved) s.settings.backlog = true; // so they can be found
   s.name ||= mine.name;
   s.ui = { ...mine.ui, ...s.ui };
@@ -178,7 +191,7 @@ export function combine(mine: State, recs: Recs, today: string, phone: boolean, 
 /* ───────── What to send ───────── */
 export const unsent = (recs: Recs) => { for (const d in recs) for (const f in recs[d]) if (recs[d][f][2]) return true; return false; };
 export type Send = { doc: string; f: Record<string, string> };
-// Days go last: they point to tasks, which then are already there
+// Days and blocks go last: they point to tasks, which then are already there
 export function outbox(recs: Recs): Send[] {
   const out: Send[] = [];
   for (const doc in recs) {
@@ -186,7 +199,7 @@ export function outbox(recs: Recs): Send[] {
     for (const k in recs[doc]) if (recs[doc][k][2]) f[k] = `${recs[doc][k][0]}|${recs[doc][k][1]}`;
     if (Object.keys(f).length) out.push({ doc, f });
   }
-  return out.sort((a, b) => +a.doc.startsWith('d_') - +b.doc.startsWith('d_'));
+  return out.sort((a, b) => +/^[db]_/.test(a.doc) - +/^[db]_/.test(b.doc));
 }
 // They arrived: no longer waiting, unless changed again meanwhile
 export function sent(recs: Recs, l: Send[]) {

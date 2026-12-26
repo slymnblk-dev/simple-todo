@@ -53,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [today settings backlog win, settings projects focus big_text, settings habits garden, settings moves account, settings random_taps, sync]
+        part: [today settings backlog win, settings projects focus big_text, settings habits garden, settings moves account, blocks, settings random_taps, sync]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4

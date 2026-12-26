@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View, type StyleProp, type TextInputInstance, type ViewStyle } from 'react-native';
 import { backlogToday, blankDay, bonusDone, daysBetween, doneCount, firstUsedKey, fmtShort, fmtWeekday, PH, statusText } from '../logic';
 import { addBacklog, canAddBacklog, setBacklogText, tidyAllBacklog, tidyBacklog, toggleBacklog } from '../backlog';
-import { BACKLOG, findTask, tickSlot } from '../moves';
+import { BACKLOG, findTask, leaveSlot, tickSlot } from '../moves';
 import { cheerDay } from '../tasks';
 import { TASK_MAX, tidyText } from '../projectLogic';
 import { getState, getToday, update, useGrow } from '../store';
@@ -57,6 +57,7 @@ export default function Today({ height }: { height: number }) {
     update((st) => {
       const it = st.days[today]?.items[i]; if (!it) return;
       it.t = tidyText(it.t);
+      if (!it.t) leaveSlot(st, today, i);
       const h = findTask(st, it.from); if (h && it.t) h.x.t = it.t; // reworded here: reworded there
     });
   }

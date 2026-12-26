@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Animated, PanResponder, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { countLetters, current, cutAfter, filledLetters, headLine, progress, tasksIn, type PList, type Project, type PTask } from '../projectLogic';
 import { slotOf } from '../moves';
 import { useGrow } from '../store';
@@ -89,14 +89,15 @@ export default function Projects({ height }: { height: number }) {
   );
 }
 
-// Swipe an open task to the right: "Focus" shows behind it and turns green once letting go will start it
+// Swipe something open to the right: "Focus" shows behind it and turns green once letting go will start it.
+// Desktop has no swipe: children learn when the mouse is over them and show a button instead.
 const PULL = 84;
-const NTH = ['First', 'Second', 'Third']; // borrowed as one of today's three
-function TaskRow({ t, next, note, onFocus }: { t: PTask; next: boolean; note?: string; onFocus: () => void }) {
-  const done = !!t.doneOn, wide = useWide(), [hover, hoverProps] = useHover();
+type Press = (fn: () => void) => () => void;
+export function SwipeFocus({ done, onFocus, style, children }: { done: boolean; onFocus: () => void; style?: (hover: boolean) => StyleProp<ViewStyle>; children: (press: Press, hover: boolean) => React.ReactNode }) {
+  const wide = useWide(), [hover, hoverProps] = useHover();
   const x = useRef(new Animated.Value(0)).current, [armed, setArmed] = useState(false);
   const now = useRef({ done, onFocus, armed: false }); now.current.done = done; now.current.onFocus = onFocus;
-  const dragged = useRef(false), press = (fn: () => void) => () => { if (!dragged.current) fn(); }; // a swipe is never also a tap
+  const dragged = useRef(false), press: Press = (fn) => () => { if (!dragged.current) fn(); }; // a swipe is never also a tap
   const pan = useRef(PanResponder.create({
     onMoveShouldSetPanResponderCapture: (_e, g) => g.dx > 10 && g.dx > Math.abs(g.dy) * 1.5,
     onPanResponderTerminationRequest: () => false, // the page doesn't scroll away with it
@@ -116,24 +117,37 @@ function TaskRow({ t, next, note, onFocus }: { t: PTask; next: boolean; note?: s
     onPanResponderTerminate: () => { dragged.current = false; now.current.armed = false; setArmed(false); Animated.spring(x, { toValue: 0, bounciness: 0, useNativeDriver: false }).start(); },
   })).current;
   return (
-    // phone: swipe right · desktop: point at the task and "Focus" shows on its right
-    <View {...(wide ? hoverProps : pan.panHandlers)} style={wide && [j.wRow, hover && { backgroundColor: C.sheet }]}>
-    <Animated.View style={[j.behind, { opacity: x.interpolate({ inputRange: [48, PULL], outputRange: [0, 1], extrapolate: 'clamp' }) }]} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
-      <Text style={[j.focusT, armed && { color: C.green }]}>Focus</Text>
-    </Animated.View>
-    <Animated.View style={[j.row, { transform: [{ translateX: x }] }]}>
-      <Pressable style={j.check} onPress={press(() => toggleTask(t.id))} accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={(done ? 'Mark not done: ' : 'Mark done: ') + t.t}>
-        <View style={[j.ring, next && j.ringNext, done && j.ringDone]}>{done ? <Check size={15} /> : null}</View>
-      </Pressable>
-      <Pressable style={j.taskBtn} onPress={press(() => setNav({ task: { id: t.id } }))} accessibilityRole="button" accessibilityLabel={`Edit: ${t.t}`} accessibilityHint={note ? `${note} of today’s three` : undefined}
-        accessibilityActions={done ? [] : [{ name: 'focus', label: 'Focus' }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'focus') onFocus(); }}>
-        <Text style={[j.task, done && { color: C.mut }]}>{t.t}</Text>
-      </Pressable>
-      {note ? <Text style={j.note}>{note}</Text> : null}
-      {wide && !done ? <HoverBtn shown={hover} label="Focus" name={`Focus on ${t.t}`} onPress={onFocus} color={C.green} /> : null}
-    </Animated.View>
+    <View {...(wide ? hoverProps : pan.panHandlers)} style={style?.(hover)}>
+      <Animated.View style={[j.behind, { opacity: x.interpolate({ inputRange: [48, PULL], outputRange: [0, 1], extrapolate: 'clamp' }) }]} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
+        <Text style={[j.focusT, armed && { color: C.green }]}>Focus</Text>
+      </Animated.View>
+      <Animated.View style={{ transform: [{ translateX: x }] }}>{children(press, hover)}</Animated.View>
     </View>
   );
+}
+
+// One task: its circle, its words (tap to edit), and a small word on the right
+export function FocusRow({ t, done, next, note, onToggle, onEdit, onFocus, hint, small }: { small?: boolean; t: string; done: boolean; next: boolean; note?: string; hint?: string; onToggle: () => void; onEdit: () => void; onFocus: () => void }) {
+  const wide = useWide();
+  return (
+    <SwipeFocus done={done} onFocus={onFocus} style={(hover) => wide && [j.wRow, hover && { backgroundColor: C.sheet }]}>{(press, hover) => (
+      <View style={[j.row, small && { minHeight: 48, gap: 5 }]}>
+        <Pressable style={[j.check, small && { marginLeft: -9 }]} onPress={press(onToggle)} accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={(done ? 'Mark not done: ' : 'Mark done: ') + t}>
+          <View style={[j.ring, small && j.ringSmall, next && j.ringNext, done && j.ringDone]}>{done ? <Check size={small ? 13 : 15} /> : null}</View>
+        </Pressable>
+        <Pressable style={j.taskBtn} onPress={press(onEdit)} accessibilityRole="button" accessibilityLabel={`Edit: ${t}`} accessibilityHint={hint}
+          accessibilityActions={done ? [] : [{ name: 'focus', label: 'Focus' }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'focus') onFocus(); }}>
+          <Text style={[j.task, done && { color: C.mut }]}>{t}</Text>
+        </Pressable>
+        {note ? <Text style={j.note}>{note}</Text> : null}
+        {wide && !done ? <HoverBtn shown={hover} label="Focus" name={`Focus on ${t}`} onPress={onFocus} color={C.green} /> : null}
+      </View>
+    )}</SwipeFocus>
+  );
+}
+const NTH = ['First', 'Second', 'Third']; // borrowed as one of today's three
+function TaskRow({ t, next, note, onFocus }: { t: PTask; next: boolean; note?: string; onFocus: () => void }) {
+  return <FocusRow t={t.t} done={!!t.doneOn} next={next} note={note} hint={note ? `${note} of today’s three` : undefined} onToggle={() => toggleTask(t.id)} onEdit={() => setNav({ task: { id: t.id } })} onFocus={onFocus} />;
 }
 
 // Shows while the mouse is over its row, or when reached with the Tab key
@@ -217,6 +231,7 @@ const j = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 60 },
   check: { width: 44, height: 44, marginLeft: -6, alignItems: 'center', justifyContent: 'center' },
   ring: { width: 32, height: 32, borderRadius: 16, borderWidth: 1.5, borderColor: C.faint, alignItems: 'center', justifyContent: 'center' },
+  ringSmall: { width: 26, height: 26, borderRadius: 13 },
   ringNext: { borderWidth: 2, borderColor: C.amber },
   ringDone: { borderColor: C.green, backgroundColor: C.green },
   taskBtn: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center', paddingVertical: 6 },

@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { blankDay, freshState, readState, shiftK, syncDayBacklog, type State } from './logic.ts';
-import { BACKLOG, findTask, NONE, place, remove, settle, tickSlot, unlinkPast } from './moves.ts';
+import { BACKLOG, findTask, leaveSlot, NONE, place, remove, settle, tickBlock, tickSlot, unlinkPast } from './moves.ts';
+import { choices, pruneBlocks } from './blockLogic.ts';
 import { pruneProjects } from './projectLogic.ts';
 import { pruneBacklog } from './logic.ts';
 import { build, combine, merge, outbox, sent, track, unsent, type Recs } from './syncLogic.ts';
@@ -9,7 +10,7 @@ import { build, combine, merge, outbox, sent, track, unsent, type Recs } from '.
 const T = '2026-12-25';
 const clone = <X,>(v: X): X => JSON.parse(JSON.stringify(v));
 // what must be equal on every device
-const shared = (s: State) => { const { morning, time, evening, ...tabs } = s.settings; return { days: Object.fromEntries(Object.entries(s.days).filter(([, d]) => d.bonus || d.items.some((x) => x.t || x.d)).sort()), name: s.name, tabs, habits: s.habits.items.map((h) => ({ ...h, log: Object.fromEntries(Object.entries(h.log).filter(([, n]) => n > 0).sort()) })), backlog: s.backlog, projects: s.projects.items }; };
+const shared = (s: State) => { const { morning, time, evening, blockAlert, ...tabs } = s.settings; return { days: Object.fromEntries(Object.entries(s.days).filter(([, d]) => d.bonus || d.items.some((x) => x.t || x.d)).sort()), name: s.name, tabs, habits: s.habits.items.map((h) => ({ ...h, log: Object.fromEntries(Object.entries(h.log).filter(([, n]) => n > 0).sort()) })), backlog: s.backlog, projects: s.projects.items, blocks: s.blocks }; };
 const same = (a: State, b: State, m?: string) => assert.deepEqual(clone(shared(a)), clone(shared(b)), m);
 
 class Server { docs: Record<string, Record<string, string>> = {}; }
@@ -21,13 +22,14 @@ class Dev {
   pull() { let c = false; for (const d in this.server.docs) c = merge(this.recs, d, this.server.docs[d]) || c; if (c) { this.s = build(this.recs, this.s, this.today); track(this.s, this.recs, this.today, this.now); } }
   push() { const l = outbox(this.recs); for (const { doc, f } of l) Object.assign((this.server.docs[doc] ||= {}), f); sent(this.recs, l); }
   sync() { this.pull(); this.push(); }
-  roll(k: string) { this.today = k; pruneBacklog(this.s, k); pruneProjects(this.s.projects, k); unlinkPast(this.s, k); track(this.s, this.recs, k, this.now); }
+  roll(k: string) { this.today = k; pruneBacklog(this.s, k); pruneProjects(this.s.projects, k); unlinkPast(this.s, k); pruneBlocks(this.s, k); track(this.s, this.recs, k, this.now); }
 }
 const full = (): State => readState({
   days: { '2026-12-20': { items: [{ t: 'a', d: true }, { t: 'b', d: true }, { t: 'c', d: true }], bonus: [{ t: 'z', d: true }] }, [T]: { items: [{ t: 'Call', d: false, from: 'b' }, { t: 'Walk', d: true }, { t: '', d: false }] } },
   name: 'Me', settings: { projects: true, backlog: true, morning: true }, ui: { swiped: true },
   habits: { items: [{ id: 'h', name: 'Read', freq: { type: 'days', n: 3, days: [0, 2] }, target: 2, createdAt: '2026-12-01', log: { '2026-12-02': 2, '2026-12-03': 1 } }] },
   backlog: [{ id: 'b', t: 'Call' }, { id: 'c', t: 'Photos' }], projects: { cur: 'p', items: [{ id: 'p', name: 'Site', tasks: [{ id: 't', t: 'Intro', list: 'later', min: 45 }, { id: 'u', t: 'Logo', list: 'today', min: 15, doneOn: T }] }] },
+  blocks: [{ id: 'B', day: T, t: 'Call', d: false, at: 600, min: 45, part: 'morning', from: 'b' }, { id: 'C', day: T, t: 'Walk', d: true, at: null, min: 30, part: 'evening', from: '#1' }, { id: 'D', day: T, t: 'Lunch', d: false, at: 720, min: 60, part: 'afternoon' }],
 }, T)!;
 
 test('Cut into records and put together again: nothing changes, nothing more to send', () => {
@@ -83,6 +85,7 @@ test('First sign-in: the phone’s three stay, the others go to the Backlog, sam
     assert.equal(s.projects.items.length, 1); assert.deepEqual(s.projects.items[0].tasks.map((x) => x.t).sort(), ['Intro', 'Logo', 'Text']);
     assert.equal(s.habits.items.length, 1); assert.deepEqual(Object.keys(s.habits.items[0].log).length, 3);
     assert.ok(s.settings.backlog && s.settings.projects && s.settings.morning); assert.equal(s.name, 'Me');
+    assert.deepEqual(s.blocks.map((b) => [b.t, b.from]), [['Call', 'b'], ['Walk', isPhone ? '#1' : '#2'], ['Lunch', undefined]], 'blocks find their task again');
     const r = clone(recs); track(s, r, T, 50); same(build(r, s, T), s);
   }
 });
@@ -105,7 +108,7 @@ test('Random use on three devices, offline and online, wrong clocks and new days
     devs[0].do(now, (s) => Object.assign(s, full())); devs.forEach((d) => d.sync());
     for (let i = 0; i < 60; i++) {
       now += rnd(900); const w = rnd(3), d = devs[w], k = d.today, all = (s: State) => [...s.backlog, ...s.projects.items.flatMap((p) => p.tasks)];
-      const op = rnd(14);
+      const op = rnd(17);
       if (op === 0) d.sync(); else if (op === 1) d.push(); else if (op === 2) d.pull();
       else if (op === 3 && rnd(4) === 0) { const nk = shiftK(k, 1); devs.forEach((e) => e.roll(nk)); undos.forEach((u) => { u.length = 0; }); }
       else d.do(now, (s) => {
@@ -119,6 +122,9 @@ test('Random use on three devices, offline and online, wrong clocks and new days
         else if (op === 10) { const h = s.habits.items[0]; if (h) { if (rnd(2)) h.log[k] = 1 + rnd(2); else delete h.log[k]; } }
         else if (op === 11) { if (rnd(3)) s.projects.items.push({ id: 'n' + id++, name: 'P' + id, tasks: [] }); else s.projects.items.splice(rnd(4), 1); }
         else if (op === 12) { if (rnd(4)) s.habits.items.push({ id: 'n' + id++, name: 'H' + id, freq: { type: 'daily', n: 3, days: [] }, target: 1, createdAt: k, log: {} }); else s.habits.items.splice(rnd(3), 1); }
+        else if (op === 14) { const c = choices(s, k), x = c[rnd(c.length + 1)], at = rnd(3) ? rnd(96) * 15 : null; s.blocks.push({ id: 'n' + id++, day: k, t: x?.t || 'block' + id, d: false, at, min: 30, part: 'morning', ...(x ? { from: x.from } : {}) }); }
+        else if (op === 15) { const b = s.blocks[rnd(s.blocks.length || 1)]; if (b) { if (rnd(3)) tickBlock(s, k, b.id, !b.d); else if (rnd(2)) s.blocks = s.blocks.filter((y) => y !== b); else b.at = rnd(96) * 15; } }
+        else if (op === 16) { s.days[k] ||= blankDay(); const n = rnd(3); if (rnd(2)) { if (!s.days[k].items[n].from) { s.days[k].items[n].t = 'again' + i; } } else { s.days[k].items[n] = { t: '', d: false }; leaveSlot(s, k, n); } }
         else if (op === 13) { s.settings.garden = !s.settings.garden; s.name = 'N' + i; }
       });
       if (!unsent(d.recs)) same(build(d.recs, d.s, d.today), d.s, `seed ${seed} step ${i}: records and app agree`);

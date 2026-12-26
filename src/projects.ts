@@ -1,11 +1,13 @@
 // Projects actions, shared by the Projects tab, its sheets and Focus
-import { current, focusTask, nameTaken, nextOpen, progress, elapsed, endsAt, tidyText, type PList, type Project, type PTask } from './projectLogic';
+import { current, nameTaken, nextOpen, progress, elapsed, endsAt, tidyText, type PList, type Project, type PTask } from './projectLogic';
 import { getState, getToday, update } from './store';
 import { setNav } from './nav';
 import { play, tap } from './feedback';
 import { setFocusAlert } from './reminders';
 import { hideToast, toast } from './ui';
-import { keepLinks } from './moves';
+import { keepLinks, tickBlock } from './moves';
+import { BLOCK, focusOf } from './blockLogic';
+import { cheerBlock } from './blocks';
 import { cheerDay, newId, wonToday } from './tasks';
 
 const P = () => getState().projects;
@@ -52,12 +54,18 @@ export function toggleTask(tid: string) {
 
 /* ───────── Focus ───────── */
 function syncAlert() {
-  const f = P().focus, x = focusTask(P()), at = f && x ? endsAt(f, x.t.min, Date.now()) : null;
-  setFocusAlert(at && x ? { at, title: x.t.t } : null);
+  const x = focusOf(getState()), at = x && endsAt(x.f, x.min, Date.now());
+  setFocusAlert(at && x ? { at, title: x.t } : null);
 }
 export function startFocus(pid: string, tid: string) {
   hideToast();
   update((s) => { s.projects.focus = { pid, tid, start: Date.now(), ms: 0 }; s.ui.swiped = true; });
+  syncAlert();
+}
+// A time block: for the minutes it has left
+export function focusBlock(id: string, min: number) {
+  hideToast();
+  update((s) => { s.projects.focus = { pid: BLOCK, tid: id, start: Date.now(), ms: 0, min }; s.ui.swiped = true; });
   syncAlert();
 }
 export function pauseFocus() {
@@ -67,14 +75,17 @@ export function pauseFocus() {
 let wonInFocus = false; // "Day won." waits until Focus is over
 export function stopFocus() { update((s) => { s.projects.focus = null; }); syncAlert(); if (wonInFocus) { wonInFocus = false; cheerDay(); } }
 export function finishFocusTask() {
-  const f = P().focus, x = focusTask(P()); if (!f || !x) return;
+  const x = focusOf(getState()); if (!x) return;
   const won = wonToday();
-  update(() => { x.t.doneOn = getToday(); f.ms = elapsed(f, Date.now()); f.start = null; });
+  update((s) => {
+    x.f.ms = elapsed(x.f, Date.now()); x.f.start = null;
+    if (x.task) x.task.doneOn = getToday(); else tickBlock(s, getToday(), x.id, true);
+  });
   if (!won && wonToday()) wonInFocus = true;
-  syncAlert(); cheer(x.p, x.t);
+  syncAlert(); if (x.p && x.task) cheer(x.p, x.task); else cheerBlock();
 }
-// After "Done" or "Skip": the next open task in the same list, or leave Focus when there is none
+// After "Done" or "Skip": the next open task in the same list, or leave Focus when there is none (or it was a time block)
 export function nextFocus() {
-  const x = focusTask(P()), n = x && nextOpen(x.p, x.t.id, getState().settings.week);
-  if (x && n) startFocus(x.p.id, n.id); else stopFocus();
+  const x = focusOf(getState()), n = x?.p && nextOpen(x.p, x.id, getState().settings.week);
+  if (x?.p && n) startFocus(x.p.id, n.id); else stopFocus();
 }
