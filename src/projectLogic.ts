@@ -89,3 +89,12 @@ export function readProjects(v: any): Projects {
   const f = v?.focus;
   return { items, cur: v?.cur || null, focus: f && f.pid && f.tid && typeof f.ms === 'number' && (f.start === null || typeof f.start === 'number') ? { pid: f.pid, tid: f.tid, start: f.start, ms: f.ms, ...(f.min > 0 ? { min: +f.min } : {}) } : null };
 }
+
+/* ───────── A long name on two lines ───────── */
+// Width of the wider line when the name is broken at its best place. ws: each word's width, w: the whole name's
+export function twoLines(ws: number[], w: number): number {
+  const all = ws.reduce((a, b) => a + b, 0), gap = ws.length > 1 ? Math.max(0, (w - all) / (ws.length - 1)) : 0;
+  let best = w, first = 0;
+  for (let i = 1; i < ws.length; i++) { first += ws[i - 1] + (i > 1 ? gap : 0); best = Math.min(best, Math.max(first, w - first - gap)); }
+  return best;
+}

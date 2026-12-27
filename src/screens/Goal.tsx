@@ -14,6 +14,7 @@ const FILL: Record<Kind, object> = { past: { backgroundColor: C.dotPast }, today
 let still = false; // the phone asks for less motion
 const look = () => { AccessibilityInfo.isReduceMotionEnabled().then((v) => { still = v; }).catch(() => {}); };
 look();
+export const isStill = () => still;
 
 function Dot({ kind, size }: { kind: Kind; size: number }) {
   const z = useRef(new Animated.Value(1)).current, was = useRef(kind);
@@ -37,14 +38,20 @@ export function GoalGrid({ p, today }: { p: Project; today: string }) {
   );
 }
 
+// The top line: the count, and for a few seconds after adding, "+10 · Undo"
 export function GoalLine({ p, today }: { p: Project; today: string }) {
-  const { fresh } = useNav(), wide = useWide(), total = sum(weekCounts(p, today)), goal = p.goal!.n;
+  const { fresh } = useNav(), total = sum(weekCounts(p, today)), goal = p.goal!.n;
   const l = fresh?.pid === p.id ? fresh.last : null, undo = l && p.log?.[l.id]?.[1] === l.sum ? l : null; // changed since: nothing to undo here
+  useEffect(() => {
+    if (!l) return;
+    const t = setTimeout(() => { const f = getNav().fresh; if (f?.last === l) setNav({ fresh: { ...f, last: null } }); }, p.tasks.some((x) => x.id === l.id) ? 5000 : 10000); // dots without a task have no tick to take back, so longer
+    return () => clearTimeout(t);
+  }, [l]);
   return (
-    <View style={[g.line, wide && g.wide]}>
+    <View style={g.line}>
       <Text style={[g.t, { flexShrink: 1 }]}><Text style={g.n}>{total}</Text>{` of ${goal} outreach`}</Text>
-      {undo ? <Pressable style={g.undo} hitSlop={{ left: 16, right: 16 }} onPress={once(undoDots)} accessibilityRole="button" accessibilityLabel={`Added ${undo.n}. Undo`}><Text style={[g.t, { color: C.gold }]}>{`+${undo.n} · Undo`}</Text></Pressable>
-        : <Text style={[g.t, total >= goal && { color: C.gold }]}>{total >= goal ? 'Week done' : `${goal - total} to go`}</Text>}
+      {undo ? <Pressable style={g.undo} hitSlop={{ left: 14, right: 16 }} onPress={once(undoDots)} accessibilityRole="button" accessibilityLabel={`Added ${undo.n}. Undo`}><Text style={[g.t, { color: C.gold }]}>{`+${undo.n} · Undo`}</Text></Pressable>
+        : total >= goal ? <Text style={[g.t, { color: C.gold }]}>Week done</Text> : null}
     </View>
   );
 }
@@ -70,10 +77,10 @@ const g = StyleSheet.create({
   grid: { marginTop: 47, gap: 6.2 },
   wide: { width: '100%', maxWidth: 620 },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
-  line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 8, minHeight: 20 },
+  line: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 14 },
   t: { fontFamily: F.body, fontSize: 15, lineHeight: 20, color: C.mut },
   n: { fontFamily: F.bold, color: C.ink },
-  undo: { height: 44, marginVertical: -12, justifyContent: 'center' },
+  undo: { height: 44, justifyContent: 'center' },
   title: st.sheetTitle,
   three: { flexDirection: 'row', gap: 12, marginTop: 20 },
   big: { flex: 1, height: 64, borderRadius: 18, backgroundColor: C.field, alignItems: 'center', justifyContent: 'center' },

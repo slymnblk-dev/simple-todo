@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countLetters, cutAfter, elapsed, endsAt, filledLetters, freshProjects, headLine, letters, minutesLeft, nameTaken, nextOpen, progress, pruneProjects, readProjects, tasksIn, type Project } from './projectLogic.ts';
+import { countLetters, cutAfter, elapsed, endsAt, filledLetters, freshProjects, headLine, letters, minutesLeft, nameTaken, nextOpen, progress, pruneProjects, readProjects, tasksIn, twoLines, type Project } from './projectLogic.ts';
 
 const proj = (): Project => ({ id: 'p', name: 'Website', tasks: [
   { id: 'a', t: 'A', list: 'today', min: 25, doneOn: '2026-12-24' }, { id: 'b', t: 'B', list: 'today', min: 25 },
@@ -71,4 +71,10 @@ test('names must be unique; damaged saves load safely', () => {
   const r = readProjects({ items: [null, { id: 'x', name: 'X', tasks: [{ id: 1, t: 'ok', list: 'nope', min: 7 }, { t: 3 }] }], focus: { pid: 'x' } });
   assert.deepEqual(r.items, [{ id: 'x', name: 'X', tasks: [{ id: '1', t: 'ok', list: 'today', min: 25 }] }]);
   assert.equal(r.focus, null);
+});
+
+test('a long name breaks where both lines are shortest', () => {
+  assert.equal(twoLines([90, 40, 60, 30], 250), 140); // gaps of 10: "90 40" and "60 30"
+  assert.equal(twoLines([200], 200), 200);
+  assert.equal(twoLines([10, 200], 220), 200);
 });

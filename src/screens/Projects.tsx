@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
-import { countLetters, current, cutAfter, filledLetters, headLine, progress, tasksIn, type PList, type Project, type PTask } from '../projectLogic';
+import { countLetters, current, cutAfter, filledLetters, headLine, progress, tasksIn, twoLines, type PList, type Project, type PTask } from '../projectLogic';
 import { slotOf } from '../moves';
 import { goalOn, tagged } from '../goalLogic';
-import { GoalGrid, GoalLine } from './Goal';
+import { GoalGrid, GoalLine, isStill } from './Goal';
 import { useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { openProject, saveProject, startFocus, toggleTask } from '../projects';
@@ -33,19 +33,22 @@ export function FillName({ text, share, size, lines, start, quick }: { quick?: b
   );
 }
 
-// The project's name as big as fits on one line; long names go smaller and wrap
+// The project's name as big as fits on one line; long names go smaller, on two lines
 function BigName({ text, share }: { text: string; share: number | null }) {
   const { width } = useWindowDimensions(), wide = useWide();
-  const [w, setW] = useState(0);
+  const words = text.split(' '), [w, setW] = useState(0), [ws, setWs] = useState<number[]>([]); // one name each: the parent gives another name another key
   const BIG = wide ? 236 : 84, SMALL = wide ? 96 : 46;
   const room = wide ? Math.min(width - RAIL, 1500) - SIDE - END - 8 : width - 48 - 2;
-  const fit = w ? Math.floor(Math.min(BIG, (BIG * room) / (w + 2 + (wide ? BIG * 0.05 : 0)))) : 0, size = fit >= SMALL ? fit : Math.max(28, Math.min(SMALL, Math.floor((2.6 * room * BIG) / Math.max(1, w)))); // three lines at most
+  const ready = w > 0 && words.every((_, i) => ws[i] > 0), edge = wide ? BIG * 0.05 : 0;
+  const fit = ready ? Math.floor(Math.min(BIG, (BIG * room) / (w + 2 + edge))) : 0, two = ready ? Math.min(SMALL, Math.floor((BIG * room * 0.98) / (twoLines(ws, w) + edge))) : 0;
+  const size = fit >= SMALL ? fit : two >= 28 ? two : Math.max(28, Math.min(SMALL, Math.floor((2.6 * room * BIG) / Math.max(1, w)))); // no good place to break: three lines at most
   return (
     <View style={{ flexShrink: 1, minWidth: 0 }}>
       <View style={j.measure} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
         <Text allowFontScaling={false} numberOfLines={1} onLayout={(e) => setW(e.nativeEvent.layout.width)} style={[j.fill, { fontSize: BIG, letterSpacing: -BIG * 0.04, alignSelf: 'flex-start' }]}>{text}</Text>
+        {words.map((x, i) => <Text key={i} allowFontScaling={false} numberOfLines={1} onLayout={(e) => { const n = e.nativeEvent.layout.width; setWs((a) => { const b = [...a]; b[i] = n; return b; }); }} style={[j.fill, { fontSize: BIG, letterSpacing: -BIG * 0.04, alignSelf: 'flex-start' }]}>{x}</Text>)}
       </View>
-      {w ? <FillName text={text} share={share} size={size} lines={fit < SMALL ? 3 : 1} /> : null}
+      {ready ? <FillName text={text} share={share} size={size} lines={fit < SMALL ? 3 : 1} /> : null}
     </View>
   );
 }
@@ -59,20 +62,18 @@ export default function Projects({ height }: { height: number }) {
 
   const list: PList = plist === 'week' && !week ? 'today' : plist;
   const tasks = tasksIn(p, list, week), { done, total } = progress(p);
-  const next = list === 'today' ? tasks.find((t) => !t.doneOn) : undefined;
   const tabs: [PList, string][] = [['today', 'Today'], ...(week ? [['week', 'This week'] as [PList, string]] : []), ['later', 'Later']];
   return (
     <View>
       <View style={j.top}>
-        <Text style={j.sub}>{headLine(p, list, week)}</Text>
+        {goal ? <GoalLine key={p.id} p={p} today={today} /> : <Text style={j.sub}>{headLine(p, list, week)}</Text>}
         <Pressable style={j.icon} onPress={() => setNav({ task: { id: null } })} accessibilityLabel="Add a task"><Ico d={ICON.plus} size={24} /></Pressable>
       </View>
       {goal ? <GoalGrid key={p.id} p={p} today={today} /> : null}
       <View style={goal ? j.nameGoal : [j.nameBox, { minHeight: height < 700 ? 120 : 150 }, wide && { minHeight: 0, marginTop: 20, marginBottom: 30 }]}>
         <Pressable style={j.nameRow} onPress={() => setNav({ picker: true })} accessibilityRole="button" accessibilityLabel={`${p.name}, ${headLine(p, 'today', week)}. Switch project`}>
-          <BigName key={p.id} text={p.name} share={list === 'today' ? (total ? done / total : 0) : null} />
+          <BigName key={p.id + p.name} text={p.name} share={list === 'today' ? (total ? done / total : 0) : null} />
         </Pressable>
-        {goal ? <GoalLine p={p} today={today} /> : null}
       </View>
       <View style={j.tabs} accessibilityRole="tablist">
         {tabs.map(([k, label]) => (
@@ -81,7 +82,7 @@ export default function Projects({ height }: { height: number }) {
           </Pressable>
         ))}
       </View>
-      <View style={wide && { maxWidth: 620 }}>{tasks.map((t) => <TaskRow key={t.id} t={t} next={t === next} {...tagged(s, t.id, t.t)} note={NTH[slotOf(s, today, t.id)]} onFocus={() => startFocus(p.id, t.id)} />)}</View>
+      <Tasks key={`${p.id} ${list}`} p={p} tasks={tasks} list={list} />
       {!wide && !s.ui.swiped && tasks.some((t) => !t.doneOn) ? <Text style={[j.hint, { marginTop: 14 }]}>Swipe a task right to focus</Text> : null}
       {!tasks.length ? (
         <Pressable style={j.empty} onPress={() => setNav({ task: { id: null } })} accessibilityRole="button">
@@ -91,6 +92,42 @@ export default function Projects({ height }: { height: number }) {
       ) : null}
     </View>
   );
+}
+
+// What's left to do, then one row for everything finished. That row is closed each time the page opens.
+// A task you tick stays where it is for a moment, so a wrong tap is easy to take back. They all leave together after the last tick, never while you are ticking.
+export const HOLD = 5000;
+function Tasks({ p, tasks, list }: { p: Project; tasks: PTask[]; list: PList }) {
+  const { s, today } = useGrow(), wide = useWide();
+  const [open, setOpen] = useState(false), [held, setHeld] = useState<string[]>([]), [away, setAway] = useState(false);
+  const tick = (t: PTask) => { const was = !!t.doneOn; toggleTask(t.id); setAway(false); setHeld((h) => [...h.filter((x) => x !== t.id), ...(was ? [] : [t.id])]); };
+  useEffect(() => {
+    if (!held.length) return;
+    const t = setTimeout(() => { if (away || isStill()) { setHeld([]); setAway(false); } else setAway(true); }, away ? LEAVE : HOLD);
+    return () => clearTimeout(t);
+  }, [held, away]);
+  const stays = (t: PTask) => !t.doneOn || held.includes(t.id), done = tasks.filter((t) => t.doneOn && (away || !stays(t)));
+  const next = list === 'today' ? tasks.find((t) => !t.doneOn) : undefined;
+  const row = (t: PTask) => <TaskRow t={t} next={t === next} {...tagged(s, t.id, t.t)} note={NTH[slotOf(s, today, t.id)]} onToggle={() => tick(t)} onFocus={() => startFocus(p.id, t.id)} />;
+  return (
+    <View style={wide && { maxWidth: 620 }}>
+      {tasks.filter(stays).map((t) => <Leaving key={t.id} on={away && !!t.doneOn}>{row(t)}</Leaving>)}
+      {done.length ? (
+        <Pressable style={({ pressed }) => [j.row, pressed && { opacity: 0.6 }]} onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${done.length} done`} accessibilityHint={open ? 'Hides them' : 'Shows them'}>
+          <View style={j.check}><View style={[j.ring, j.ringDone]}><Check size={15} /></View></View>
+          <Text style={[j.task, { flex: 1, color: C.mut }]}>{`${done.length} done`}</Text>
+          <View style={open && { transform: [{ rotate: '180deg' }] }}><Ico d={ICON.down} size={20} color={C.mut} /></View>
+        </Pressable>
+      ) : null}
+      {open ? done.filter((t) => !stays(t)).map((t) => <View key={t.id} style={{ paddingLeft: 20 }}>{row(t)}</View>) : null}
+    </View>
+  );
+}
+const LEAVE = 240;
+function Leaving({ on, children }: { on: boolean; children: React.ReactNode }) {
+  const v = useRef(new Animated.Value(1)).current, h = useRef(0);
+  useEffect(() => { v.setValue(1); if (on) Animated.timing(v, { toValue: 0, duration: LEAVE - 20, useNativeDriver: false }).start(); return () => v.stopAnimation(); }, [on]);
+  return <Animated.View onLayout={(e) => { if (!on) h.current = e.nativeEvent.layout.height; }} style={on && { height: v.interpolate({ inputRange: [0, 1], outputRange: [0, h.current] }), opacity: v, overflow: 'hidden' }}>{children}</Animated.View>;
 }
 
 // Swipe something open to the right: "Focus" shows behind it and turns green once letting go will start it.
@@ -145,14 +182,14 @@ export function FocusRow({ t, done, next, note, pts, onToggle, onEdit, onFocus, 
         </Pressable>
         {note ? <Text style={j.note}>{note}</Text> : null}
         {wide && !done ? <HoverBtn shown={hover} label="Focus" name={`Focus on ${t}`} onPress={onFocus} color={C.green} /> : null}
-        {pts ? <Text style={[j.pts, done && { color: C.mut }]}>{`+${pts}`}</Text> : null}
+        {pts && !done ? <Text style={j.pts}>{`+${pts}`}</Text> : null}
       </View>
     )}</SwipeFocus>
   );
 }
 const NTH = ['First', 'Second', 'Third']; // borrowed as one of today's three
-function TaskRow({ t, text, pts, next, note, onFocus }: { t: PTask; text: string; pts: number; next: boolean; note?: string; onFocus: () => void }) {
-  return <FocusRow t={text} pts={pts} done={!!t.doneOn} next={next} note={note} hint={[note && `${note} of today’s three`, pts && `Adds ${pts} outreach`].filter(Boolean).join('. ') || undefined} onToggle={() => toggleTask(t.id)} onEdit={() => setNav({ task: { id: t.id } })} onFocus={onFocus} />;
+function TaskRow({ t, text, pts, next, note, onToggle, onFocus }: { t: PTask; text: string; pts: number; next: boolean; note?: string; onToggle: () => void; onFocus: () => void }) {
+  return <FocusRow t={text} pts={pts} done={!!t.doneOn} next={next} note={note} hint={[note && `${note} of today’s three`, pts && `Adds ${pts} outreach`].filter(Boolean).join('. ') || undefined} onToggle={onToggle} onEdit={() => setNav({ task: { id: t.id } })} onFocus={onFocus} />;
 }
 
 // Shows while the mouse is over its row, or when reached with the Tab key
@@ -222,13 +259,13 @@ function FirstProject({ height }: { height: number }) {
 
 const j = StyleSheet.create({
   fill: { fontFamily: F.display, color: C.ink, includeFontPadding: false },
-  measure: { position: 'absolute', width: 4000, opacity: 0 },
+  measure: { position: 'absolute', width: 4000, height: 1, overflow: 'hidden', opacity: 0 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', height: 44, marginTop: -8, marginRight: -10 },
   title: { fontFamily: F.display, fontSize: 34, lineHeight: 40, letterSpacing: -1.2, color: C.ink },
   sub: { fontFamily: F.body, fontSize: 14, color: C.mut },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   nameBox: { justifyContent: 'flex-end', marginBottom: 24 },
-  nameGoal: { marginTop: 4, marginBottom: 18 },
+  nameGoal: { marginTop: 8, marginBottom: 18 },
   nameRow: { alignSelf: 'flex-start', maxWidth: '100%' },
   tabs: { flexDirection: 'row', gap: 22, marginBottom: 8 },
   tab: { height: 44, justifyContent: 'center' },
