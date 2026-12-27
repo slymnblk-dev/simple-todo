@@ -149,3 +149,10 @@ test('a good save opens unchanged', () => {
   s.backlog = [{ id: 'x', t: 'later', doneOn: T }]; s.ui = { recapSeen: '2026-12-07', swiped: true }; s.projects = { cur: 'p', focus: null, items: [{ id: 'p', name: 'P', tasks: [] }] };
   assert.deepEqual(readState(JSON.parse(JSON.stringify(s)), T), s);
 });
+
+test('hiding the menu: off for everyone until chosen, and only the two known ways', () => {
+  const of = (settings: object) => { const x = readState({ days: {}, settings }, T)!.settings; return [x.hideMenu, x.menuHow]; };
+  assert.deepEqual(of({}), [false, 'line']);
+  assert.deepEqual(of({ hideMenu: true, menuHow: 'scroll' }), [true, 'scroll']);
+  assert.deepEqual(of({ hideMenu: true, menuHow: 'other' }), [true, 'line']);
+});

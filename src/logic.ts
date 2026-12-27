@@ -8,7 +8,7 @@ export type Item = { t: string; d: boolean; from?: string }; // from: the backlo
 export type Day = { items: Item[]; bonus?: Item[] };
 export type Freq = { type: 'daily' | 'weekly' | 'days'; n: number; days: number[] };
 export type Habit = { id: string; name: string; freq: Freq; target: number; createdAt: string; log: Record<string, number> };
-export type Settings = { morning: boolean; time: string; evening: boolean; backlog: boolean; habits: boolean; garden: boolean; projects: boolean; week: boolean; goals: boolean; blocks: boolean; blockAlert: boolean };
+export type Settings = { morning: boolean; time: string; evening: boolean; backlog: boolean; habits: boolean; garden: boolean; projects: boolean; week: boolean; goals: boolean; blocks: boolean; blockAlert: boolean; hideMenu: boolean; menuHow: 'line' | 'scroll' }; // the menu: each device has its own choice
 // Backlog: up to 5 tasks kept for later. They show on Today only once the day's three are done.
 export type BacklogItem = { id: string; t: string; doneOn?: string };
 export type State = {
@@ -23,7 +23,7 @@ export type State = {
   ui: { recapSeen?: string; swiped?: boolean; held?: boolean };
 };
 
-export const DEFAULT_SETTINGS: Settings = { morning: false, time: '08:00', evening: false, backlog: false, habits: false, garden: false, projects: false, week: false, goals: true, blocks: false, blockAlert: false };
+export const DEFAULT_SETTINGS: Settings = { morning: false, time: '08:00', evening: false, backlog: false, habits: false, garden: false, projects: false, week: false, goals: true, blocks: false, blockAlert: false, hideMenu: false, menuHow: 'line' };
 export const PHOTO_MAX = 90000; // letters
 export const isPhoto = (v: unknown): v is string => typeof v === 'string' && v.length <= PHOTO_MAX && /^[A-Za-z0-9+/]*={0,2}$/.test(v);
 export const freshState = (): State => ({ days: {}, name: '', settings: { ...DEFAULT_SETTINGS }, habits: { items: [] }, backlog: [], projects: freshProjects(), blocks: [], ui: {} });
@@ -43,6 +43,7 @@ export function readState(v: any, todayKey: string): State | null {
   const settings = { ...DEFAULT_SETTINGS }, was = obj(v.settings);
   for (const k of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) if (typeof was[k] === typeof DEFAULT_SETTINGS[k]) (settings as any)[k] = was[k];
   if (!/^\d{2}:\d{2}$/.test(settings.time)) settings.time = DEFAULT_SETTINGS.time;
+  if (settings.menuHow !== 'scroll') settings.menuHow = 'line';
   if (!('backlog' in was) && was.bonus) settings.backlog = true; // Bonus tasks became Backlog
   const habits = arr(v.habits?.items).filter((h) => h?.id && typeof h.name === 'string').map((h): Habit => {
     const log: Habit['log'] = {}, l = obj(h.log);

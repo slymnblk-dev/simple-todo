@@ -9,12 +9,12 @@ import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
 import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium';
 import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
 import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
-import Svg, { Path } from 'react-native-svg';
 import { checkDay, loadState, update, useGrow } from './src/store';
 import { back, closeAll, getNav, goTab, setNav, useNav, type Tab } from './src/nav';
 import { st as ui, ToastHost, useKeyboard, useReveal } from './src/ui';
-import { C, F, ICON } from './src/theme';
+import { C, F } from './src/theme';
 import { END, RAIL, SIDE, useKeys, useRoomy, useWide } from './src/wide';
+import Menu, { type OnScroll } from './src/Menu';
 import Today from './src/screens/Today';
 import Win from './src/screens/Win';
 import Projects from './src/screens/Projects';
@@ -94,6 +94,8 @@ function Main() {
   const nav = useNav();
   const kb = useKeyboard();
   const scroll = useRef<ScrollViewInstance>(null), onScroll = useReveal(scroll, kb);
+  const menu: OnScroll = useRef(null), seen = useRef({ y: 0, all: 0, box: 0 }); // tells the menu how far the page is scrolled
+  const tell = (x: Partial<typeof seen.current>) => { Object.assign(seen.current, x); menu.current?.(seen.current.y, seen.current.all - seen.current.box); };
   const covered = !!(nav.sheet || nav.detail || nav.task || nav.project || nav.block || nav.outreach || nav.photo || nav.ask); // a sheet is on top: screen readers skip what's behind
   const typing = kb > 0 && !covered;
   const wide = useWide(), roomy = useRoomy();
@@ -132,7 +134,7 @@ function Main() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       {/* ends above the keyboard; the bottom bar hides while you type */}
-      <ScrollView ref={scroll} onScroll={onScroll} scrollEventThrottle={16} style={{ flex: 1, marginBottom: typing ? kb : 0, marginLeft: wide ? RAIL : 0 }} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
+      <ScrollView ref={scroll} onScroll={(e) => { onScroll(e); tell({ y: e.nativeEvent.contentOffset.y }); }} onContentSizeChange={(_w, all) => tell({ all })} onLayout={(e) => tell({ box: e.nativeEvent.layout.height })} scrollEventThrottle={16} style={{ flex: 1, marginBottom: typing ? kb : 0, marginLeft: wide ? RAIL : 0 }} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
         contentContainerStyle={wide ? a.page : { ...(roomy ? a.column : null), paddingTop: 30 + ins.top, paddingHorizontal: 24, paddingBottom: 32 + (typing ? 0 : navH) }}>
         {nav.tab === 'today' && <Today height={height} />}
         {nav.tab === 'blocks' && <Blocks height={height} />}
@@ -145,20 +147,7 @@ function Main() {
       {/* what scrolls up stays out of the clock and battery icons */}
       <View pointerEvents="none" style={[a.top, { height: ins.top }]} />
 
-      {!typing && bar && (
-        <View importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} style={wide ? a.rail : [a.nav, roomy && a.navRoomy, { paddingBottom: 10 + ins.bottom }]}>
-          {tabs.map((t) => {
-            const on = nav.tab === t || (t === 'today' && !wide && nav.tab === 'profile');
-            return (
-              <Pressable key={t} style={wide ? [a.railBtn, t === 'profile' && { marginTop: 'auto' }] : a.navBtn} onPress={() => goTab(t)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t === 'blocks' ? 'Time blocks' : t[0].toUpperCase() + t.slice(1)}>
-                <Svg width={30} height={30} viewBox="0 0 24 24" fill="none">
-                  <Path d={ICON[t]} stroke={on ? C.ink : C.navOff} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
-                </Svg>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
+      {!typing && bar && <Menu tabs={tabs} covered={covered} scroll={menu} />}
 
       <ToastHost bottom={(kb || navH) + 14} />
       <Win open={nav.win} />
@@ -177,18 +166,13 @@ function Main() {
 }
 
 const a = StyleSheet.create({
-  // desktop: a slim row of icons on the left, one roomy page next to it
   column: { width: '100%', maxWidth: 520, alignSelf: 'center' },
-  navRoomy: { justifyContent: 'center', paddingHorizontal: '25%' },
+  // desktop: one roomy page next to the row of icons
   page: { flexGrow: 1, width: '100%', alignSelf: 'center', maxWidth: 1500, paddingTop: 40, paddingBottom: 56, paddingLeft: SIDE, paddingRight: END },
-  rail: { position: 'absolute', left: 0, top: 0, bottom: 0, width: RAIL, paddingVertical: 28, alignItems: 'center', gap: 14 },
-  railBtn: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
   failed: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: C.bg },
   failedT: { fontFamily: F.display, fontSize: 28, letterSpacing: -0.8, color: C.ink },
   failedS: { fontFamily: F.body, fontSize: 15, color: C.mut, marginTop: 8, marginBottom: 28 },
   top: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: C.bg },
-  nav: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', justifyContent: 'space-around', paddingTop: 8, paddingHorizontal: 10, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line },
-  navBtn: { flex: 1, height: 60, alignItems: 'center', justifyContent: 'center' },
 });
 
 if (Platform.OS === 'web') {

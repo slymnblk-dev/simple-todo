@@ -185,6 +185,17 @@ def goal():
     tap('Today', last=True); tap('Projects'); see('15 of 100 outreach', 'green next time', part=True); ok(not find('Mark not done: Send emails'), 'closed again'); shot('g7-green'); start(); tap('Projects'); see('15 of 100 outreach', 'kept after a restart', part=True)
     profile(); tap('Settings'); tap('Weekly goals', last=True, wait=1.5); shot('g8-settings'); tap('Projects', last=True); ok(not find('outreach', part=True), 'hidden from Settings'); tap('1 done', wait=1); see('Mark not done: Send emails +10', 'plain text then')
 
+def menu():
+    """Settings, Hide the menu: a small line after 2 seconds, or away while scrolling down."""
+    profile(); tap('Settings'); down(); ok(find('Hide the menu'), 'the choice is there'); tap('Hide the menu', last=True, wait=0.3); shot('m0-on'); time.sleep(3)
+    ok(find('Show the menu') , 'only the line is left'); shot('m1-line'); tap('Show the menu', wait=0.4); shot('m2-open'); ok(find('Clear today'), 'the first tap only opens it')
+    time.sleep(3); start(); time.sleep(1); ok(find('Show the menu'), 'kept after a restart'); shot('m3-today')
+    x = find('Show the menu'); cx, cy = (x['b'][0] + x['b'][2]) // 2, (x['b'][1] + x['b'][3]) // 2
+    sh(f'input tap {cx} {cy}; sleep 0.6; input tap {x["b"][2] - 90} {cy}'); time.sleep(1.5); ok(not on_today(), 'the second tap goes to a page'); shot('m4-page')
+    sh('input keyevent KEYCODE_BACK'); start(); time.sleep(3); tap('Profile', wait=1); tap('Settings', wait=1); down(); tap('Scroll', wait=1); sh('input swipe 540 700 540 1700 250'); time.sleep(1.2)
+    shot('m5-scroll-top'); down(); shot('m6-scroll-down'); ok(not find('Show the menu'), 'no line with Scroll'); sh('input swipe 540 900 540 1100 300'); time.sleep(1); shot('m7-scroll-up')
+    down(); tap('Hide the menu', last=True, wait=3); ok(not find('Show the menu') and find('Today'), 'off: the menu stays')
+
 def win():
     tap('Today')
     # three quick ticks: nothing may cover the next circle

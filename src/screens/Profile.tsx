@@ -9,7 +9,7 @@ import { getState, getToday, update, useGrow } from '../store';
 import { pickPhoto, usePicked } from '../photo';
 import { goTab, setNav, useNav } from '../nav';
 import { mayNotify, syncReminders } from '../reminders';
-import { Ico, Line, once, oneLine, Sheet, st, Switch, toast, useDraft, WRAP } from '../ui';
+import { Ico, Line, once, oneLine, Pick, Sheet, st, Switch, toast, useDraft, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
 import { useWide, WEB } from '../wide';
 import { useSync } from '../sync';
@@ -188,6 +188,17 @@ function Settings() {
         {row('Habits', <Switch on={st.habits} onPress={() => flip('habits')} label="Habits tab" />)}
         {row('Garden', <Switch on={st.garden} onPress={() => flip('garden')} label="Garden tab" />)}
         {row('Backlog', <Switch on={st.backlog} onPress={() => flip('backlog')} label="Backlog" />)}
+        {wide || st.blocks || st.projects || st.habits || st.garden ? ( // with only Today there is no menu
+          <>
+            {row('Hide the menu', <Switch on={st.hideMenu} onPress={() => update((x) => { x.settings.hideMenu = !x.settings.hideMenu; })} label="Hide the menu" />)}
+            {st.hideMenu ? (
+              <View style={{ paddingLeft: 18, marginTop: -6, paddingBottom: 8 }}>
+                <Pick size={16} value={st.menuHow} onChange={(v) => update((x) => { x.settings.menuHow = v; })} options={[['line', 'Line'], ['scroll', 'Scroll']]} />
+                <Text style={p.whoSub}>{st.menuHow === 'line' ? `Shrinks to a small line after 2 seconds. ${wide ? 'Move the mouse there' : 'Tap it'} to open.` : 'Hides as you scroll down, comes back as you scroll up.'}</Text>
+              </View>
+            ) : null}
+          </>
+        ) : null}
       </View>
 
       <Text style={p.group}>Account</Text>
