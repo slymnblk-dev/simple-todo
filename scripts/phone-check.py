@@ -150,7 +150,7 @@ def moves():
     tap('Edit: Call the printer', wait=1.5); see('Your second spot is free'); shot('a5-window'); field(-1); typing('a6-typing', ['Save', 'Delete']); key('KEYCODE_BACK')
     tap('One of today’s three', last=True); see('It’s your second'); tap('Save', wait=1.5); see('Today'); shot('a7-borrowed')
     tap('Today', last=True); see('Second · Backlog'); time.sleep(2); tap('Mark done: Call the printer', wait=1.5); tap('Mark done: Walk', part=True, wait=1.5); see('2'); shot('a8-ticked')
-    tap('Projects'); see('1 of 1 · done for today', 'ticked in its project too'); see('First'); shot('a9-project')
+    tap('Projects'); see('1 of 1 · done for today', 'ticked in its project too'); tap('1 done', wait=1); see('First'); shot('a9-project')
 
 def blocks():
     """Time blocks: what's on now, Focus, and the message when one starts."""
