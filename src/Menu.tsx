@@ -28,7 +28,7 @@ function useReader() { // with TalkBack on, the menu always stays
 export default function Menu({ tabs, covered, scroll }: { tabs: Tab[]; covered: boolean; scroll: OnScroll }) {
   const nav = useNav(), { s } = useGrow(), ins = useSafeAreaInsets(), wide = useWide(), roomy = useRoomy(), reader = useReader();
   const how = s.settings.hideMenu && !reader ? s.settings.menuHow : null;
-  const [away, setAway] = useState(false), v = useRef(new Animated.Value(0)).current;
+  const [away, setAway] = useState(false), line = useRef(new Animated.Value(0)).current, slid = useRef(new Animated.Value(0)).current;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), over = useRef(false), last = useRef(0), still = useRef(false);
   const show = () => {
     clearTimeout(timer.current); setAway(false);
@@ -38,11 +38,12 @@ export default function Menu({ tabs, covered, scroll }: { tabs: Tab[]; covered: 
   // another page, another choice, or back in the app: it shows first
   useEffect(() => { last.current = 0; show(); return () => clearTimeout(timer.current); }, [how, wide, nav.tabVisit, nav.settings, nav.picker, nav.backlog]);
   useEffect(() => { const sub = AppState.addEventListener('change', (x) => { if (x === 'active') show(); }); return () => sub.remove(); }, [how]);
+  // Both ways stay connected to the views all the time. Android keeps the last look of a view that is let go, so switching ways would leave the icons invisible.
   useEffect(() => {
-    if (still.current) { v.setValue(away ? 1 : 0); return; }
-    const move = Animated.timing(v, { toValue: away ? 1 : 0, duration: how === 'scroll' ? 240 : away ? 400 : 180, easing: Easing.out(Easing.quad), useNativeDriver: !WEB });
+    const go = (x: Animated.Value, to: number, duration: number) => Animated.timing(x, { toValue: to, duration: still.current ? 0 : duration, easing: Easing.out(Easing.quad), useNativeDriver: !WEB });
+    const move = Animated.parallel([go(line, how === 'line' && away ? 1 : 0, away ? 400 : 180), go(slid, how === 'scroll' && away ? 1 : 0, 240)]);
     move.start(); return () => move.stop();
-  }, [away]);
+  }, [away, how]);
   useEffect(() => {
     scroll.current = how !== 'scroll' ? null : (y, room) => {
       if (y <= 10 || room <= 40) { last.current = Math.max(0, y); setAway(false); return; } // at the top, or nothing left to scroll: never leave it hidden
@@ -54,17 +55,17 @@ export default function Menu({ tabs, covered, scroll }: { tabs: Tab[]; covered: 
     return () => { scroll.current = null; };
   });
 
-  const size = 79 + ins.bottom, line = how === 'line', gone = v.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
-  const slide = how === 'scroll' ? { transform: [wide ? { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, -RAIL] }) } : { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, size + 4] }) }] } : null;
+  const size = 79 + ins.bottom, gone = { opacity: line.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) };
+  const slide = { transform: [wide ? { translateX: slid.interpolate({ inputRange: [0, 1], outputRange: [0, -RAIL] }) } : { translateY: slid.interpolate({ inputRange: [0, 1], outputRange: [0, size + 4] }) }] };
   const hover = wide && MOUSE && how ? { onMouseEnter: () => { over.current = true; show(); }, onMouseLeave: () => { over.current = false; show(); } } : null;
   return (
     <View {...hover} pointerEvents={wide ? 'auto' : 'box-none'} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} style={wide ? m.railBox : m.box}>
       <Animated.View pointerEvents={away ? 'none' : 'auto'} style={[wide ? m.rail : [m.nav, roomy && m.roomy, { paddingBottom: 10 + ins.bottom }], slide]}>
-        {wide ? null : <Animated.View style={[m.edge, line && { opacity: gone }]} />}
+        {wide ? null : <Animated.View style={[m.edge, gone]} />}
         {tabs.map((t) => {
           const on = nav.tab === t || (t === 'today' && !wide && nav.tab === 'profile');
           return (
-            <Animated.View key={t} style={[wide ? t === 'profile' && { marginTop: 'auto' } : { flex: 1 }, line && { opacity: gone }]}>
+            <Animated.View key={t} style={[wide ? t === 'profile' && { marginTop: 'auto' } : { flex: 1 }, gone]}>
               <Pressable style={wide ? m.railBtn : m.btn} onPress={() => { goTab(t); show(); }} onFocus={how ? show : undefined} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t === 'blocks' ? 'Time blocks' : t[0].toUpperCase() + t.slice(1)}>
                 <Svg width={30} height={30} viewBox="0 0 24 24" fill="none">
                   <Path d={ICON[t]} stroke={on ? C.ink : C.navOff} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
@@ -74,9 +75,9 @@ export default function Menu({ tabs, covered, scroll }: { tabs: Tab[]; covered: 
           );
         })}
       </Animated.View>
-      {line && away ? ( // on top of the hidden icons: the first tap only opens the menu
+      {how === 'line' && away ? ( // on top of the hidden icons: the first tap only opens the menu
         <Pressable style={wide ? m.wakeRail : [m.wake, { height: size }]} onPress={show} accessibilityRole="button" accessibilityLabel="Show the menu">
-          <Animated.View style={[wide ? m.lineRail : m.line, { opacity: v }]} />
+          <Animated.View style={[wide ? m.lineRail : m.line, { opacity: line }]} />
         </Pressable>
       ) : null}
     </View>

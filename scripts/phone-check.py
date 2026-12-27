@@ -193,8 +193,9 @@ def menu():
     x = find('Show the menu'); cx, cy = (x['b'][0] + x['b'][2]) // 2, (x['b'][1] + x['b'][3]) // 2
     sh(f'input tap {cx} {cy}; sleep 0.6; input tap {x["b"][2] - 90} {cy}'); time.sleep(1.5); ok(not on_today(), 'the second tap goes to a page'); shot('m4-page')
     sh('input keyevent KEYCODE_BACK'); start(); time.sleep(3); tap('Profile', wait=1); tap('Settings', wait=1); down(); tap('Scroll', wait=1); sh('input swipe 540 700 540 1700 250'); time.sleep(1.2)
-    shot('m5-scroll-top'); down(); shot('m6-scroll-down'); ok(not find('Show the menu'), 'no line with Scroll'); sh('input swipe 540 900 540 1100 300'); time.sleep(1); shot('m7-scroll-up')
-    down(); tap('Hide the menu', last=True, wait=3); ok(not find('Show the menu') and find('Today'), 'off: the menu stays')
+    shot('m5-scroll-top'); see('Today', 'the icons are back after choosing Scroll'); down(); shot('m6-scroll-down'); ok(not find('Today'), 'scrolling down hides it'); ok(not find('Show the menu'), 'no line with Scroll'); sh('input swipe 540 900 540 1100 300'); time.sleep(1); shot('m7-scroll-up'); see('Today', 'scrolling up brings it back')
+    down(); tap('Hide the menu', last=True, wait=3); ok(not find('Show the menu') and find('Today'), 'off: the menu stays'); shot('m8-off')
+    tap('Hide the menu', last=True, wait=0.5); tap('Line', wait=4); ok(find('Show the menu') and not find('Today'), 'a line again'); shot('m9-line'); tap('Hide the menu', last=True, wait=2); see('Today', 'off again while it was a line')
 
 def win():
     tap('Today')
