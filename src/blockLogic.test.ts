@@ -62,7 +62,7 @@ test('Focus on a block ends with it, and a new day starts empty', () => {
 });
 test('Loading: broken blocks are skipped or put right', () => {
   const v = readState({ days: {}, settings: { blockView: 'parts', blocks: true }, blocks: [null, { id: 1 }, { id: 'a', t: 'x', day: T, at: 5000, min: -1, part: 'night' }, { id: 'b', t: 'y', day: 'no' }] }, T)!;
-  assert.deepEqual(v.blocks, [{ id: 'a', day: T, t: 'x', d: false, at: 540, min: 30 }]); assert.ok(!('blockView' in v.settings)); assert.deepEqual(readState({ days: {} }, T)!.blocks, []);
+  assert.deepEqual(v.blocks, [{ id: 'a', day: T, t: 'x', d: false, at: 540, min: 30 }]); assert.equal(v.settings.blockView, 'timeline'); assert.deepEqual(readState({ days: {} }, T)!.blocks, []);
 });
 test('Focus on a block runs on past midnight, and finishing it leaves the new day alone', () => {
   const N = '2026-12-27', s = S([B('1', 1430, 30, { t: 'Walk', from: '#0' }), B('2', 600)]); s.projects.focus = { pid: '#', tid: '1', start: 1, ms: 0, min: 30 };

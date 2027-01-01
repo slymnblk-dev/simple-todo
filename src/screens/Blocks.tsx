@@ -17,7 +17,7 @@ import { useWide } from '../wide';
 const add = () => setNav({ block: { id: null } });
 const edit = (b: Block) => setNav({ block: { id: b.id } });
 // A finished one leaves the screen, so a slip can be undone
-function tick(b: Block) {
+export function tick(b: Block) {
   toggleBlock(b.id);
   if (getState().blocks.find((x) => x.id === b.id)?.d) toast('Ticked off', () => { if (getState().blocks.find((x) => x.id === b.id)?.d) toggleBlock(b.id); });
 }
@@ -35,9 +35,8 @@ export function useMinutes() {
 
 /* ───────── One thing at a time, in letters as big as fits ───────── */
 const HOLD = 1200; // a finished one stays this long, all green, before the page moves on
-export default function Blocks({ height }: { height: number }) {
-  const { s, today } = useGrow(), now = useMinutes(), l = clean(s, blocksOf(s, today));
-  const { width } = useWindowDimensions(), ins = useSafeAreaInsets();
+// What's on now. Once finished it stays a moment, all green
+export function useNowBlock(l: Block[], now: number) {
   const [held, setHeld] = useState<{ v: NowView; now: number } | null>(null), holdT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(holdT.current), []);
   const done = !!held && !!l.find((x) => x.id === held.v.cur!.id)?.d; // not after Undo
@@ -48,9 +47,23 @@ export default function Blocks({ height }: { height: number }) {
     setHeld({ v, now }); clearTimeout(holdT.current); holdT.current = setTimeout(() => setHeld(null), HOLD);
     tick(b);
   };
+  return { v, b, left, done, finish, share: done || v.kind === 'done' ? 1 : b ? blockShare(b, v.until!, at) : 0 };
+}
+export const nowText = (v: NowView) => stack(v.cur ? v.cur.t : v.kind === 'empty' ? 'What’s first?' : v.kind === 'done' ? 'All done' : 'Free time');
+export const nextLine = (v: NowView, now: number) => (v.next ? `${fmtMin(Math.max(1, Math.ceil(v.next.at - now)))} until the next one` : `${v.missed.length} left for today`);
+export function MarkDone({ t, done, onPress }: { t: string; done: boolean; onPress: () => void }) {
+  return (
+    <Pressable style={({ pressed }) => [k.finish, done && k.finished, pressed && !done && { backgroundColor: C.sheet }]} onPress={onPress} accessibilityRole="button" accessibilityLabel={done ? `Done: ${t}` : `Mark done: ${t}`}>
+      {done ? <Check size={18} /> : null}<Text style={[k.finishT, done && { color: C.on }]}>{done ? 'Done' : 'Mark as done'}</Text>
+    </Pressable>
+  );
+}
+export default function Blocks({ height }: { height: number }) {
+  const { s, today } = useGrow(), now = useMinutes(), l = clean(s, blocksOf(s, today));
+  const { width } = useWindowDimensions(), ins = useSafeAreaInsets();
+  const { v, b, left, done, finish, share } = useNowBlock(l, now);
   const head = b ? `${fmtMin(left)} left · until ${fmtTime(v.until!)}` : v.next ? `Now · until ${fmtTime(v.next.at)}` : v.kind === 'free' ? 'Now' : fmtWeekday(today);
-  const text = stack(b ? b.t : v.kind === 'empty' ? 'What’s first?' : v.kind === 'done' ? 'All done' : 'Free time');
-  const share = done || v.kind === 'done' ? 1 : b ? blockShare(b, v.until!, at) : 0;
+  const text = nowText(v);
   // up to three words: as big as the screen. More: smaller, so it stays a name and not a wall of text
   const box = text.includes(' ') ? 176 : height < 700 ? 230 : 300;
   const name = <FillName text={text} share={share} quick={done} size={focusSize(text, 82, width - 48, box)} />;
@@ -61,9 +74,7 @@ export default function Blocks({ height }: { height: number }) {
         <Pressable style={k.hero} onPress={press(() => { if (!done) edit(b); })} accessibilityRole="button" accessibilityLabel={`Edit: ${b.t}`}
           accessibilityActions={[{ name: 'focus', label: 'Focus' }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'focus') focus(b); }}>{name}</Pressable>
         <View style={k.under}>
-          <Pressable style={({ pressed }) => [k.finish, done && k.finished, pressed && !done && { backgroundColor: C.sheet }]} onPress={press(finish)} accessibilityRole="button" accessibilityLabel={done ? `Done: ${b.t}` : `Mark done: ${b.t}`}>
-            {done ? <Check size={18} /> : null}<Text style={[k.finishT, done && { color: C.on }]}>{done ? 'Done' : 'Mark as done'}</Text>
-          </Pressable>
+          <MarkDone t={b.t} done={done} onPress={press(finish)} />
         </View>
       </>
     )}</SwipeFocus>
@@ -71,7 +82,7 @@ export default function Blocks({ height }: { height: number }) {
     <>
       <View style={k.hero}>{name}</View>
       {v.kind === 'empty' ? <View style={k.under}><Pressable style={st.main} onPress={add} accessibilityRole="button"><Text style={st.mainT}>Add a block</Text></Pressable></View>
-        : <View style={k.under}><Text style={k.left}>{v.kind === 'done' ? doneLine(l) : v.next ? `${fmtMin(Math.max(1, Math.ceil(v.next.at - now)))} until the next one` : `${v.missed.length} left for today`}</Text></View>}
+        : <View style={k.under}><Text style={k.left}>{v.kind === 'done' ? doneLine(l) : nextLine(v, now)}</Text></View>}
     </>
   );
   const rest = v.kind === 'done'

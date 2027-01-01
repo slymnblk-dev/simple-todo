@@ -16,7 +16,7 @@ import { C, F } from './src/theme';
 import { EDGE, PAD, SIDEBAR, useKeys, useRoomy, useWide } from './src/wide';
 import Menu, { type OnScroll } from './src/Menu';
 import Sidebar from './src/desk/Sidebar';
-import Week from './src/desk/Week';
+import BlocksWide from './src/desk/Blocks';
 import Board from './src/desk/Board';
 import HabitCards from './src/desk/Habits';
 import ProgressWide from './src/desk/Progress';
@@ -122,7 +122,7 @@ function Main() {
     const iv = setInterval(checkDay, 30e3);
     return () => { sub.remove(); clearInterval(iv); };
   }, []);
-  useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [nav.tabVisit, nav.settings, nav.picker, nav.backlog, nav.pview, wide && nav.detail]);
+  useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [nav.tabVisit, nav.settings, nav.picker, nav.backlog, nav.pview, wide && nav.detail, s.settings.blockView]);
   // a tab switched off while on it
   const hidden = nav.tab !== 'today' && nav.tab !== 'profile' && !s.settings[nav.tab];
   useEffect(() => { if (hidden) goTab('today'); }, [hidden]);
@@ -146,7 +146,7 @@ function Main() {
       <ScrollView ref={scroll} onScroll={(e) => { onScroll(e); tell({ y: e.nativeEvent.contentOffset.y }); }} onContentSizeChange={(_w, all) => tell({ all })} onLayout={(e) => tell({ box: e.nativeEvent.layout.height })} scrollEventThrottle={16} style={[{ flex: 1, marginBottom: typing ? kb : 0 }, wide && [a.panel, s.settings.hideMenu && { marginLeft: EDGE }]]} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
         contentContainerStyle={wide ? a.page : { ...(roomy ? a.column : null), paddingTop: 30 + ins.top, paddingHorizontal: 24, paddingBottom: 32 + (typing ? 0 : navH) }}>
         {nav.tab === 'today' && <Today height={height} />}
-        {nav.tab === 'blocks' && (wide ? <Week height={height} /> : <Blocks height={height} />)}
+        {nav.tab === 'blocks' && (wide ? <BlocksWide height={height} /> : <Blocks height={height} />)}
         {nav.tab === 'projects' && (wide ? <Board height={height} /> : <Projects height={height} />)}
         {nav.tab === 'habits' && (wide ? <HabitCards /> : <Habits />)}
         {nav.tab === 'garden' && (wide ? <ProgressWide height={height} /> : <Progress height={height} />)}

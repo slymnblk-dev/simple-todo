@@ -16,17 +16,26 @@ export function Head({ title, sub, children }: { title: React.ReactNode; sub?: R
     </View>
   );
 }
-export function AddBtn({ label, onPress }: { label: string; onPress: () => void }) {
+// short: only the plus, where the window is narrow
+export function AddBtn({ label, short, onPress }: { label: string; short?: boolean; onPress: () => void }) {
   const [hover, hoverProps] = useHover();
   return (
-    <Pressable {...hoverProps} style={[k.add, hover && { backgroundColor: '#fff' }]} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
-      <Ico d={ICON.plus} size={19} color={C.on} w={2.2} /><Text style={k.addT}>{label}</Text>
+    <Pressable {...hoverProps} style={[k.add, short && k.addShort, hover && { backgroundColor: '#fff' }]} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
+      <Ico d={ICON.plus} size={19} color={C.on} w={2.2} />{short ? null : <Text style={k.addT}>{label}</Text>}
     </Pressable>
   );
 }
 export function IconBtn({ d, label, off, onPress, size = 20 }: { d: string; label: string; off?: boolean; onPress: () => void; size?: number }) {
   const [hover, hoverProps] = useHover();
   return <Pressable {...hoverProps} style={[k.icon, hover && !off && { backgroundColor: C.cardOn }, off && { opacity: 0.3 }]} disabled={off} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}><Ico d={d} size={size} color={C.soft} w={2} /></Pressable>;
+}
+// A few views of one page, next to its name
+export function Pills<T extends string>({ value, options, tight, onChange }: { value: T; options: [T, string][]; tight?: boolean; onChange: (v: T) => void }) {
+  return <View style={k.pills} accessibilityRole="tablist">{options.map(([v, label]) => <Pill key={v} on={v === value} label={label} tight={tight} onPress={() => onChange(v)} />)}</View>;
+}
+function Pill({ on, label, tight, onPress }: { on: boolean; label: string; tight?: boolean; onPress: () => void }) {
+  const [hover, hoverProps] = useHover();
+  return <Pressable {...hoverProps} style={[k.pill, tight && { paddingHorizontal: 10 }, on ? { backgroundColor: C.cardOn } : hover && { backgroundColor: C.card }]} onPress={onPress} accessibilityRole="tab" aria-selected={on}><Text style={[k.pillT, on && { fontFamily: F.semi, color: C.ink }]}>{label}</Text></Pressable>;
 }
 export const Card = ({ style, children }: { style?: StyleProp<ViewStyle>; children: React.ReactNode }) => <View style={[k.card, style]}>{children}</View>;
 export const Num = ({ n, label, size = 64 }: { n: number; label: string; size?: number }) => (
@@ -59,7 +68,11 @@ export const k = StyleSheet.create({
   sub: { fontFamily: F.body, fontSize: 16, lineHeight: 22, color: C.mut },
   right: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 16 },
   add: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 8, height: 42, paddingLeft: 13, paddingRight: 18, borderRadius: 13, backgroundColor: C.ink, marginLeft: 8 },
+  addShort: { width: 42, paddingLeft: 0, paddingRight: 0, justifyContent: 'center' },
   addT: { fontFamily: F.bold, fontSize: 15, color: C.on },
+  pills: { flexShrink: 0, flexDirection: 'row', gap: 4, marginTop: -7 },
+  pill: { height: 40, paddingHorizontal: 14, borderRadius: 12, justifyContent: 'center' },
+  pillT: { fontFamily: F.body, fontSize: 16, color: C.mut },
   icon: { flexShrink: 0, width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   card: { backgroundColor: C.card, borderRadius: 20, paddingVertical: 24, paddingHorizontal: 28 },
   cardT: { flex: 1, fontFamily: F.bold, fontSize: 17, lineHeight: 24, color: C.ink },

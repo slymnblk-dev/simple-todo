@@ -6,21 +6,17 @@ import { bestOf, countOf, finished, habitShare, search, weekdays, weeksWon, type
 import { useGrow } from './store';
 import { setNav, useNav, type PView } from './nav';
 import { Bar, Check, Ico } from './ui';
+import { Pills } from './desk/kit';
 import { C, F, ICON } from './theme';
 import { useHover, useWide, WEB } from './wide';
 
 const VIEWS: [PView, string][] = [['overview', 'Overview'], ['calendar', 'Calendar'], ['finished', 'Finished']];
 export function Views() {
-  const { pview } = useNav(), wide = useWide();
-  return <View style={wide ? c.pills : c.tabs} accessibilityRole="tablist">{VIEWS.map(([k, label]) => <ViewTab key={k} on={k === pview} label={label} wide={wide} onPress={() => setNav({ pview: k })} />)}</View>;
-}
-function ViewTab({ on, label, wide, onPress }: { on: boolean; label: string; wide: boolean; onPress: () => void }) {
-  const [hover, hoverProps] = useHover();
-  return (
-    <Pressable {...hoverProps} style={wide ? [c.pill, on ? { backgroundColor: C.cardOn } : hover && { backgroundColor: C.card }] : c.tab} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }}>
-      <Text style={[c.tabT, on && c.tabOn]}>{label}</Text>
-    </Pressable>
-  );
+  const { pview } = useNav(), wide = useWide(), show = (v: PView) => setNav({ pview: v });
+  if (wide) return <Pills value={pview} options={VIEWS} onChange={show} />;
+  return <View style={c.tabs} accessibilityRole="tablist">{VIEWS.map(([v, label]) => (
+    <Pressable key={v} style={c.tab} onPress={() => show(v)} accessibilityRole="button" accessibilityState={{ selected: v === pview }}><Text style={[c.tabT, v === pview && c.tabOn]}>{label}</Text></Pressable>
+  ))}</View>;
 }
 
 /* ───────── Bars ───────── */
@@ -125,8 +121,6 @@ function Day({ d, today }: { d: DidDay; today: string }) {
 const c = StyleSheet.create({
   tabs: { flexDirection: 'row', gap: 22, marginTop: 10 },
   tab: { height: 44, justifyContent: 'center' },
-  pills: { flexDirection: 'row', gap: 4, marginTop: -7 },
-  pill: { height: 40, paddingHorizontal: 14, borderRadius: 12, justifyContent: 'center' },
   tabT: { fontFamily: F.body, fontSize: 16, color: C.mut },
   tabOn: { fontFamily: F.semi, color: C.ink },
   top: { alignSelf: 'center', minWidth: 48, height: 20, fontFamily: F.semi, fontSize: 13, lineHeight: 18, textAlign: 'center', color: C.ink },
