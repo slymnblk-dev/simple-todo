@@ -1,5 +1,5 @@
 // Weekly goal: a grid of dots above the project's name, and the window to add outreach
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { dots, sum, weekCounts, type Dot as Kind } from '../goalLogic';
 import { addDots, undoDots } from '../goals';

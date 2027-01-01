@@ -6,7 +6,7 @@ import { BACKLOG, findTask, leaveSlot, tickSlot } from '../moves';
 import { cheerDay } from '../tasks';
 import { TASK_MAX, tidyText } from '../projectLogic';
 import { retext, tagged } from '../goalLogic';
-import { getState, getToday, update, useGrow } from '../store';
+import { getState, update, useGrow } from '../store';
 import { goTab, setNav, useNav } from '../nav';
 import { play, tap, type Sound } from '../feedback';
 import { Plant, type FruitState } from '../Plant';
