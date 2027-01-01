@@ -126,7 +126,7 @@ def today():
 def settings():
     profile(); shot('10-profile'); field(0); typing('11-name'); write('Suly'); key('KEYCODE_ENTER')
     tap('Settings'); shot('12-settings')
-    for q in ('Projects tab', 'This week list', 'Habits tab', 'Garden tab', 'Backlog'): tap(q, last=True)
+    for q in ('Projects tab', 'This week list', 'Habits tab', 'Progress tab', 'Backlog'): tap(q, last=True)
     time.sleep(2.5); shot('13-settings-on'); tap('Morning plan', last=True, wait=2)
     if find('Allow'): tap('Allow', wait=1.5)
     shot('14-reminder'); see('07:00'); tap('Morning plan', last=True)
@@ -244,7 +244,12 @@ def habits():
     for i in range(2, 6): tap('Add a habit', wait=1.2); write(f'Habit number {i}'); key('KEYCODE_ENTER')
     time.sleep(1); shot('80-five-habits')
 
-def garden(): tap('Garden'); shot('85-garden'); weekdays('Garden'); profile(); shot('86-profile')
+def garden():
+    tap('Progress'); see('days in a row'); shot('85-progress'); tap('Calendar'); shot('85b-calendar'); weekdays('Calendar');
+    tap('Finished'); shot('85c-finished')
+    if find('What you finish shows up here.'): tap('Today'); field(0); write('Walk'); key('KEYCODE_ENTER'); key('KEYCODE_BACK') if kb_top() else None; tap('Mark done: Walk'); tap('Progress'); tap('Finished')
+    see('Walk'); see('First'); tap('Search'); typing('85d-search', ['Find something you finished']); write('wal'); see('Walk'); write('zz'); see('things found', part=True); ok(not find('Walk'), 'search leaves out the rest'); key('KEYCODE_BACK'); tap('Close search'); see('Walk'); shot('85e-found')
+    key('KEYCODE_BACK'); profile(); shot('86-profile')
 
 def random_taps():
     for seed in (7, 8, 9):
@@ -254,7 +259,7 @@ def random_taps():
 
 def big_text():
     sh('settings put system font_scale 1.3'); start(); shot('90-big-today')
-    for t, n in (('Projects', '91'), ('Habits', '92'), ('Garden', '93'), ('Profile', '94')): (profile() if t == 'Profile' else tap(t)); shot(f'{n}-big-{t.lower()}')
+    for t, n in (('Projects', '91'), ('Habits', '92'), ('Progress', '93'), ('Profile', '94')): (profile() if t == 'Profile' else tap(t)); shot(f'{n}-big-{t.lower()}')
     tap('Settings'); shot('95-big-settings'); tap('Projects', last=True)
     if find('Settings') and find('Reminders'): sh('input keyevent KEYCODE_BACK'); tap('Projects')
     tap('Add a task'); typing('96-big-new-task', ['Add task']); sh('settings put system font_scale 1.0')

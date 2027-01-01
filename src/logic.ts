@@ -95,7 +95,7 @@ const borrowed = (s: State, todayKey: string, id: string) => !!s.days[todayKey]?
 export const backlogToday = (s: State, todayKey: string) => s.backlog.filter((x) => (!x.doneOn || x.doneOn === todayKey) && !borrowed(s, todayKey, x.id));
 export const backlogWaiting = (s: State) => s.backlog.filter((x) => !x.doneOn).length;
 export function pruneBacklog(s: State, todayKey: string) { s.backlog = s.backlog.filter((x) => x.t.trim() && (!x.doneOn || x.doneOn >= todayKey)); }
-// The day keeps a copy of the backlog tasks finished that day (golden fruits in Garden and the counts)
+// The day keeps a copy of the backlog tasks finished that day (golden fruits in the calendar, and the counts)
 export function syncDayBacklog(s: State, todayKey: string) {
   const done = s.backlog.filter((x) => x.doneOn === todayKey && !borrowed(s, todayKey, x.id)).map((x) => ({ t: x.t, d: true }));
   const d = (s.days[todayKey] ||= blankDay());
@@ -146,7 +146,7 @@ export function dayTitle(key: string, todayKey: string) {
   if (key === shiftK(todayKey, -1)) return 'Yesterday';
   return fmtDayShort(key);
 }
-// Garden: what tapping a day says
+// Calendar: what tapping a day says
 export function daySummary(s: State, key: string, todayKey: string) {
   const day = s.days[key], n = doneCount(day), b = n === 3 ? bonusDone(day) : 0;
   if (!(day && day.items.some((x) => x.t.trim()))) return key === todayKey ? 'Name today’s three first' : `${dayTitle(key, todayKey)} · nothing planted`;

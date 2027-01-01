@@ -59,7 +59,7 @@ export default function Win({ open }: { open: boolean }) {
             <>
               {s.settings.garden ? (
                 <>
-                  <Pressable accessibilityRole="button" style={w.btn} onPress={() => close(() => goTab('garden'))}><Text style={w.btnText}>See it in your garden</Text></Pressable>
+                  <Pressable accessibilityRole="button" style={w.btn} onPress={() => close(() => goTab('garden'))}><Text style={w.btnText}>See your progress</Text></Pressable>
                   <Pressable accessibilityRole="button" onPress={() => close()} style={{ padding: 10 }}><Text style={w.back}>Back to today</Text></Pressable>
                 </>
               ) : <Pressable accessibilityRole="button" style={w.btn} onPress={() => close()}><Text style={w.btnText}>Back to today</Text></Pressable>}

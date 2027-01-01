@@ -3,7 +3,9 @@ import { useSyncExternalStore } from 'react';
 import type { PList } from './projectLogic';
 import type { Fresh } from './goals';
 
-export type Tab = 'today' | 'blocks' | 'projects' | 'habits' | 'garden' | 'backlog' | 'profile'; // backlog: only desktop, the phone has it under Profile
+export type Tab = 'today' | 'blocks' | 'projects' | 'habits' | 'garden' | 'backlog' | 'profile'; // garden: the Progress page (its old name, which synced settings still use). backlog: only desktop, the phone has it under Profile
+export const NAMES: Record<Tab, string> = { today: 'Today', blocks: 'Time blocks', projects: 'Projects', habits: 'Habits', garden: 'Progress', backlog: 'Backlog', profile: 'Profile' };
+export type PView = 'overview' | 'calendar' | 'finished';
 export type Nav = {
   tab: Tab;
   win: boolean;
@@ -14,6 +16,7 @@ export type Nav = {
   backlog: boolean;          // Profile › Backlog page
   picker: boolean;           // Projects › all projects
   plist: PList;              // Projects: which list is showing
+  pview: PView;              // Progress: which view is showing
   task: { id: string | null; slot?: number } | null; // task window: null id = new; slot = opened from Today's three
   project: { id: string | null } | null; // project sheet, null id = new
   block: { id: string | null; day?: string; at?: number } | null; // time block window: null id = new, at this day and time
@@ -24,11 +27,11 @@ export type Nav = {
   bonusFocus: number;        // bumps to focus the first empty bonus row
   tabVisit: number;          // bumps on every tab change (scroll to top, replay the week bar)
 };
-const START: Nav = { tab: 'today', win: false, recap: null, detail: null, sheet: null, settings: false, backlog: false, picker: false, plist: 'today', task: null, project: null, block: null, outreach: false, fresh: null, photo: false, ask: null, bonusFocus: 0, tabVisit: 0 };
+const START: Nav = { tab: 'today', win: false, recap: null, detail: null, sheet: null, settings: false, backlog: false, picker: false, plist: 'today', pview: 'overview', task: null, project: null, block: null, outreach: false, fresh: null, photo: false, ask: null, bonusFocus: 0, tabVisit: 0 };
 let nav = START;
 const ls = new Set<() => void>();
 export function setNav(p: Partial<Nav>) { nav = { ...nav, ...p }; ls.forEach((l) => l()); }
-export function goTab(tab: Tab) { setNav({ tab, settings: false, backlog: false, picker: false, plist: 'today', ask: null, tabVisit: nav.tabVisit + 1 }); }
+export function goTab(tab: Tab) { setNav({ tab, settings: false, backlog: false, picker: false, plist: 'today', pview: 'overview', ask: null, tabVisit: nav.tabVisit + 1 }); }
 export function closeAll() { setNav({ ...START, tabVisit: nav.tabVisit + 1 }); }
 export const getNav = () => nav;
 export function useNav() { return useSyncExternalStore((l) => { ls.add(l); return () => ls.delete(l); }, () => nav); }

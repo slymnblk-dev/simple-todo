@@ -6,7 +6,7 @@ import { BACKLOG, findTask, leaveSlot, tickSlot } from '../moves';
 import { cheerDay } from '../tasks';
 import { TASK_MAX, tidyText } from '../projectLogic';
 import { retext, tagged } from '../goalLogic';
-import { getState, update, useGrow } from '../store';
+import { getState, getToday, update, useGrow } from '../store';
 import { goTab, setNav, useNav } from '../nav';
 import { play, tap, type Sound } from '../feedback';
 import { Plant, PLANT, type FruitState } from '../Plant';
@@ -64,7 +64,7 @@ export default function Today({ height }: { height: number }) {
     update((st) => {
       const it = st.days[today]?.items[i]; if (!it) return;
       it.t = tidyText(it.t);
-      if (!it.t) leaveSlot(st, today, i);
+      if (!it.t && today === getToday()) leaveSlot(st, today, i); // the page can stay open past midnight; that day is history by then
       const h = findTask(st, it.from); if (h && it.t && h.x.t !== it.t) retext(st, h.x, it.t); // reworded here: reworded there
     });
   }

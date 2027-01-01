@@ -32,6 +32,7 @@ export const C = {
   // past days: a quiet tick; bright green is for today
   past: '#1D3327',
   pastTick: '#7CC495',
+  bar: '#4F7A5F', // charts: everything but the one that matters
   navOff: '#6B7D71',
   // toast
   toastBg: '#E6EDE5',
@@ -60,7 +61,8 @@ export const ICON = {
   minus: 'M6 12h12',
   backlog: 'M5 7h14 M5 12h14 M5 17h8',
   habits: 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17z M8.6 12.2l2.4 2.4 4.4-4.8',
-  garden: 'M6.5 5h11A2.5 2.5 0 0 1 20 7.5v10a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-10A2.5 2.5 0 0 1 6.5 5z M4 10h16 M8.5 3v4 M15.5 3v4',
+  garden: 'M6 20v-7 M12 20V5 M18 20v-10', // the Progress page
+  search: 'M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12z M15.5 15.5L20 20',
   profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6',
   plus: 'M12 5v14M5 12h14',
   plusSm: 'M12 6v12M6 12h12',

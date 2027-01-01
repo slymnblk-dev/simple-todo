@@ -2,14 +2,13 @@
 // while the mouse is at the left edge (or when the small line there is clicked, or reached with the Tab key).
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
-import { goTab, useNav, type Tab } from '../nav';
+import { goTab, NAMES, useNav, type Tab } from '../nav';
 import { useGrow } from '../store';
 import { Ico } from '../ui';
 import { C, F, ICON } from '../theme';
 import { SIDEBAR, useHover } from '../wide';
 import { Face } from '../screens/Profile';
 
-const NAMES: Record<Tab, string> = { today: 'Today', blocks: 'Time blocks', projects: 'Projects', habits: 'Habits', garden: 'Garden', backlog: 'Backlog', profile: 'Profile' };
 const LEFT = 350, TAPPED = 2000; // how long it stays after the mouse left, and after a click or the Tab key
 
 export default function Sidebar({ tabs, covered }: { tabs: Tab[]; covered: boolean }) {

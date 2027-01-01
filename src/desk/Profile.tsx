@@ -44,7 +44,7 @@ export function ProfileWide() {
               </View>
               <View style={{ flex: 1 }}>
                 {row('Habits', 'Habits tab', on.habits, () => flip('habits'))}
-                {row('Garden', 'Garden tab', on.garden, () => flip('garden'))}
+                {row('Progress', 'Progress tab', on.garden, () => flip('garden'))}
                 {row('Backlog', 'Backlog', on.backlog, () => flip('backlog'))}
                 {row('Hide the menu', 'Hide the menu', on.hideMenu, hide)}
                 {on.hideMenu ? <Text style={k.small}>Move the mouse to the left edge to open it.</Text> : null}

@@ -125,7 +125,7 @@ export function useSettings() {
     if (k === 'week') toast(on ? '“This week” list added to Projects' : '“This week” hidden · its tasks are under Later');
     if (k === 'goals') toast(on ? wide ? 'Weekly goals on · edit a project to set one' : 'Weekly goals on · hold a project in the list to set one' : 'Weekly goals hidden · your numbers are kept');
     if (k === 'habits') toast(on ? 'Habits tab added' : 'Habits tab hidden · your habits are kept');
-    if (k === 'garden') toast(on ? 'Garden tab added' : 'Garden tab hidden · your history is kept');
+    if (k === 'garden') toast(on ? 'Progress tab added' : 'Progress tab hidden · your history is kept');
     if (k === 'backlog') toast(on ? wide ? 'Backlog added' : 'Backlog on · add tasks from Profile' : 'Backlog off · your tasks are kept');
     if (k === 'morning' || k === 'evening') reminders();
   };
@@ -192,7 +192,7 @@ function Settings() {
           </>
         ) : null}
         {row('Habits', <Switch on={st.habits} onPress={() => flip('habits')} label="Habits tab" />)}
-        {row('Garden', <Switch on={st.garden} onPress={() => flip('garden')} label="Garden tab" />)}
+        {row('Progress', <Switch on={st.garden} onPress={() => flip('garden')} label="Progress tab" />)}
         {row('Backlog', <Switch on={st.backlog} onPress={() => flip('backlog')} label="Backlog" />)}
         {st.blocks || st.projects || st.habits || st.garden ? ( // with only Today there is no menu
           <>

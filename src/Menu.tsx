@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { goTab, useNav, type Tab } from './nav';
+import { goTab, NAMES, useNav, type Tab } from './nav';
 import { useGrow } from './store';
 import { C, ICON } from './theme';
 import { useRoomy, WEB } from './wide';
@@ -64,7 +64,7 @@ export default function Menu({ tabs, covered, scroll }: { tabs: Tab[]; covered: 
           const on = nav.tab === t || (t === 'today' && nav.tab === 'profile');
           return (
             <Animated.View key={t} style={[{ flex: 1 }, gone]}>
-              <Pressable style={m.btn} onPress={() => { goTab(t); show(); }} onFocus={how ? show : undefined} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t === 'blocks' ? 'Time blocks' : t[0].toUpperCase() + t.slice(1)}>
+              <Pressable style={m.btn} onPress={() => { goTab(t); show(); }} onFocus={how ? show : undefined} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={NAMES[t]}>
                 <Svg width={30} height={30} viewBox="0 0 24 24" fill="none">
                   <Path d={ICON[t]} stroke={on ? C.ink : C.navOff} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
                 </Svg>

@@ -19,7 +19,7 @@ import Sidebar from './src/desk/Sidebar';
 import Week from './src/desk/Week';
 import Board from './src/desk/Board';
 import HabitCards from './src/desk/Habits';
-import GardenWide from './src/desk/Garden';
+import ProgressWide from './src/desk/Progress';
 import { BacklogWide, ProfileWide } from './src/desk/Profile';
 import Today from './src/screens/Today';
 import Win from './src/screens/Win';
@@ -30,7 +30,7 @@ import { clean, focusOf } from './src/blockLogic';
 import { setBlockAlerts, setFocusAlert } from './src/reminders';
 import { FocusScreen, ProjectSheet, TaskSheet } from './src/screens/ProjectOverlays';
 import Habits from './src/screens/Habits';
-import Garden from './src/screens/Garden';
+import Progress from './src/screens/Progress';
 import Profile, { PhotoSheet } from './src/screens/Profile';
 import { AccountAsk, Hello, seenHello } from './src/screens/Account';
 import { startSync, useSync } from './src/sync';
@@ -122,7 +122,7 @@ function Main() {
     const iv = setInterval(checkDay, 30e3);
     return () => { sub.remove(); clearInterval(iv); };
   }, []);
-  useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [nav.tabVisit, nav.settings, nav.picker, nav.backlog, wide && nav.detail]);
+  useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [nav.tabVisit, nav.settings, nav.picker, nav.backlog, nav.pview, wide && nav.detail]);
   // a tab switched off while on it
   const hidden = nav.tab !== 'today' && nav.tab !== 'profile' && !s.settings[nav.tab];
   useEffect(() => { if (hidden) goTab('today'); }, [hidden]);
@@ -149,7 +149,7 @@ function Main() {
         {nav.tab === 'blocks' && (wide ? <Week height={height} /> : <Blocks height={height} />)}
         {nav.tab === 'projects' && (wide ? <Board height={height} /> : <Projects height={height} />)}
         {nav.tab === 'habits' && (wide ? <HabitCards /> : <Habits />)}
-        {nav.tab === 'garden' && (wide ? <GardenWide /> : <Garden height={height} />)}
+        {nav.tab === 'garden' && (wide ? <ProgressWide height={height} /> : <Progress height={height} />)}
         {nav.tab === 'backlog' && wide && <BacklogWide />}
         {nav.tab === 'profile' && (wide ? <ProfileWide /> : <Profile />)}
       </ScrollView>
