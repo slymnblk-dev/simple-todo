@@ -3,7 +3,7 @@ import { Animated, BackHandler, Easing, Keyboard, PanResponder, Platform, Pressa
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { C, F, ICON } from './theme';
-import { useKeys, useRoomy } from './wide';
+import { SIDEBAR, useKeys, useRoomy, useWide } from './wide';
 
 /* ───────── Icons ───────── */
 export function Ico({ d, size = 22, color = C.ink, w = 1.8, box = 24 }: { d: string; size?: number; color?: string; w?: number; box?: number }) {
@@ -46,14 +46,14 @@ export function toast(msg: string, undo?: () => void) {
 export function hideToast() { clearTimeout(toastT); toastSet?.(null); }
 export function ToastHost({ bottom }: { bottom: number }) {
   const [t, setT] = useState<ToastMsg | null>(null);
-  const a = useRef(new Animated.Value(0)).current, wide = useRoomy();
+  const a = useRef(new Animated.Value(0)).current, wide = useRoomy(), desk = useWide();
   useEffect(() => { toastSet = setT; return () => { toastSet = null; }; }, []);
   useEffect(() => { if (t) { a.setValue(0); Animated.spring(a, { toValue: 1, useNativeDriver: true, speed: 18, bounciness: 8 }).start(); } }, [t?.id]);
   if (!t) return null;
   return (
-    <Animated.View pointerEvents="box-none" accessibilityLiveRegion="polite" style={[st.toast, wide && st.toastWide, { bottom, opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }, !t.undo && st.toastPlain]}>
+    <Animated.View pointerEvents="box-none" accessibilityLiveRegion="polite" style={[st.toast, wide && st.toastWide, desk && { marginLeft: SIDEBAR }, { bottom, opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }, !t.undo && st.toastPlain]}>
       <Text style={st.toastText} numberOfLines={3}>{t.msg}</Text>
-      {t.undo ? <Pressable style={st.toastBtn} onPress={() => { const f = t.undo; hideToast(); f && f(); }}><Text style={st.toastBtnText}>Undo</Text></Pressable> : null}
+      {t.undo ? <Pressable accessibilityRole="button" style={st.toastBtn} onPress={() => { const f = t.undo; hideToast(); f && f(); }}><Text style={st.toastBtnText}>Undo</Text></Pressable> : null}
     </Animated.View>
   );
 }
@@ -140,7 +140,7 @@ export function Sheet({ open, onClose, children, page, footer, onDelete, overlay
             keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView>
           {footer ? (
             <View style={[st.footer, { paddingBottom: (wide ? 30 : 20) + (kb ? 0 : ins.bottom) }]}>
-              {onDelete ? <Pressable style={st.quietDel} onPress={onDelete}><Text style={st.quietDelT}>Delete</Text></Pressable> : null}
+              {onDelete ? <Pressable accessibilityRole="button" style={st.quietDel} onPress={onDelete}><Text style={st.quietDelT}>Delete</Text></Pressable> : null}
               {wide ? <><Pressable style={st.cancel} onPress={onClose} accessibilityRole="button"><Text style={st.cancelT}>Cancel</Text></Pressable><View style={st.mainBox}>{footer}</View></> : footer}
             </View>
           ) : null}
@@ -212,8 +212,8 @@ export function Step({ label, what, prevOff, nextOff, onStep }: { label: string;
   return (
     <View style={st.step}>
       <Text style={st.stepT}>{label}</Text>
-      <Pressable style={[st.stepBtn, prevOff && { opacity: 0.3 }]} disabled={prevOff} onPress={() => onStep(-1)} accessibilityLabel={`Previous ${what}`}><Ico d={ICON.left} size={16} color={C.mut} w={2.2} /></Pressable>
-      <Pressable style={[st.stepBtn, nextOff && { opacity: 0.3 }]} disabled={nextOff} onPress={() => onStep(1)} accessibilityLabel={`Next ${what}`}><Ico d={ICON.right} size={16} color={C.mut} w={2.2} /></Pressable>
+      <Pressable accessibilityRole="button" style={[st.stepBtn, prevOff && { opacity: 0.3 }]} disabled={prevOff} onPress={() => onStep(-1)} accessibilityLabel={`Previous ${what}`}><Ico d={ICON.left} size={16} color={C.mut} w={2.2} /></Pressable>
+      <Pressable accessibilityRole="button" style={[st.stepBtn, nextOff && { opacity: 0.3 }]} disabled={nextOff} onPress={() => onStep(1)} accessibilityLabel={`Next ${what}`}><Ico d={ICON.right} size={16} color={C.mut} w={2.2} /></Pressable>
     </View>
   );
 }
@@ -252,7 +252,7 @@ export function Bar({ pct, h = 4, color = C.green, track = C.line, from, duratio
 export const st = StyleSheet.create({
   // toast
   toast: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingVertical: 6, paddingRight: 6, paddingLeft: 16, borderRadius: 16, backgroundColor: C.toastBg, zIndex: 50, elevation: 12, shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 15, shadowOffset: { width: 0, height: 12 } },
-  toastWide: { left: undefined, right: undefined, alignSelf: 'center', minWidth: 300, maxWidth: 460 },
+  toastWide: { left: 'auto', right: 'auto', alignSelf: 'center', minWidth: 300, maxWidth: 460 },
   toastPlain: { paddingVertical: 14, paddingHorizontal: 16 },
   toastText: { flex: 1, fontFamily: F.body, fontSize: 14, color: C.toastText },
   toastBtn: { height: 40, paddingHorizontal: 14, borderRadius: 12, backgroundColor: C.toastBtn, justifyContent: 'center' },

@@ -117,7 +117,7 @@ export default function Today({ height }: { height: number }) {
   const tasks = (
     <>
       {active ? (
-        <Pressable style={[t.summary, wide && t.sumWide]} onPress={() => setShowThree((v) => !v)} accessibilityState={{ expanded: showThree }}>
+        <Pressable accessibilityRole="button" style={[t.summary, wide && t.sumWide]} onPress={() => setShowThree((v) => !v)} accessibilityState={{ expanded: showThree }}>
           <View style={t.dsCheck}><Check size={14} /></View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={t.dsTitle}>Your three · all done</Text>

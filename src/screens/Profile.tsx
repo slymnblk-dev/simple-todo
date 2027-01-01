@@ -209,7 +209,7 @@ function Settings() {
 
       <Text style={p.group}>Account</Text>
       <AccountRows />
-      <Pressable style={[p.link, { marginTop: 10 }]} onPress={clearToday}><Text style={p.danger}>{clearText}</Text></Pressable>
+      <Pressable accessibilityRole="button" style={[p.link, { marginTop: 10 }]} onPress={clearToday}><Text style={p.danger}>{clearText}</Text></Pressable>
       <Text style={p.foot}>{version}</Text>
     </View>
   );

@@ -175,7 +175,7 @@ export function NoHabits() {
       <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>{[1, 1, 0, 1, 0, 0, 0].map((on, i) => <View key={i} style={[h.emptyDot, on ? { backgroundColor: C.green, borderColor: C.green } : null]} />)}</View>
       <Text style={h.emptyTitle}>Build a habit</Text>
       <Text style={h.emptyText}>Small things you repeat: water, reading, a run three times a week. Tick them off and watch the circles fill in.</Text>
-      <Pressable style={h.emptyBtn} onPress={() => setNav({ sheet: { id: null } })}><Text style={h.emptyBtnText}>Add your first habit</Text></Pressable>
+      <Pressable accessibilityRole="button" style={h.emptyBtn} onPress={() => setNav({ sheet: { id: null } })}><Text style={h.emptyBtnText}>Add your first habit</Text></Pressable>
     </View>
   );
 }

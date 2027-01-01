@@ -13,14 +13,14 @@ import { useMinutes } from '../screens/Blocks';
 import { useHover } from '../wide';
 import { AddBtn, Head, IconBtn } from './kit';
 
-const LOW = 23, COL = 52, AHEAD = 26; // the lowest a block gets, room for the hours, weeks you can look ahead
+const LOW = 20, COL = 52, AHEAD = 26; // the lowest a block gets (less than half an hour, so half hours fit below each other), room for the hours, weeks you can look ahead
 export default function Week({ height }: { height: number }) {
   const { s, today } = useGrow(), { tabVisit } = useNav(), now = useMinutes();
   const [mon, setMon] = useState(monOf(today));
   useEffect(() => { setMon(monOf(today)); }, [today, tabVisit]);
   const days = [0, 1, 2, 3, 4, 5, 6].map((i) => shiftK(mon, i)), isNow = mon === monOf(today);
   const all = clean(s, s.blocks.filter((b) => b.day >= mon && b.day <= days[6]));
-  const [from, to] = weekHours(all), hour = Math.max(42, (height - 212) / (to - from)), y = (min: number) => ((min - from * 60) / 60) * hour;
+  const [from, to] = weekHours(all), hour = Math.max(44, (height - 212) / (to - from)), y = (min: number) => ((min - from * 60) / 60) * hour;
   const v = nowView(clean(s, blocksOf(s, today)), now), cur = v.cur, left = cur ? minLeft(v.until!, now) : 0;
   const hours = Array.from({ length: to - from }, (_, i) => from + i), step = hour < 50 ? 2 : 1;
   return (

@@ -50,8 +50,8 @@ export default function Win({ open }: { open: boolean }) {
         <Animated.View style={[rise(4), { alignItems: 'center', gap: 14, alignSelf: 'stretch' }, wide && { alignSelf: 'center', width: 320, marginTop: 20 }]}>
           {bonusMode ? (
             <>
-              <Pressable style={w.btn} onPress={() => close()}><Text style={w.btnText}>Done for today</Text></Pressable>
-              <Pressable style={{ padding: 10 }} onPress={() => close(() => { goTab('today'); if (!waiting) setNav({ bonusFocus: Date.now() }); })}>
+              <Pressable accessibilityRole="button" style={w.btn} onPress={() => close()}><Text style={w.btnText}>Done for today</Text></Pressable>
+              <Pressable accessibilityRole="button" style={{ padding: 10 }} onPress={() => close(() => { goTab('today'); if (!waiting) setNav({ bonusFocus: Date.now() }); })}>
                 <Text style={w.back}>{waiting ? `See your backlog · ${waiting} waiting` : 'Add to your backlog'}</Text>
               </Pressable>
             </>
@@ -59,10 +59,10 @@ export default function Win({ open }: { open: boolean }) {
             <>
               {s.settings.garden ? (
                 <>
-                  <Pressable style={w.btn} onPress={() => close(() => goTab('garden'))}><Text style={w.btnText}>See it in your garden</Text></Pressable>
-                  <Pressable onPress={() => close()} style={{ padding: 10 }}><Text style={w.back}>Back to today</Text></Pressable>
+                  <Pressable accessibilityRole="button" style={w.btn} onPress={() => close(() => goTab('garden'))}><Text style={w.btnText}>See it in your garden</Text></Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => close()} style={{ padding: 10 }}><Text style={w.back}>Back to today</Text></Pressable>
                 </>
-              ) : <Pressable style={w.btn} onPress={() => close()}><Text style={w.btnText}>Back to today</Text></Pressable>}
+              ) : <Pressable accessibilityRole="button" style={w.btn} onPress={() => close()}><Text style={w.btnText}>Back to today</Text></Pressable>}
             </>
           )}
         </Animated.View>

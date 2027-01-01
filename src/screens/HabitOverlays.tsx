@@ -177,7 +177,7 @@ export function HabitSheet() {
 
   return (
     <Sheet open={!!now} asking={ask} onClose={ask ? () => setAsk(false) : close} overlay={<Confirm open={ask} title="Delete this habit?" body="Its history goes with it. This can’t be undone." ok="Delete" onOk={remove} onCancel={() => setAsk(false)} />} onDelete={isEdit ? () => setAsk(true) : undefined}
-      footer={<Pressable style={ui.main} onPress={once(saveHabit)}><Text style={ui.mainT}>{isEdit ? 'Save changes' : 'Add habit'}</Text></Pressable>}>
+      footer={<Pressable style={ui.main} onPress={once(saveHabit)} accessibilityRole="button"><Text style={ui.mainT}>{isEdit ? 'Save changes' : 'Add habit'}</Text></Pressable>}>
       <TextInput ref={nameRef} value={name} onChangeText={(v) => { setName(oneLine(v)); setErr(''); }} maxLength={40} placeholder="Name your habit" placeholderTextColor={C.placeholder}
         style={ui.bigIn} accessibilityLabel="Habit name" {...WRAP} submitBehavior="submit" onSubmitEditing={once(saveHabit)} />
       {err ? <Text style={ui.err}>{err}</Text> : null}
@@ -187,9 +187,9 @@ export function HabitSheet() {
           <Pick value={freq.type} onChange={(type) => { setFreq({ ...freq, type }); setErr(''); }} options={[['daily', 'Every day'], ['weekly', 'Times a week'], ['days', 'Set days']]} gap={22} />
           {freq.type === 'weekly' ? (
             <View style={e.step}>
-              <Pressable style={[e.stepBtn, freq.n <= 1 && { opacity: 0.3 }]} onPress={() => setFreq({ ...freq, n: Math.max(1, freq.n - 1) })} accessibilityLabel="Fewer"><Text style={e.stepT}>−</Text></Pressable>
+              <Pressable accessibilityRole="button" style={[e.stepBtn, freq.n <= 1 && { opacity: 0.3 }]} onPress={() => setFreq({ ...freq, n: Math.max(1, freq.n - 1) })} accessibilityLabel="Fewer"><Text style={e.stepT}>−</Text></Pressable>
               <Text style={e.stepN}>{freq.n}</Text>
-              <Pressable style={[e.stepBtn, freq.n >= 6 && { opacity: 0.3 }]} onPress={() => setFreq({ ...freq, n: Math.min(6, freq.n + 1) })} accessibilityLabel="More"><Text style={e.stepT}>+</Text></Pressable>
+              <Pressable accessibilityRole="button" style={[e.stepBtn, freq.n >= 6 && { opacity: 0.3 }]} onPress={() => setFreq({ ...freq, n: Math.min(6, freq.n + 1) })} accessibilityLabel="More"><Text style={e.stepT}>+</Text></Pressable>
             </View>
           ) : null}
           {freq.type === 'days' ? (
@@ -250,7 +250,7 @@ export function Recap() {
               ))}
             </ScrollView>
             <Text style={r_.sum}>{r.sum}</Text>
-            <Pressable style={r_.btn} onPress={close}><Text style={r_.btnT}>{r.isNow ? 'Back to habits' : 'Start next week'}</Text></Pressable>
+            <Pressable accessibilityRole="button" style={r_.btn} onPress={close}><Text style={r_.btnT}>{r.isNow ? 'Back to habits' : 'Start next week'}</Text></Pressable>
           </Pressable>
         </Animated.View>
       </Pressable>

@@ -60,7 +60,7 @@ export function TaskSheet() {
   const counts = goalOn(s, isNew ? current(s.projects) : s.projects.items.find((p) => p.id === home)); // its project has a weekly goal
   return (
     <Sheet open={!!now} onClose={close} onDelete={isNew ? undefined : () => { const x = task!; close(); removeTask(x.id, x.slot); }}
-      footer={<Pressable style={st.main} onPress={once(save)}><Text style={st.mainT}>{isNew ? 'Add task' : 'Save'}</Text></Pressable>}>
+      footer={<Pressable style={st.main} onPress={once(save)} accessibilityRole="button"><Text style={st.mainT}>{isNew ? 'Add task' : 'Save'}</Text></Pressable>}>
       <View>
         <TextInput ref={ref} value={t} onChangeText={(v) => { setT(oneLine(v)); setErr(''); }} {...WRAP} submitBehavior="submit" onSubmitEditing={once(save)} maxLength={TASK_MAX}
           placeholder="What needs doing?" placeholderTextColor={C.placeholder} style={st.bigIn} accessibilityLabel="Task" />
@@ -113,7 +113,7 @@ export function ProjectSheet() {
     <Sheet open={!!now} asking={ask} onClose={ask ? () => setAsk(false) : close} overlay={
       <Confirm open={ask} title="Delete this project?" body={n ? `Its ${n === 1 ? 'task goes' : `${n} tasks go`} with it.` : 'It has no tasks.'} ok="Delete" onCancel={() => setAsk(false)}
         onOk={() => { const id = project?.id; setAsk(false); close(); if (id) deleteProject(id); }} />
-    } onDelete={project?.id ? () => setAsk(true) : undefined} footer={<Pressable style={st.main} onPress={once(save)}><Text style={st.mainT}>{project?.id ? 'Save' : 'Create project'}</Text></Pressable>}>
+    } onDelete={project?.id ? () => setAsk(true) : undefined} footer={<Pressable style={st.main} onPress={once(save)} accessibilityRole="button"><Text style={st.mainT}>{project?.id ? 'Save' : 'Create project'}</Text></Pressable>}>
       <View>
         <TextInput ref={ref} value={name} onChangeText={(v) => { setName(oneLine(v)); setErr(''); }} {...WRAP} submitBehavior="submit" onSubmitEditing={once(save)} maxLength={40}
           placeholder="Name your project" placeholderTextColor={C.placeholder} style={st.bigIn} accessibilityLabel="Project name" />

@@ -16,11 +16,10 @@ import { AddBtn, Head, HoverBtn, IconBtn } from './kit';
 
 const add = (plist: PList) => setNav({ plist, task: { id: null } });
 export default function Board({ height }: { height: number }) {
-  const { s, today } = useGrow(), { picker } = useNav(), [hover, hoverProps] = useHover();
+  const { s, today } = useGrow(), { picker } = useNav(), [hover, hoverProps] = useHover(), narrow = useWindowDimensions().width < 1250;
   const p = current(s.projects), week = s.settings.week;
   if (!p) return <View style={{ width: 520, alignSelf: 'center' }}><FirstProject height={height - 60} /></View>;
   const goal = goalOn(s, p), { done, total } = progress(p), finished = p.tasks.filter((t) => t.doneOn);
-  const narrow = useWindowDimensions().width < 1250;
   const lists: [PList, string][] = [['today', 'Today'], ...(week ? [['week', 'This week'] as [PList, string]] : []), ['later', 'Later']];
   const next = tasksIn(p, 'today', week).find((t) => !t.doneOn);
   return (
