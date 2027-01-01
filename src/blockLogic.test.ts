@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { freshState, readState, type State } from './logic.ts';
-import { blockShare, blocksOf, choices, doneLine, focusOf, fmtMin, fmtTime, freeAt, minLeft, nowView, pruneBlocks, type Block } from './blockLogic.ts';
+import { blockShare, blocksOf, choices, doneLine, focusOf, fmtMin, fmtTime, freeAt, lanes, minLeft, nowView, pruneBlocks, weekHours, type Block } from './blockLogic.ts';
 import { BACKLOG, keepLinks, leaveSlot, NONE, place, remove, settle, tickBlock, tickSlot } from './moves.ts';
 
 const T = '2026-12-26', H = 60;
@@ -58,7 +58,7 @@ test('Focus on a block ends with it, and a new day starts empty', () => {
   const s = S([B('1', 600)]); s.projects.focus = { pid: '#', tid: '1', start: 1, ms: 0, min: 40 };
   assert.equal(focusOf(s)!.min, 40); assert.equal(readState(JSON.parse(JSON.stringify(s)), T)!.projects.focus!.min, 40);
   s.settings.blocks = false; assert.equal(focusOf(s), null); s.settings.blocks = true;
-  s.projects.focus = null; pruneBlocks(s, '2026-12-27'); assert.equal(s.blocks.length, 0);
+  s.projects.focus = null; pruneBlocks(s, '2026-12-27'); assert.equal(blocksOf(s, '2026-12-27').length, 0);
 });
 test('Loading: broken blocks are skipped or put right', () => {
   const v = readState({ days: {}, settings: { blockView: 'parts', blocks: true }, blocks: [null, { id: 1 }, { id: 'a', t: 'x', day: T, at: 5000, min: -1, part: 'night' }, { id: 'b', t: 'y', day: 'no' }] }, T)!;
@@ -67,7 +67,27 @@ test('Loading: broken blocks are skipped or put right', () => {
 test('Focus on a block runs on past midnight, and finishing it leaves the new day alone', () => {
   const N = '2026-12-27', s = S([B('1', 1430, 30, { t: 'Walk', from: '#0' }), B('2', 600)]); s.projects.focus = { pid: '#', tid: '1', start: 1, ms: 0, min: 30 };
   pruneBlocks(s, N); s.days[N] = { items: [{ t: 'New', d: false }, { t: '', d: false }, { t: '', d: false }] }; settle(s, N);
-  assert.deepEqual(s.blocks.map((b) => b.id), ['1']); assert.ok(focusOf(s)); assert.equal(blocksOf(s, N).length, 0);
+  assert.equal(s.blocks[0].from, undefined); assert.ok(focusOf(s)); assert.equal(blocksOf(s, N).length, 0);
   tickBlock(s, N, '1', true); assert.equal(focusOf(s)!.done, true); assert.equal(s.days[N].items[0].d, false);
-  s.projects.focus = null; pruneBlocks(s, N); assert.equal(s.blocks.length, 0);
+  s.projects.focus = null; pruneBlocks(s, '2027-02-15'); assert.equal(s.blocks.length, 0);
+});
+test('Past blocks stay for five weeks as history: later changes to the task leave them alone', () => {
+  const s = S([B('1', 600, 30, { t: 'Text', from: 't' }), B('2', 700, 30, { t: 'Call', from: 'b' })]), N = '2026-12-27';
+  pruneBlocks(s, N); s.projects.items[0].tasks[0].t = 'Other'; remove(s, N, 'b', -1); settle(s, N);
+  assert.deepEqual(s.blocks.map((b) => [b.t, b.d, b.from]), [['Text', false, undefined], ['Call', false, undefined]]);
+  pruneBlocks(s, '2027-01-30'); assert.equal(s.blocks.length, 2); pruneBlocks(s, '2027-01-31'); assert.equal(s.blocks.length, 0);
+  const f = S([B('1', 1430, 30, { t: 'Text', from: 't' })]); f.projects.focus = { pid: '#', tid: '1', start: 1, ms: 0, min: 30 };
+  pruneBlocks(f, N); tickBlock(f, N, '1', true); assert.equal(f.projects.items[0].tasks[0].doneOn, N, 'the one in Focus still finishes its task');
+});
+test('Planning another day: also what is for later, never one of today’s three, and a finished task is ticked there too', () => {
+  const s = S(), N = '2026-12-29'; assert.deepEqual(choices(s, N, T).map((c) => c.from), ['t', 'u', 'b', 'c']);
+  s.blocks = [B('1', 600, 30, { t: 'Text', from: 't', day: N })]; assert.deepEqual(choices(s, N, T).map((c) => c.from), ['u', 'b', 'c']); assert.equal(choices(s, T).some((c) => c.from === 't'), true, 'free on other days');
+  tickBlock(s, T, '1', true); assert.equal(s.projects.items[0].tasks[0].doneOn, T); pruneBlocks(s, '2026-12-27'); s.projects.items[0].tasks.shift(); settle(s, '2026-12-27'); assert.equal(s.blocks[0].d, true);
+  remove(s, T, 'u', -1); const z = S([B('1', 600, 30, { t: 'Logo', from: 'u', day: N })]); remove(z, T, 'u', -1); assert.equal(z.blocks.length, 0, 'deleted: its open plans go too');
+});
+test('The week: the hours it shows, and blocks that share a time', () => {
+  assert.deepEqual(weekHours([]), [8, 20]); assert.deepEqual(weekHours([B('a', 6 * H + 30), B('b', 1400, 60)]), [6, 24]);
+  const l = lanes([B('c', 660, 30), B('a', 600, 60), B('b', 630, 60), B('d', 700, 30), B('e', 645, 15)]);
+  assert.deepEqual(l.map((x) => [x.b.id, x.col, x.cols]), [['a', 0, 3], ['b', 1, 3], ['e', 2, 3], ['c', 0, 3], ['d', 0, 1]]);
+  assert.deepEqual(lanes([B('a', 600, 5), B('b', 605, 5)], 20).map((x) => x.cols), [2, 2]);
 });

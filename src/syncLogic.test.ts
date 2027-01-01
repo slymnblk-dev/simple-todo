@@ -6,7 +6,7 @@ import { choices, pruneBlocks } from './blockLogic.ts';
 import { pruneProjects } from './projectLogic.ts';
 import { addOutreach, forget, tickTask, weekCounts } from './goalLogic.ts';
 import { pruneBacklog } from './logic.ts';
-import { build, combine, lateGoals, latePhoto, merge, outbox, resend, sent, track, unsent, type Recs } from './syncLogic.ts';
+import { build, combine, lateBlocks, lateGoals, latePhoto, merge, outbox, resend, sent, track, unsent, type Recs } from './syncLogic.ts';
 
 const T = '2026-12-25';
 const clone = <X,>(v: X): X => JSON.parse(JSON.stringify(v));
@@ -102,7 +102,7 @@ test('Deleting the account stopped halfway: everything goes back up', () => {
 });
 test('A block in Focus outlives midnight when another device changes something', () => {
   const s = full(), recs: Recs = {}; s.projects.focus = { pid: '#', tid: 'D', start: 1, ms: 0, min: 60 }; track(s, recs, T, 1);
-  const n = build(recs, s, shiftK(T, 1)); assert.deepEqual(n.blocks.map((b) => b.id), ['D']); assert.ok(n.projects.focus);
+  const n = build(recs, s, shiftK(T, 40)); assert.deepEqual(n.blocks.map((b) => b.id), ['D']); assert.ok(n.projects.focus);
 });
 test('Your photo: comes along, can be taken away, and survives a version that didn’t know photos', () => {
   const v = new Server(), a = new Dev(v), b = new Dev(v);
@@ -117,6 +117,19 @@ test('Your photo: comes along, can be taken away, and survives a version that di
   // anything that isn't a small photo is left out
   for (const bad of ['"><script>', 'A'.repeat(PHOTO_MAX + 1), 5, null, {}]) assert.equal(readState({ days: {}, photo: bad }, T)!.photo, undefined);
   merge(a.recs, 'me', { photo: '9000|{"a":1}' }); assert.equal(build(a.recs, a.s, T).photo, undefined);
+});
+test('A planned week: past blocks can be deleted for good, and a phone with an older version harms nothing', () => {
+  const v = new Server(), a = new Dev(v), b = new Dev(v), P = shiftK(T, -3), N = shiftK(T, 2), bl = (id: string, day: string, from?: string) => ({ id, day, t: id, d: false, at: 600, min: 30, ...(from ? { from } : {}) });
+  a.do(1, (s) => { Object.assign(s, full()); s.blocks.push(bl('old', P), bl('past', P), bl('soon', N, 'c')); }); a.sync(); b.sync(); same(a.s, b.s);
+  a.do(5, (s) => { s.blocks = s.blocks.filter((x) => x.id !== 'past'); }); a.sync(); b.sync(); same(a.s, b.s); assert.ok(!b.s.blocks.some((x) => x.id === 'past')); assert.ok(b.s.blocks.some((x) => x.id === 'old'));
+  // 2.12 keeps only today and later on the device, and didn't count that as deleting: then it gets this version
+  b.s.blocks = b.s.blocks.filter((x) => x.day >= T); const recs = clone(b.recs);
+  assert.equal(lateBlocks(b.s, b.recs, T), true); assert.deepEqual(b.s.blocks.map((x) => x.id).sort(), a.s.blocks.map((x) => x.id).sort()); assert.equal(lateBlocks(b.s, b.recs, T), false);
+  track(b.s, b.recs, T, 9); b.sync(); a.sync(); same(a.s, b.s); assert.ok(a.s.blocks.some((x) => x.id === 'old')); assert.ok(recs);
+  // moved to another day on one device, ticked on the other
+  a.do(20, (s) => { s.blocks.find((x) => x.id === 'D')!.day = N; }); b.do(21, (s) => { tickBlock(s, T, 'D', true); }); a.sync(); b.sync(); a.sync(); same(a.s, b.s);
+  const d = a.s.blocks.find((x) => x.id === 'D')!; assert.deepEqual([d.day, d.d], [N, true]);
+  const far = shiftK(T, 40); a.roll(far); b.roll(far); a.sync(); b.sync(); a.sync(); same(a.s, b.s); assert.ok(!a.s.blocks.length); assert.ok(v.docs.b_old.x !== '1', 'left by itself, not deleted');
 });
 test('A block without a time, from an older version, gets one and the same everywhere', () => {
   const v = new Server(), a = new Dev(v), b = new Dev(v); a.do(1000, (s) => { s.name = 'A'; }); a.sync();
@@ -151,7 +164,7 @@ test('Random use on three devices, offline and online, wrong clocks and new days
       now += rnd(900); const w = rnd(3), d = devs[w], k = d.today, all = (s: State) => [...s.backlog, ...s.projects.items.flatMap((p) => p.tasks)];
       const op = rnd(21);
       if (op === 0) d.sync(); else if (op === 1) d.push(); else if (op === 2) d.pull();
-      else if (op === 3 && rnd(4) === 0) { const nk = shiftK(k, 1); devs.forEach((e) => e.roll(nk)); undos.forEach((u) => { u.length = 0; }); }
+      else if (op === 3 && rnd(4) === 0) { const nk = shiftK(k, rnd(12) ? 1 : 20); devs.forEach((e) => e.roll(nk)); undos.forEach((u) => { u.length = 0; }); }
       else d.do(now, (s) => {
         const l = all(s), t = l[rnd(l.length || 1)], homes = [NONE, BACKLOG, ...s.projects.items.map((p) => p.id)];
         if (op === 4) s.backlog.push({ id: 'n' + id++, t: 'task' + id });
@@ -163,8 +176,8 @@ test('Random use on three devices, offline and online, wrong clocks and new days
         else if (op === 10) { const h = s.habits.items[0]; if (h) { if (rnd(2)) h.log[k] = 1 + rnd(2); else delete h.log[k]; } }
         else if (op === 11) { if (rnd(3)) s.projects.items.push({ id: 'n' + id++, name: 'P' + id, tasks: [] }); else s.projects.items.splice(rnd(4), 1); }
         else if (op === 12) { if (rnd(4)) s.habits.items.push({ id: 'n' + id++, name: 'H' + id, freq: { type: 'daily', n: 3, days: [] }, target: 1, createdAt: k, log: {} }); else s.habits.items.splice(rnd(3), 1); }
-        else if (op === 14) { const c = choices(s, k), x = c[rnd(c.length + 1)], at = rnd(96) * 15; s.blocks.push({ id: 'n' + id++, day: k, t: x?.t || 'block' + id, d: false, at, min: 30, ...(x ? { from: x.from } : {}) }); }
-        else if (op === 15) { const b = s.blocks[rnd(s.blocks.length || 1)]; if (b) { if (rnd(3)) tickBlock(s, k, b.id, !b.d); else if (rnd(2)) s.blocks = s.blocks.filter((y) => y !== b); else b.at = rnd(96) * 15; } }
+        else if (op === 14) { const on = shiftK(k, rnd(2) ? rnd(4) : 0), c = choices(s, on, k), x = c[rnd(c.length + 1)], at = rnd(96) * 15; s.blocks.push({ id: 'n' + id++, day: on, t: x?.t || 'block' + id, d: false, at, min: 30, ...(x ? { from: x.from } : {}) }); }
+        else if (op === 15) { const b = s.blocks[rnd(s.blocks.length || 1)]; if (b) { if (rnd(3)) tickBlock(s, k, b.id, !b.d); else if (rnd(2)) s.blocks = s.blocks.filter((y) => y !== b); else if (rnd(2)) b.at = rnd(96) * 15; else { b.day = shiftK(k, rnd(5) - 2); if (b.day < k || b.from?.[0] === '#') delete b.from; } } }
         else if (op === 16) { s.days[k] ||= blankDay(); const n = rnd(3); if (rnd(2)) { if (!s.days[k].items[n].from) { s.days[k].items[n].t = 'again' + i; } } else { s.days[k].items[n] = { t: '', d: false }; leaveSlot(s, k, n); } }
         else if (op === 18) { const p = s.projects.items[rnd(s.projects.items.length || 1)]; if (p) p.goal = { on: rnd(4) > 0, n: [25, 100][rnd(2)] }; }
         else if (op >= 19) { const p = s.projects.items[rnd(s.projects.items.length || 1)], m = `m${w}-${k}`; if (p) { if (rnd(4)) addOutreach(p, m, k, 1 + rnd(9)); else if (rnd(4)) forget(p, m); else s.settings.goals = !s.settings.goals; } }

@@ -39,7 +39,7 @@ function settleBlocks(s: State, today: string) {
     else if (i >= 0) { if (x?.t.trim()) { b.t = x.t; b.d = x.d; } return true; } // empty: maybe just being typed (see leaveSlot)
     const h = findTask(s, b.from);
     if (h) { if (h.x.t.trim()) b.t = h.x.t; b.d = !!h.x.doneOn; return true; }
-    delete b.from; return b.d;
+    delete b.from; return b.d || b.day < today;
   });
   if (s.projects.focus?.pid === BLOCK && !s.blocks.some((b) => b.id === s.projects.focus!.tid)) s.projects.focus = null;
 }

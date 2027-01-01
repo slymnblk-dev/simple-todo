@@ -1,6 +1,6 @@
-/* Time blocks · pure logic (no React, no storage). A block is one thing you do today, at a time.
+/* Time blocks · pure logic (no React, no storage). A block is one thing you do on a day, at a time.
    `from` links it to a task: a task's id, or "#0" to "#2" for one of today's three that lives nowhere else. */
-import type { State } from './logic.ts';
+import { shiftK, type State } from './logic.ts';
 import { tagged } from './goalLogic.ts';
 import { focusTask, type Focus, type Project, type PTask } from './projectLogic.ts';
 
@@ -43,13 +43,32 @@ export function freeAt(l: Block[], now: number, min = 30) {
   return at;
 }
 export type Choice = { from: string; t: string; note: string };
-// Open tasks you already have and that aren't in a block yet: today's three, the projects' Today lists, the Backlog
-export function choices(s: State, day: string): Choice[] {
+// Open tasks you already have and that aren't in a block that day yet: today's three, the projects' Today lists, the Backlog.
+// For a coming day also what the projects have for later; today's three stay with today.
+export function choices(s: State, day: string, today = day): Choice[] {
   const out: Choice[] = [], has = new Set(blocksOf(s, day).map((b) => b.from));
   const add = (from: string, t: string, note: string) => { if (t.trim() && !has.has(from)) { has.add(from); out.push({ from, t: tagged(s, from, t).text, note }); } };
-  s.days[day]?.items.forEach((x, i) => { if (!x.d) add(x.from || '#' + i, x.t, ['First', 'Second', 'Third'][i]); });
-  if (s.settings.projects) s.projects.items.forEach((p) => p.tasks.forEach((t) => { if (t.list === 'today' && !t.doneOn) add(t.id, t.t, p.name); }));
+  if (day === today) s.days[day]?.items.forEach((x, i) => { if (!x.d) add(x.from || '#' + i, x.t, ['First', 'Second', 'Third'][i]); });
+  for (const list of day === today ? ['today'] : ['today', 'week', 'later']) if (s.settings.projects) s.projects.items.forEach((p) => p.tasks.forEach((t) => { if (t.list === list && !t.doneOn) add(t.id, t.t, p.name); }));
   if (s.settings.backlog) s.backlog.forEach((x) => { if (!x.doneOn) add(x.id, x.t, 'Backlog'); });
+  return out;
+}
+
+/* ───────── The week (desktop) ───────── */
+// The hours it shows: 8 to 20, and more when something is earlier or later
+export const weekHours = (l: Block[]): [number, number] => [Math.min(8, ...l.map((b) => Math.floor(b.at / 60))), Math.max(20, ...l.map((b) => Math.ceil(endOf(b) / 60)))];
+// Blocks of one day that share a time stand next to each other. least: the shortest time a block takes up on the screen
+export function lanes(l: Block[], least = 15): { b: Block; col: number; cols: number }[] {
+  const out: { b: Block; col: number; cols: number }[] = [];
+  let group: typeof out = [], ends: number[] = [];
+  const close = () => { group.forEach((x) => { x.cols = ends.length; }); group = []; ends = []; };
+  for (const b of [...l].sort((a, c) => a.at - c.at || c.min - a.min)) {
+    if (ends.length && ends.every((e) => e <= b.at)) close();
+    let col = ends.findIndex((e) => e <= b.at); if (col < 0) col = ends.length;
+    ends[col] = Math.max(endOf(b), b.at + least);
+    const x = { b, col, cols: 1 }; group.push(x); out.push(x);
+  }
+  close();
   return out;
 }
 
@@ -72,11 +91,12 @@ export function readBlocks(v: any): Block[] {
     return { id: String(b.id), day: b.day, t: b.t, d: !!b.d, at, min: b.min >= 5 && b.min <= DAY ? Math.round(b.min) : 30, ...(typeof b.from === 'string' && b.from ? { from: b.from } : {}) };
   });
 }
-// Every day starts empty; the tasks themselves stay where they live
-// (the one in Focus stays until Focus is over, but no longer belongs to one of the three: those are new)
+// Five weeks of past blocks stay, for the week view. They are history: they keep the words and the tick, not the link to the task
+// (only the one in Focus keeps its task, and even that no longer belongs to one of the three: those are new)
+export const keepFrom = (today: string) => shiftK(today, -35);
 export function pruneBlocks(s: State, today: string) {
-  const f = s.projects.focus, on = f?.pid === BLOCK ? f.tid : null;
-  s.blocks = s.blocks.filter((b) => b.day >= today || b.id === on);
-  for (const b of s.blocks) if (b.day < today && b.from?.[0] === '#') delete b.from;
+  const f = s.projects.focus, on = f?.pid === BLOCK ? f.tid : null, from = keepFrom(today);
+  s.blocks = s.blocks.filter((b) => b.day >= from || b.id === on);
+  for (const b of s.blocks) if (b.day < today && (b.id !== on || b.from?.[0] === '#')) delete b.from;
   if (on && !s.blocks.some((b) => b.id === on)) s.projects.focus = null;
 }

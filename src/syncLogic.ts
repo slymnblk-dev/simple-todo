@@ -5,7 +5,7 @@ import { blankDay, DEFAULT_SETTINGS, doneCount, freshState, isPhoto, pruneBacklo
 import { pruneProjects, tidyText, type PTask } from './projectLogic.ts';
 import { readGoal, readLog } from './goalLogic.ts';
 import { BACKLOG, findTask, settle, unlinkPast } from './moves.ts';
-import { BLOCK, pruneBlocks, type Block } from './blockLogic.ts';
+import { BLOCK, keepFrom, pruneBlocks, readBlocks, type Block } from './blockLogic.ts';
 
 export type Field = [t: number, json: string, unsent?: 1]; // when it changed, its value, still to be sent
 export type Rec = Record<string, Field>;
@@ -76,7 +76,7 @@ export function track(s: State, recs: Recs, today: string, now: number): number 
   for (const doc in flat) for (const f in flat[doc]) put(doc, f, flat[doc][f]);
   for (const doc in recs) {
     if (doc in flat || !/^[tphb]_/.test(doc) || gone(recs[doc])) continue;
-    if (doc[0] === 'b' && val(recs[doc], 'day') < today) continue; // yesterday's blocks leave every device by themselves
+    if (doc[0] === 'b' && !(val(recs[doc], 'day') >= keepFrom(today))) continue; // old blocks leave every device by themselves
     if (doc[0] === 't') {
       // finished tasks leave every device by themselves the next day; a deleted project takes its tasks with it
       const done = val(recs[doc], 'doneOn'), home = val(recs[doc], 'home');
@@ -210,6 +210,14 @@ export function lateGoals(s: State, recs: Recs): boolean {
     if (goal) p.goal = goal; if (log) p.log = log; any ||= !!(goal || log);
   }
   return any;
+}
+
+// The same for past time blocks, which versions before 2.13 took off the device every night. Without this they would count as deleted
+export function lateBlocks(s: State, recs: Recs, today: string): boolean {
+  const late = Object.keys(recs).filter((k) => k.startsWith('b_') && !gone(recs[k])).map((k) => ({ id: idOf(k), day: val(recs[k], 'day'), t: val(recs[k], 't'), d: val(recs[k], 'd'), at: val(recs[k], 'at'), min: val(recs[k], 'min'), part: val(recs[k], 'part') }))
+    .filter((b) => b.day >= keepFrom(today) && b.day < today && !s.blocks.some((x) => x.id === b.id));
+  s.blocks.unshift(...readBlocks(late));
+  return late.length > 0;
 }
 
 /* ───────── What to send ───────── */

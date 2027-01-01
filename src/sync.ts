@@ -7,7 +7,7 @@ import { AppState, Platform } from 'react-native';
 import * as cloud from './cloud';
 import { freshState } from './logic';
 import { getState, getToday, replaceState, saveNow, subscribe, update } from './store';
-import { build, combine, lateGoals, latePhoto, merge, outbox, resend, sent, track, unsent, type Recs } from './syncLogic';
+import { build, combine, lateBlocks, lateGoals, latePhoto, merge, outbox, resend, sent, track, unsent, type Recs } from './syncLogic';
 import { newId } from './tasks';
 import { toast } from './ui';
 
@@ -207,6 +207,7 @@ export async function startSync(found: boolean) {
   if (!found && meta.joined && Object.keys(recs).length) replaceState(build(recs, getState(), getToday()));
   const photo = latePhoto(getState(), recs); if (photo) update((s) => { s.photo = photo; });
   if (lateGoals(getState(), recs)) update(() => {});
+  if (lateBlocks(getState(), recs, getToday())) update(() => {});
   subscribe(() => { if (!noteT) noteT = setTimeout(note, 300); });
   if (WEB) {
     const w = globalThis as any;
