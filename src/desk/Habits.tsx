@@ -84,7 +84,7 @@ function OneHabit({ h: x, today }: { h: Habit; today: string }) {
 
 function LastYear({ x, today, frozen }: { x: Habit; today: string; frozen: Set<string> }) {
   const [room, setRoom] = useState(0), first = shiftK(monOf(today), -7 * 52), step = room / 53, box = Math.max(4, Math.min(16, step - 5));
-  const keys = Array.from({ length: 53 * 7 }, (_, i) => shiftK(first, i)).filter((d) => d <= today), times = keys.filter((d) => hLvl(x, d) >= 1).length;
+  const keys = Array.from({ length: 53 * 7 }, (_, i) => shiftK(first, i)).filter((d) => d <= today), times = keys.filter((d) => hDue(x, d) && hLvl(x, d) >= 1).length;
   return (
     <Card style={{ marginTop: 18 }}>
       <View style={k.monthHead}><Text style={k.cardT}>Last 12 months</Text><Text style={k.small}>{times === 1 ? 'once' : `${times} times`}</Text></View>

@@ -76,7 +76,7 @@ export default function Projects({ height }: { height: number }) {
       </View>
       <View style={j.tabs} accessibilityRole="tablist">
         {tabs.map(([k, label]) => (
-          <Pressable key={k} style={j.tab} onPress={() => setNav({ plist: k })} accessibilityState={{ selected: k === list }} accessibilityRole="button">
+          <Pressable key={k} style={j.tab} onPress={() => setNav({ plist: k })} aria-selected={k === list} accessibilityRole="tab">
             <Text style={[j.tabT, k === list && j.tabOn]}>{label}</Text>
           </Pressable>
         ))}
@@ -112,7 +112,7 @@ function Tasks({ p, tasks, list }: { p: Project; tasks: PTask[]; list: PList }) 
     <View>
       {tasks.filter(stays).map((t) => <Leaving key={t.id} on={away && !!t.doneOn}>{row(t)}</Leaving>)}
       {done.length ? (
-        <Pressable style={({ pressed }) => [j.row, pressed && { opacity: 0.6 }]} onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${done.length} done`} accessibilityHint={open ? 'Hides them' : 'Shows them'}>
+        <Pressable style={({ pressed }) => [j.row, pressed && { opacity: 0.6 }]} onPress={() => setOpen(!open)} accessibilityRole="button" aria-expanded={open} accessibilityLabel={`${done.length} done`} accessibilityHint={open ? 'Hides them' : 'Shows them'}>
           <View style={j.check}><View style={[j.ring, j.ringDone]}><Check size={15} /></View></View>
           <Text style={[j.task, { flex: 1, color: C.mut }]}>{`${done.length} done`}</Text>
           <View style={open && { transform: [{ rotate: '180deg' }] }}><Ico d={ICON.down} size={20} color={C.mut} /></View>
@@ -169,7 +169,7 @@ export function FocusRow({ t, done, next, note, pts, onToggle, onEdit, onFocus, 
   return (
     <SwipeFocus done={done} onFocus={onFocus}>{(press) => (
       <View style={[j.row, small && { minHeight: 48, gap: 5 }]}>
-        <Pressable style={[j.check, small && { marginLeft: -9 }]} onPress={press(onToggle)} accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={(done ? 'Mark not done: ' : 'Mark done: ') + t}>
+        <Pressable style={[j.check, small && { marginLeft: -9 }]} onPress={press(onToggle)} accessibilityRole="checkbox" aria-checked={done} accessibilityLabel={(done ? 'Mark not done: ' : 'Mark done: ') + t}>
           <View style={[j.ring, small && j.ringSmall, next && j.ringNext, done && j.ringDone]}>{done ? <Check size={small ? 13 : 15} /> : null}</View>
         </Pressable>
         <Pressable style={j.taskBtn} onPress={press(onEdit)} accessibilityRole="button" accessibilityLabel={`Edit: ${t}`} accessibilityHint={hint}

@@ -43,7 +43,7 @@ function DetailBody({ h, open, close, today, view, setView, month, setMonth, wee
 
   let grid: React.ReactNode;
   if (view === 'year') {
-    const yNow = fromKey(today).getFullYear(), times = Object.keys(h.log).filter((k) => k.startsWith(`${year}-`) && k <= today && hLvl(h, k) >= 1).length;
+    const yNow = fromKey(today).getFullYear(), times = Object.keys(h.log).filter((k) => k.startsWith(`${year}-`) && k <= today && hDue(h, k) && hLvl(h, k) >= 1).length;
     grid = (
       <>
         <Step label={`${year} · ${times === 1 ? 'once' : `${times} times`}`} prevOff={year <= +h.createdAt.slice(0, 4)} nextOff={year >= yNow} onStep={(v) => setYear(year + v)} what="year" />
@@ -197,7 +197,7 @@ export function HabitSheet() {
               {WD.map((x, i) => {
                 const on = freq.days.includes(i);
                 return (
-                  <Pressable key={i} style={[e.dayBtn, on && { backgroundColor: C.segOn }]} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={WDN[i]}
+                  <Pressable key={i} style={[e.dayBtn, on && { backgroundColor: C.segOn }]} accessibilityRole="checkbox" aria-checked={on} accessibilityLabel={WDN[i]}
                     onPress={() => { setFreq({ ...freq, days: on ? freq.days.filter((z) => z !== i) : [...freq.days, i].sort((a, b) => a - b) }); setErr(''); }}>
                     <Text style={[e.dayT, on && { fontFamily: F.semi, color: C.ink }]}>{x}</Text>
                   </Pressable>

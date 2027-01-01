@@ -25,7 +25,7 @@ export default function Sidebar({ tabs, covered }: { tabs: Tab[]; covered: boole
   }, [hide, open]);
   const hover = { onMouseEnter: () => { over.current = true; show(); }, onMouseLeave: () => { over.current = false; if (hide) leave(LEFT); } };
   return (
-    <View {...hover} style={[b.box, hide && !open && { width: 22 }]} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}>
+    <View nativeID="menu" {...hover} style={[b.box, hide && !open && { width: 22 }]} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}>
       {hide ? <Pressable style={b.wake} onPress={show} focusable={false} accessibilityRole="button" accessibilityLabel="Show the menu"><View style={b.line} /></Pressable> : null}
       <Animated.View style={[b.bar, hide && b.floating, { transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, -SIDEBAR - 40] }) }] }]} accessibilityRole="tablist">
         <Text style={b.grow}>Grow</Text>

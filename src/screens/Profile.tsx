@@ -1,15 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Keyboard, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Image, Keyboard, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputInstance } from 'react-native';
 import Constants from 'expo-constants';
 import { backlogWaiting, firstUsedKey, fmtShort, nextMilestone, stats } from '../logic';
 import { addBacklog, BACKLOG_MAX, tidyAllBacklog } from '../backlog';
 import { slotOf } from '../moves';
+import { tickTask } from '../goalLogic';
 import { TASK_MAX } from '../projectLogic';
 import { getState, getToday, update, useGrow } from '../store';
 import { pickPhoto, usePicked } from '../photo';
 import { goTab, setNav, useNav } from '../nav';
 import { mayNotify, syncReminders } from '../reminders';
-import { Ico, Line, once, oneLine, Pick, Sheet, st, Switch, toast, useDraft, WRAP } from '../ui';
+import { again, Ico, Line, once, oneLine, Pick, Sheet, st, Switch, toast, useDraft, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
 import { useWide, WEB } from '../wide';
 import { useSync } from '../sync';
@@ -141,7 +142,7 @@ export function useSettings() {
       const k = getToday(), mine = new Set([...(x.days[k]?.items || []), ...x.blocks.filter((b) => b.day === k)].map((y) => y.from));
       delete x.days[k]; x.blocks = x.blocks.filter((b) => b.day !== k);
       x.backlog.forEach((b) => { if (b.doneOn === k) b.doneOn = undefined; });
-      x.projects.items.forEach((p) => p.tasks.forEach((t) => { if (t.doneOn === k && mine.has(t.id)) t.doneOn = undefined; })); // only what today borrowed
+      x.projects.items.forEach((p) => p.tasks.forEach((t) => { if (t.doneOn === k && mine.has(t.id)) tickTask(x, t, undefined); })); // only what today borrowed
     });
     goTab('today'); toast('Today cleared');
   }
@@ -218,6 +219,7 @@ function Settings() {
 // Profile › Backlog: up to 5 tasks for later; they show on Today once the three are done
 function BacklogPage() {
   const { s, today } = useGrow();
+  const addRef = useRef<TextInputInstance>(null);
   const [draft, setDraft] = useDraft((v) => { addBacklog(v); tidyAllBacklog(); });
   const waiting = backlogWaiting(s), full = waiting >= BACKLOG_MAX;
   const submit = () => { if (addBacklog(draft)) setDraft(''); };
@@ -238,7 +240,7 @@ function BacklogPage() {
         })}
         {!full ? (
           <View style={p.blRow}>
-            <TextInput value={draft} onChangeText={(v) => setDraft(oneLine(v))} onSubmitEditing={once(submit)} onBlur={() => { if (draft.trim()) once(submit)(); }} {...WRAP} submitBehavior="submit"
+            <TextInput ref={addRef} value={draft} onChangeText={(v) => setDraft(oneLine(v))} onSubmitEditing={once(() => { submit(); again(addRef, draft); })} onBlur={() => { if (draft.trim()) once(submit)(); }} {...WRAP} submitBehavior="submit"
               maxLength={TASK_MAX} placeholder={s.backlog.length ? 'Add another' : 'Something for later'} placeholderTextColor={C.placeholder} style={p.blInput} accessibilityLabel="Add a backlog task" />
           </View>
         ) : null}

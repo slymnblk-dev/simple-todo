@@ -48,10 +48,11 @@ function cheer(p: Project, t: PTask) {
 }
 export function toggleTask(tid: string) {
   const p = current(P()), t = p?.tasks.find((x) => x.id === tid); if (!p || !t) return;
+  const won = wonToday();
   hideToast();
   withFresh(p, tid, () => update((s) => tickTask(s, t, t.doneOn ? undefined : getToday())));
   if (t.doneOn) cheer(p, t); else tap('tick');
-  cheerDay();
+  cheerDay(won);
 }
 
 /* ───────── Focus ───────── */

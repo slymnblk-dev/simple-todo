@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-na
 import { blocksOf, clean, keepFrom, minLeft, nowView } from '../blockLogic';
 import { fmtDayShort, fmtLong, fmtShort, monOf, shiftK, type BlockView } from '../logic';
 import { update, useGrow } from '../store';
-import { setNav, useNav } from '../nav';
+import { plan, setNav, useNav } from '../nav';
 import { focusBlock } from '../projects';
 import { useMinutes } from '../screens/Blocks';
 import { C, F, ICON } from '../theme';
@@ -22,7 +22,9 @@ export default function BlocksWide({ height }: { height: number }) {
   const low = keepFrom(today), high = shiftK(monOf(today), 7 * AHEAD + 6);
   const go = (n: number) => { const to = shiftK(day, n); setDay(to < low ? low : to > high ? high : to); };
   const v = nowView(clean(s, blocksOf(s, today)), now), cur = v.cur, left = cur ? minLeft(v.until!, now) : 0, on = { now, cur: cur?.id, left };
-  const add = () => setNav({ block: { id: null, ...(here ? {} : { day: week ? (mon > today ? mon : today) : day > today ? day : today }) } });
+  plan.day = here ? undefined : week ? (mon > today ? mon : today) : day > today ? day : today;
+  useEffect(() => () => { plan.day = undefined; }, []);
+  const add = () => setNav({ block: { id: null, ...plan } });
   const date = week ? `${fmtShort(mon)} – ${tight && mon.slice(0, 7) === end.slice(0, 7) ? +end.slice(8) : fmtShort(end)}` : tight ? fmtDayShort(day) : fmtLong(day);
   return (
     <View style={{ flexGrow: 1 }}>

@@ -1,6 +1,6 @@
 /* Progress · pure logic (no React, no storage): the numbers behind the charts, and the list of everything finished. */
 import { dow, firstUsedKey, hDue, hLvl, isWeekly, isWon, monOf, daysBetween, shiftK, weekDone, type Habit, type State } from './logic.ts';
-import { parseTask } from './goalLogic.ts';
+import { parseTask, type Log } from './goalLogic.ts';
 
 export const SPAN = 12; // weeks the charts look back, this one included
 const start = (today: string) => shiftK(monOf(today), -7 * (SPAN - 1));
@@ -45,15 +45,17 @@ const NTH = ['First', 'Second', 'Third'];
 const plain = (t: string) => t.replace(/\s+/g, ' ').trim().toLowerCase();
 // By day, newest first: the day's three, then projects, then the Backlog
 export function finished(s: State): DidDay[] {
-  const goals = s.settings.goals && s.projects.items.some((p) => p.goal?.on), words = (t: string) => (goals ? parseTask(t).text : t).trim(); // "+10" is for the dots
+  // "+10" goes only where it gave dots: to this task, or (past priorities have no link to their task) that many on that day
+  const logs = s.settings.goals ? s.projects.items.filter((p) => p.goal?.on && p.log).map((p) => p.log!) : [], gave = new Set(logs.flatMap((l: Log) => Object.values(l).map(([day, n]) => day + ' ' + n)));
+  const words = (t: string, key: string, id?: string) => { const x = parseTask(t); return (x.pts && (id ? logs.some((l) => l[id]) : gave.has(key + ' ' + x.pts)) ? x.text : t).trim(); };
   const out: DidDay[] = [];
   for (const key of Object.keys(s.days).sort().reverse()) {
     const d = s.days[key], three = d.items.map((x, i) => ({ ...x, tag: NTH[i] })).filter((x) => x.d && x.t.trim()), own = new Set(three.map((x) => plain(x.t)));
     const items = [
-      ...three.map((x) => ({ t: words(x.t), tag: x.tag })),
+      ...three.map((x) => ({ t: words(x.t, key, x.from), tag: x.tag })),
       // a borrowed task is in both lists once its day is over: it counts as one
-      ...Object.values(d.done || {}).filter((x) => !own.has(plain(x[0]))).map((x) => ({ t: words(x[0]), tag: s.projects.items.find((p) => p.id === x[2])?.name || x[1] })),
-      ...(d.bonus || []).filter((x) => x.d && x.t.trim()).map((x) => ({ t: words(x.t), tag: 'Backlog' })),
+      ...Object.entries(d.done || {}).filter(([, x]) => !own.has(plain(x[0]))).map(([id, x]) => ({ t: words(x[0], key, id), tag: s.projects.items.find((p) => p.id === x[2])?.name || x[1] })),
+      ...(d.bonus || []).filter((x) => x.d && x.t.trim()).map((x) => ({ t: x.t.trim(), tag: 'Backlog' })),
     ];
     if (items.length) out.push({ key, items });
   }

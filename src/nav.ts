@@ -28,6 +28,7 @@ export type Nav = {
   tabVisit: number;          // bumps on every tab change (scroll to top, replay the week bar)
 };
 const START: Nav = { tab: 'today', win: false, recap: null, detail: null, sheet: null, settings: false, backlog: false, picker: false, plist: 'today', pview: 'overview', task: null, project: null, block: null, outreach: false, fresh: null, photo: false, ask: null, bonusFocus: 0, tabVisit: 0 };
+export const plan: { day?: string } = {}; // desktop, Time blocks: the day a new block goes to when it isn't today
 let nav = START;
 const ls = new Set<() => void>();
 export function setNav(p: Partial<Nav>) { nav = { ...nav, ...p }; ls.forEach((l) => l()); }

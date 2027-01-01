@@ -69,10 +69,11 @@ function Item({ b, alone, on, left, past, top, high, col, cols }: { b: Block; al
           <Text style={[w.t, alone && w.tAlone, { color }, on && { fontFamily: F.bold }]} numberOfLines={lines}>{b.t}</Text>
           {tall || (alone && cols < 3) ? <Text style={[w.time, alone && w.timeAlone, { color: on && !b.d ? C.on : C.mut }]} numberOfLines={1}>{time}</Text> : null}
         </Pressable>
-        <Pressable style={[w.tick, tall && { paddingTop: 8 }, !tall && { justifyContent: 'center' }, alone && w.tickAlone, alone && cols > 1 && { width: 32 }, { backgroundColor: bg, opacity: room || hover || foc || alone ? 1 : 0 }]} onPress={() => toggleBlock(b.id)} onFocus={() => setFoc(true)} onBlur={() => setFoc(false)}
-          accessibilityRole="checkbox" accessibilityState={{ checked: b.d }} accessibilityLabel={(b.d ? 'Mark not done: ' : 'Mark done: ') + b.t}>
+        {/* next to others in a narrow column it would cover the name: there you tick it in its window */}
+        {cols > 1 && !alone ? null : <Pressable style={[w.tick, tall && { paddingTop: 8 }, !tall && { justifyContent: 'center' }, alone && w.tickAlone, alone && cols > 1 && { width: 32 }, { backgroundColor: bg, opacity: shows || hover || foc || alone ? 1 : 0 }]} onPress={() => toggleBlock(b.id)} onFocus={() => setFoc(true)} onBlur={() => setFoc(false)}
+          accessibilityRole="checkbox" aria-checked={b.d} accessibilityLabel={(b.d ? 'Mark not done: ' : 'Mark done: ') + b.t}>
           {b.d ? <Check size={13} color={C.pastTick} w={2.2} /> : <View style={[w.ring, { borderColor: on ? C.on : alone && !hover ? C.faint : C.soft }]} />}
-        </Pressable>
+        </Pressable>}
       </View>
     </View>
   );

@@ -15,7 +15,7 @@ export function Views() {
   const { pview } = useNav(), wide = useWide(), show = (v: PView) => setNav({ pview: v });
   if (wide) return <Pills value={pview} options={VIEWS} onChange={show} />;
   return <View style={c.tabs} accessibilityRole="tablist">{VIEWS.map(([v, label]) => (
-    <Pressable key={v} style={c.tab} onPress={() => show(v)} accessibilityRole="button" accessibilityState={{ selected: v === pview }}><Text style={[c.tabT, v === pview && c.tabOn]}>{label}</Text></Pressable>
+    <Pressable key={v} style={c.tab} onPress={() => show(v)} accessibilityRole="tab" aria-selected={v === pview}><Text style={[c.tabT, v === pview && c.tabOn]}>{label}</Text></Pressable>
   ))}</View>;
 }
 

@@ -26,10 +26,11 @@ export function removeTask(id: string | null, slot = -1) {
   toast('Task deleted', () => update((s) => undo(s)));
 }
 
-// "Day won." a second after the third tick, wherever it was made
+// "Day won." a second after the third tick, wherever it was made. was: already won before this tick, then it stays quiet
 let winT: ReturnType<typeof setTimeout> | undefined;
 export const wonToday = () => isWon(getState().days[getToday()]);
-export function cheerDay() {
+export function cheerDay(was = false) {
+  if (was) return;
   clearTimeout(winT);
   if (wonToday()) winT = setTimeout(() => { if (wonToday() && !focusOf(getState())) setNav({ win: true }); }, 1000);
 }

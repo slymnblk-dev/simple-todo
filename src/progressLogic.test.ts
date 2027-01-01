@@ -36,12 +36,14 @@ test('Habits: done when planned', () => {
   assert.equal(w({ createdAt: '2025-01-01' }), 0);
 });
 test('Finished: by day, newest first, a borrowed task once, and search', () => {
-  const s = freshState(), y = shiftK(T, -1); s.projects.items = [{ id: 'p', name: 'Site 2', tasks: [], goal: { on: true, n: 25 } }];
+  const s = freshState(), y = shiftK(T, -1); s.projects.items = [{ id: 'p', name: 'Site 2', tasks: [], goal: { on: true, n: 25 }, log: { a: [y, 10] } }];
   s.days[y] = { items: [{ t: 'Walk', d: true }, { t: 'Open', d: false }, { t: 'Email people +10', d: true }], bonus: [{ t: 'Passport', d: true }], done: { a: ['Email people +10', 'Site', 'p'], b: ['Logo', 'Site', 'p'], c: ['Flyer', 'Old shop', 'gone'] } };
   s.days[T] = lost; s.days['2026-12-01'] = { items: [{ t: 'x', d: false }, { t: '', d: false }, { t: '', d: false }] };
   const l = finished(s); assert.deepEqual(l.map((d) => d.key), [T, y]); assert.equal(countOf(l), 6);
   assert.deepEqual(l[1].items.map((x) => `${x.t} · ${x.tag}`), ['Walk · First', 'Email people · Third', 'Logo · Site 2', 'Flyer · Old shop', 'Passport · Backlog']);
   assert.deepEqual(search(l, ' site ').map((d) => d.items.length), [1]); assert.equal(countOf(search(l, 'PASS')), 1); assert.equal(search(l, ''), l); assert.deepEqual(search(l, 'zzz'), []);
-  s.settings.goals = false; assert.equal(finished(s)[1].items[1].t, 'Email people +10');
+  s.days[y].items[1] = { t: 'Pushups +20', d: true }; s.days[y].bonus![0].t = 'Save +10'; s.days[y].done!.b[0] = 'Logo +10';
+  assert.deepEqual(finished(s)[1].items.map((x) => x.t), ['Walk', 'Pushups +20', 'Email people', 'Logo +10', 'Flyer', 'Save +10'], 'only what gave dots loses its number');
+  s.settings.goals = false; assert.equal(finished(s)[1].items[2].t, 'Email people +10');
   assert.deepEqual(finished(freshState()), []);
 });

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Easing, Keyboard, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { Animated, BackHandler, Easing, Keyboard, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { C, F, ICON } from './theme';
@@ -18,6 +18,8 @@ export const WRAP = {
   multiline: true, scrollEnabled: false, submitBehavior: 'blurAndSubmit' as const, returnKeyType: 'done' as const, textAlignVertical: 'top' as const,
   ...(Platform.OS === 'web' ? { blurOnSubmit: true } : {}), // the web preview only knows the older prop
 };
+// Adding one after another: on the web, Return leaves the field, so go back to it
+export const again = (ref: React.RefObject<TextInputInstance | null>, added: string) => { if (Platform.OS === 'web' && added.trim()) setTimeout(() => ref.current?.focus(), 30); };
 export const oneLine = (v: string) => v.replace(/\n/g, ' ');
 export const Check = ({ size = 16, color = C.on, w = 2.4 }: { size?: number; color?: string; w?: number }) => <Ico d={ICON.check} size={size} color={color} w={w} box={16} />;
 
@@ -178,7 +180,7 @@ export function Switch({ on, onPress, label, off }: { on: boolean; onPress: () =
   const x = useRef(new Animated.Value(on ? 1 : 0)).current;
   useEffect(() => { Animated.spring(x, { toValue: on ? 1 : 0, useNativeDriver: false, speed: 16, bounciness: 9 }).start(); }, [on]);
   return (
-    <Pressable onPress={onPress} disabled={off} accessibilityRole="switch" aria-checked={on} accessibilityState={{ checked: on, disabled: !!off }} accessibilityLabel={label}
+    <Pressable onPress={onPress} disabled={off} accessibilityRole="switch" aria-checked={on} aria-disabled={!!off} accessibilityLabel={label}
       style={[st.switch, { backgroundColor: on ? C.green : C.switchOff }]}>
       <Animated.View style={[st.knob, { transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }) }] }]} />
     </Pressable>
@@ -190,7 +192,7 @@ export function Pick<T extends string | number>({ value, options, onChange, size
   return (
     <View style={chips ? st.chips : { flexDirection: 'row', flexWrap: 'wrap', columnGap: gap }} accessibilityRole="radiogroup">
       {options.map(([v, label]) => { const why = off[String(v)]; return ( // off: choices that can't be picked now, and why
-        <Pressable key={String(v)} onPress={() => onChange(v)} disabled={!!why} accessibilityRole="radio" aria-checked={v === value} accessibilityState={{ checked: v === value, disabled: !!why }} hitSlop={chips ? undefined : { left: gap / 2, right: gap / 2 }} style={[st.pick, chips && [st.chip, v === value && { backgroundColor: C.segOn }]]}>
+        <Pressable key={String(v)} onPress={() => onChange(v)} disabled={!!why} accessibilityRole="radio" aria-checked={v === value} aria-disabled={!!why} hitSlop={chips ? undefined : { left: gap / 2, right: gap / 2 }} style={[st.pick, chips && [st.chip, v === value && { backgroundColor: C.segOn }]]}>
           <Text numberOfLines={1} style={[st.pickT, { fontSize: size }, v === value && st.pickOn, !!why && { color: C.faint }]}>{why ? `${label} · ${why}` : label}</Text>
         </Pressable>
       ); })}

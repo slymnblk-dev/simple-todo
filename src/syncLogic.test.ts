@@ -4,7 +4,7 @@ import { blankDay, freshState, PHOTO_MAX, readState, shiftK, syncDayBacklog, typ
 import { BACKLOG, findTask, leaveSlot, newDay, NONE, place, remove, settle, tickBlock, tickSlot } from './moves.ts';
 import { choices } from './blockLogic.ts';
 import { addOutreach, forget, tickTask, weekCounts } from './goalLogic.ts';
-import { build, combine, lateBlocks, lateDone, lateGoals, latePhoto, merge, outbox, resend, sent, track, unsent, type Recs } from './syncLogic.ts';
+import { build, combine, lateBlocks, lateDone, lateGoals, latePhoto, lateTasks, merge, outbox, resend, sent, track, unsent, type Recs } from './syncLogic.ts';
 
 const T = '2026-12-25';
 const clone = <X,>(v: X): X => JSON.parse(JSON.stringify(v));
@@ -224,4 +224,50 @@ test('First sign-in: the history of both is put together, the same task once', (
   const mine = raw(); mine.projects.items = [{ id: 'P2', name: 'site', tasks: [{ id: 'x1', t: 'logo', list: 'today', min: 25, doneOn: T }, { id: 'x2', t: 'Font', list: 'today', min: 25, doneOn: T }] }]; newDay(mine, N);
   const recs: Recs = {}; for (const d in v.docs) merge(recs, d, v.docs[d]);
   const { s } = combine(mine, recs, N, true, () => 'z'); assert.deepEqual(doneOf(s, T).map((x) => x.slice(0, 2)), ['u ', 'x2']);
+});
+
+// two devices that share the same start
+const pair = (f?: (s: State) => void) => { const sv: Server = new Server(), a = new Dev(sv), b = new Dev(sv); a.do(1000, (s) => { Object.assign(s, full()); f?.(s); }); a.push(); b.pull(); b.push(); return { a, b }; };
+
+test('Ticked on the phone in the evening: a laptop that wakes up the next day keeps the day as it was', () => {
+  const { a: lap, b: ph } = pair((s) => { s.days[T].items[2] = { t: 'Intro', d: false, from: 't' }; });
+  ph.do(2000, (s) => { tickSlot(s, T, 0, true); tickSlot(s, T, 2, true); }); ph.push();
+  lap.now = 9000; lap.roll(N); lap.sync(); ph.now = 9500; ph.roll(N); ph.sync(); lap.sync();
+  for (const d of [lap, ph]) { assert.ok(d.s.days[T].items.every((x) => x.d)); assert.ok(!d.s.days[T].done?.t); assert.ok(d.s.days[T].items.every((x) => !x.from)); }
+  same(lap.s, ph.s);
+});
+test('One device is already past midnight: the other keeps its links', () => {
+  const { a, b } = pair(); a.now = 5000; a.roll(N); a.sync(); b.sync();
+  assert.equal(b.s.days[T].items[0].from, 'b'); assert.equal(b.s.blocks.find((x) => x.id === 'B')!.from, 'b');
+  b.do(6000, (s) => { s.blocks.find((x) => x.id === 'B')!.day = N; }); b.sync(); a.sync();
+  assert.equal(a.s.blocks.find((x) => x.id === 'B')!.from, 'b');
+});
+test('A fresh day, written on two devices: every priority stays', () => {
+  const { a, b } = pair(); for (const d of [a, b]) { d.now = 3000; d.roll(N); d.sync(); }
+  const put = (d: Dev, now: number, i: number, t: string) => d.do(now, (s) => { (s.days[N] ||= blankDay()).items[i] = { t, d: false }; });
+  put(a, 4000, 0, 'One'); put(a, 4100, 1, 'Two'); put(b, 5000, 2, 'Three'); b.sync(); a.sync(); b.sync();
+  assert.deepEqual(a.s.days[N].items.map((x) => x.t), ['One', 'Two', 'Three']); same(a.s, b.s);
+  a.do(6000, (s) => { s.days[N].items[0] = { t: '', d: false }; }); a.sync(); b.sync(); assert.equal(b.s.days[N].items[0].t, ''); // emptied is a change
+});
+test('Two devices finish different Backlog tasks and meet the next day: the day has both', () => {
+  const { a, b } = pair((s) => { s.backlog.push({ id: 'e', t: 'Bike' }); });
+  const tick = (d: Dev, now: number, id: string) => d.do(now, (s) => { tickTask(s, findTask(s, id)!.x, T); syncDayBacklog(s, T); });
+  tick(a, 2000, 'c'); tick(b, 2100, 'e');
+  for (const d of [a, b]) { d.now = 9000; d.roll(N); } a.sync(); b.sync(); a.sync();
+  assert.deepEqual(a.s.days[T].bonus!.map((x) => x.t).sort(), ['Bike', 'Photos']); same(a.s, b.s);
+  assert.equal(track(a.s, a.recs, N, 9999), 0);
+});
+test('Undo of a deleted project keeps what another device added to it meanwhile', () => {
+  const { a, b } = pair(), old = clone(a.s.projects.items[0]);
+  a.do(2000, (s) => { s.projects.items = []; }); b.do(2100, (s) => { s.projects.items[0].tasks.push({ id: 'new', t: 'Fonts', list: 'today', min: 25 }); });
+  b.sync(); a.sync(); b.sync(); assert.equal(a.s.projects.items.length, 0);
+  a.s.projects.items.push(old); assert.ok(lateTasks(a.s, a.recs, T)); a.do(3000, () => {}); a.sync(); b.sync();
+  assert.ok(findTask(a.s, 'new') && findTask(a.s, 't')); same(a.s, b.s); assert.ok(!lateTasks(a.s, a.recs, T));
+});
+test('Deleted here, later given another place there: it stays. Deleted last: it goes, even with a wrong clock', () => {
+  const { a, b } = pair(); a.do(2000, (s) => { remove(s, T, 'c', -1); });
+  b.do(3000, (s) => { place(s, T, 'c', -1, { t: 'Photos', home: 'p', list: 'today', min: 25, on: false }); }); b.sync(); a.sync(); b.sync();
+  assert.equal(findTask(a.s, 'c')?.home, 'p'); same(a.s, b.s);
+  b.skew = 1e6; b.do(4000, (s) => { place(s, T, 'c', -1, { t: 'Photos', home: BACKLOG, list: 'today', min: 25, on: false }); }); b.sync(); a.sync();
+  a.do(5000, (s) => { remove(s, T, 'c', -1); }); a.sync(); b.sync(); assert.ok(!findTask(a.s, 'c') && !findTask(b.s, 'c')); same(a.s, b.s);
 });

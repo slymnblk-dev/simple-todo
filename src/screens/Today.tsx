@@ -3,14 +3,14 @@ import { Animated, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, 
 import { backlogToday, blankDay, bonusDone, daysBetween, doneCount, firstUsedKey, fmtShort, fmtWeekday, PH, statusText } from '../logic';
 import { addBacklog, canAddBacklog, setBacklogText, tidyAllBacklog, tidyBacklog, toggleBacklog } from '../backlog';
 import { BACKLOG, findTask, leaveSlot, tickSlot } from '../moves';
-import { cheerDay } from '../tasks';
+import { cheerDay, wonToday } from '../tasks';
 import { TASK_MAX, tidyText } from '../projectLogic';
 import { retext, tagged } from '../goalLogic';
 import { getState, getToday, update, useGrow } from '../store';
 import { goTab, setNav, useNav } from '../nav';
 import { play, tap, type Sound } from '../feedback';
 import { Plant, PLANT, type FruitState } from '../Plant';
-import { Check, hideToast, Ico, once, oneLine, useDraft, WRAP } from '../ui';
+import { again, Check, hideToast, Ico, once, oneLine, useDraft, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
 import { EDGE, PAD, SIDEBAR, useWide } from '../wide';
 import { Face } from './Profile';
@@ -77,13 +77,14 @@ export default function Today({ height }: { height: number }) {
   function toggle(i: number) {
     const d = ensure(), x = d.items[i];
     if (!x.t.trim()) return;
+    const won = wonToday();
     update((st) => tickSlot(st, today, i, !x.d));
     const m = doneCount(getState().days[today]);
     if (x.d) {
       play(`leaf${m}` as Sound); tap(m === 3 ? 'win' : 'light');
     } else tap('tick');
     hideToast(); // no message here: it would cover the next circle, and a second tap undoes the tick
-    cheerDay();
+    cheerDay(won);
   }
 
   // Hold a priority to choose where it lives (only once there is a place for it)
@@ -119,7 +120,7 @@ export default function Today({ height }: { height: number }) {
   const tasks = (
     <>
       {active ? (
-        <Pressable accessibilityRole="button" style={[t.summary, wide && t.sumWide]} onPress={() => setShowThree((v) => !v)} accessibilityState={{ expanded: showThree }}>
+        <Pressable accessibilityRole="button" style={[t.summary, wide && t.sumWide]} onPress={() => setShowThree((v) => !v)} aria-expanded={showThree}>
           <View style={t.dsCheck}><Check size={14} /></View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={t.dsTitle}>Your three · all done</Text>
@@ -137,7 +138,7 @@ export default function Today({ height }: { height: number }) {
               <View key={i} style={wide ? [t.card, { minHeight: active ? 92 : card }, isNext && { backgroundColor: C.cardOn }] : [t.row, { paddingVertical: rowPad }, i > 0 && t.sep]}>
                 <Pressable onPress={() => toggle(i)} onLongPress={can ? () => hold(i) : undefined} disabled={empty}
                   accessibilityActions={can ? [{ name: 'move', label: 'Move' }] : []} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'move') hold(i); }} hitSlop={4} style={[t.check, wide && { width: 50, height: 50, marginLeft: 0 }]}
-                  accessibilityRole="checkbox" accessibilityState={{ checked: done, disabled: empty }} accessibilityLabel={(done ? 'Mark not done: ' : 'Mark done: ') + (text || 'empty priority')}>
+                  accessibilityRole="checkbox" aria-checked={done} aria-disabled={empty} accessibilityLabel={(done ? 'Mark not done: ' : 'Mark done: ') + (text || 'empty priority')}>
                   <View style={[t.ring, wide && t.ringWide, isNext && t.ringNext, done && t.ringDone]}>{done ? <Check size={wide ? 20 : 17} /> : null}</View>
                 </Pressable>
                 <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
@@ -168,7 +169,7 @@ export default function Today({ height }: { height: number }) {
               return (
                 <View key={x.id} style={[t.bRow, wide && t.bCard]}>
                   <Pressable onPress={() => toggleBacklog(x.id)} style={t.bCheck}
-                    accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={(done ? 'Mark backlog not done: ' : 'Mark backlog done: ') + x.t}>
+                    accessibilityRole="checkbox" aria-checked={done} accessibilityLabel={(done ? 'Mark backlog not done: ' : 'Mark backlog done: ') + x.t}>
                     <View style={[t.bRing, done && t.ringDone]}>{done ? <Check size={15} /> : null}</View>
                   </Pressable>
                   <TextInput value={x.t} onChangeText={(v) => setBacklogText(x.id, oneLine(v))} onBlur={() => tidyBacklog(x.id)} {...WRAP} maxLength={TASK_MAX}
@@ -179,7 +180,7 @@ export default function Today({ height }: { height: number }) {
             {canAdd ? (
               <View style={[t.bRow, wide && t.bCard]}>
                 <View style={t.bCheck}><View style={[t.bRing, { borderStyle: 'solid', opacity: 0.6 }]} /></View>
-                <TextInput ref={addRef} value={draft} onChangeText={(v) => setDraft(oneLine(v))} onSubmitEditing={once(submitDraft)} onBlur={() => { if (draft.trim()) once(submitDraft)(); }}
+                <TextInput ref={addRef} value={draft} onChangeText={(v) => setDraft(oneLine(v))} onSubmitEditing={once(() => { submitDraft(); again(addRef, draft); })} onBlur={() => { if (draft.trim()) once(submitDraft)(); }}
                   {...WRAP} submitBehavior="submit" maxLength={TASK_MAX} placeholder={list.length ? 'Add another' : 'Add a task for your backlog'} placeholderTextColor={C.placeholder}
                   style={t.bInput} accessibilityLabel="Add a backlog task" />
               </View>

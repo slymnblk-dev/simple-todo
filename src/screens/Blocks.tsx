@@ -2,9 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { blockShare, blocksOf, choices, clean, doneLine, fmtMin, fmtTime, freeAt, LENGTHS, minLeft, minutesNow, nowView, overlap, type Block, type NowView } from '../blockLogic';
-import { fmtDayShort, fmtWeekday, monOf, shiftK } from '../logic';
+import { fmtDayShort, fmtShort, fmtWeekday, monOf, shiftK } from '../logic';
 import { TASK_MAX } from '../projectLogic';
-import { getState, useGrow } from '../store';
+import { checkDay, getState, useGrow } from '../store';
 import { setNav, useNav } from '../nav';
 import { addBlock, removeBlock, saveBlock, toggleBlock } from '../blocks';
 import { focusBlock } from '../projects';
@@ -27,7 +27,7 @@ const stack = (t: string) => { const w = t.split(' '); return w.length <= 3 ? w.
 export function useMinutes() {
   const [now, set] = useState(() => minutesNow(Date.now()));
   useEffect(() => {
-    const go = () => set(minutesNow(Date.now())), iv = setInterval(go, 2000), sub = AppState.addEventListener('change', go);
+    const go = () => { checkDay(); set(minutesNow(Date.now())); }, iv = setInterval(go, 2000), sub = AppState.addEventListener('change', go);
     return () => { clearInterval(iv); sub.remove(); };
   }, []);
   return now;
@@ -106,7 +106,7 @@ function RestRow({ b, missed, first, onFocus }: { b: Block; missed: boolean; fir
     <SwipeFocus done={false} onFocus={onFocus}>{(press) => (
       <View style={k.row}>
         {missed
-          ? <Pressable style={[k.col, k.colTick]} onPress={press(() => tick(b))} accessibilityRole="checkbox" accessibilityState={{ checked: false }} accessibilityLabel={`Mark done: ${b.t}`}><View style={k.small} /></Pressable>
+          ? <Pressable style={[k.col, k.colTick]} onPress={press(() => tick(b))} accessibilityRole="checkbox" aria-checked={false} accessibilityLabel={`Mark done: ${b.t}`}><View style={k.small} /></Pressable>
           : <Text style={[k.col, k.at]} maxFontSizeMultiplier={1.1} numberOfLines={1}>{fmtTime(b.at)}</Text>}
         <Pressable style={k.name} onPress={press(() => edit(b))} accessibilityRole="button" accessibilityLabel={`Edit: ${b.t}`} accessibilityHint={missed ? `Planned for ${fmtTime(b.at)}` : fmtTime(b.at)}
           accessibilityActions={[{ name: 'focus', label: 'Focus' }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'focus') onFocus(); }}>
@@ -130,49 +130,49 @@ export function BlockSheet() {
   const [done, setDone] = useState(false);
   const [all, setAll] = useState(false);
   const [err, setErr] = useState('');
-  const ref = useRef<TextInputInstance>(null);
+  const ref = useRef<TextInputInstance>(null), words = useRef(''); // of the chosen task: they stay when it can't be chosen any more
   const first = open?.day || b?.day || today; // where it starts out
   const list = open && isNew ? choices(s, days.length ? day : first, today) : [], last = useKept(list.length ? list : null), shown = open ? list : last || []; // stays while the window closes
   useEffect(() => {
     if (!open) return;
     const c = isNew ? choices(s, first, today) : [], from = monOf(first) > today ? monOf(first) : today;
     setDay(first); setDays([...(first < today ? [first] : []), ...[0, 1, 2, 3, 4, 5, 6].map((i) => shiftK(from, i))]);
-    setErr(''); setAll(false); setT(b?.t || ''); setFrom(c[0]?.from ?? null); setMin(b?.min || 30); setDone(!!b?.d);
+    setErr(''); setAll(false); setT(b?.t || ''); setFrom(c[0]?.from ?? null); words.current = c[0]?.t || ''; setMin(b?.min || 30); setDone(!!b?.d);
     setAt(b ? b.at : open.at ?? freeAt(blocksOf(s, first), first === today ? minutesNow(Date.now()) : 9 * 60));
     if (!isNew || c.length) return;
     const h = setTimeout(() => ref.current?.focus(), 400);
     return () => clearTimeout(h);
   }, [open]);
   const close = () => setNav({ block: null }), few = wide ? 3 : 5;
-  function save() {
+  function save(then?: () => void) {
     const x = from === null ? undefined : shown.find((c) => c.from === from);
     const v = { t: x ? x.t : t, day, at, min };
     const e = isNew ? addBlock({ ...v, ...(x ? { from: x.from } : {}) }) : saveBlock(kept!.id!, v);
     if (e) { setErr(e); ref.current?.focus(); return; }
     if (b && done !== b.d) toggleBlock(b.id);
-    close();
+    close(); then?.();
   }
   const other = () => { setFrom(null); setTimeout(() => ref.current?.focus(), 50); };
   // another day offers other tasks. One of today's three stays chosen, as words
   const pickDay = (v: string) => {
     setDay(v); if (!isNew || from === null) return;
-    const c = choices(s, v, today), x = shown.find((y) => y.from === from);
-    if (!c.some((y) => y.from === from)) { setFrom(null); setT(x?.t || ''); }
+    if (!choices(s, v, today).some((y) => y.from === from)) { setFrom(null); setT(words.current); }
   };
+  useEffect(() => { if (open && isNew && day < today) { setDays((l) => l.filter((d) => d >= today)); pickDay(today); } }, [today]); // open over midnight
   const step = (d: number) => setAt((v) => Math.max(0, Math.min(1425, d > 0 ? (Math.floor(v / 15) + 1) * 15 : (Math.ceil(v / 15) - 1) * 15)));
   const clash = overlap(clean(s, blocksOf(s, day)), at, min, kept?.id || undefined);
-  const field = <TextInput ref={ref} value={t} onChangeText={(v) => { setT(oneLine(v)); setErr(''); }} {...WRAP} submitBehavior="submit" onSubmitEditing={once(save)} maxLength={TASK_MAX}
+  const field = <TextInput ref={ref} value={t} onChangeText={(v) => { setT(oneLine(v)); setErr(''); }} {...WRAP} submitBehavior="submit" onSubmitEditing={once(() => save())} maxLength={TASK_MAX}
     placeholder="What will you do?" placeholderTextColor={C.placeholder} style={isNew && shown.length ? k.other : st.bigIn} accessibilityLabel="Task" />;
   return (
     <Sheet open={!!open} onClose={close} onDelete={isNew ? undefined : () => { close(); removeBlock(kept!.id!); }}
-      footer={<Pressable style={st.main} onPress={once(save)} accessibilityRole="button"><Text style={st.mainT}>{isNew ? 'Add' : 'Save'}</Text></Pressable>}>
+      footer={<Pressable style={st.main} onPress={once(() => save())} accessibilityRole="button"><Text style={st.mainT}>{isNew ? 'Add' : 'Save'}</Text></Pressable>}>
       {isNew ? <Text style={k.title}>New block</Text> : null}
       {isNew && shown.length ? (
         <View style={{ marginTop: 14 }} accessibilityRole="radiogroup">
           {(all ? shown : shown.slice(0, few)).map((c) => {
             const on = c.from === from;
             return (
-              <Pressable key={c.from} style={[k.choice, wide && [k.plate, on && { backgroundColor: C.segOn }]]} onPress={() => { setFrom(c.from); setErr(''); }} accessibilityRole="radio" aria-checked={on} accessibilityState={{ checked: on }} accessibilityLabel={`${c.t}, ${c.note}`}>
+              <Pressable key={c.from} style={[k.choice, wide && [k.plate, on && { backgroundColor: C.segOn }]]} onPress={() => { setFrom(c.from); words.current = c.t; setErr(''); }} accessibilityRole="radio" aria-checked={on} accessibilityLabel={`${c.t}, ${c.note}`}>
                 <Text style={[k.choiceT, on && k.choiceOn]} numberOfLines={2}>{c.t}</Text>
                 <Text style={[k.note, on && { color: C.pastTick }]} numberOfLines={1}>{c.note}</Text>
               </Pressable>
@@ -184,7 +184,7 @@ export function BlockSheet() {
       ) : <View style={isNew && { marginTop: 14 }}>{field}</View>}
       {err ? <Text style={st.err}>{err}</Text> : null}
       <View style={[st.group, { marginTop: 18, gap: 16 }]}>
-        {wide ? <View><Text style={st.label}>{day === today ? 'Day' : `Day · ${fmtDayShort(day)}`}</Text><Pick size={16} value={day} onChange={pickDay} options={days.map((d) => [d, d === today ? 'Today' : fmtWeekday(d).slice(0, 3)] as [string, string])} /></View> : null}
+        {wide ? <View><Text style={st.label}>{day === today ? 'Day' : `Day · ${fmtDayShort(day)}`}</Text><Pick size={16} value={day} onChange={pickDay} options={days.map((d) => [d, d === today ? 'Today' : d < today ? fmtShort(d) : fmtWeekday(d).slice(0, 3)] as [string, string])} /></View> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={st.label} numberOfLines={1}>{clash ? `Starts · same time as ${clash.t}` : 'Starts'}</Text>
@@ -195,7 +195,7 @@ export function BlockSheet() {
         </View>
         <View><Text style={st.label}>Minutes</Text><Pick value={min} onChange={setMin} options={LENGTHS.map((n) => [n, String(n)] as [number, string])} gap={22} /></View>
         {isNew ? null : <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}><Text style={[k.choiceT, { color: C.ink }]}>Done</Text><Switch on={done} onPress={() => setDone(!done)} label="Done" /></View>}
-        {wide && b && b.day === today && !b.d ? <Pressable style={k.focus} onPress={() => { close(); focusBlock(b.id, b.min); }} accessibilityRole="button" accessibilityLabel={`Focus on ${b.t}`}><Text style={k.focusT}>Focus on it now</Text></Pressable> : null}
+        {wide && b && day === today && !done ? <Pressable style={k.focus} onPress={once(() => save(() => focusBlock(b.id, min)))} accessibilityRole="button" accessibilityLabel={`Focus on ${b.t}`}><Text style={k.focusT}>Focus on it now</Text></Pressable> : null}
       </View>
     </Sheet>
   );

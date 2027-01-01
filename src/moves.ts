@@ -31,11 +31,12 @@ export function settle(s: State, today: string) {
   keepDone(s, today);
 }
 // A day keeps its finished project tasks (not the ones it borrowed: those are in its three), because the tasks themselves leave the next day.
-// Today follows every change; a past day is history and only gains. A project that is gone leaves what it had.
+// Today follows every change; a past day is history and only gains. An entry whose task is gone stays: the task left with its day
+// (and then the date went back, flying west), or its project was deleted. Deleting the task itself takes it out (drop).
 function keepDone(s: State, today: string) {
   for (const k in s.days) {
     const d = s.days[k]; if (k < today || !d.done) continue;
-    for (const id in d.done) if (findTask(s, id) || s.projects.items.some((p) => p.id === d.done![id][2])) delete d.done[id];
+    for (const id in d.done) if (findTask(s, id)) delete d.done[id];
     if (!Object.keys(d.done).length) delete d.done;
   }
   for (const p of s.projects.items) for (const x of p.tasks) {
@@ -77,7 +78,7 @@ export function tickBlock(s: State, today: string, id: string, on: boolean) {
 }
 // Past days are history: they keep the words and the tick, not the link
 export function unlinkPast(s: State, today: string) {
-  for (const k in s.days) if (k !== today) s.days[k].items.forEach((x) => { delete x.from; });
+  for (const k in s.days) if (k < today) s.days[k].items.forEach((x) => { delete x.from; });
   s.days[today]?.items.forEach((x, i, l) => { if (x.from && !x.t.trim()) l[i] = { t: '', d: false }; });
 }
 export function tickSlot(s: State, today: string, i: number, on: boolean) {
@@ -87,7 +88,8 @@ export function tickSlot(s: State, today: string, i: number, on: boolean) {
   if (h?.home === BACKLOG) syncDayBacklog(s, today);
 }
 
-const drop = (s: State, id: string) => {
+const drop = (s: State, today: string, id: string) => {
+  for (const k in s.days) if (k >= today) delete s.days[k].done?.[id];
   s.backlog = s.backlog.filter((x) => x.id !== id);
   s.projects.items.forEach((p) => { p.tasks = p.tasks.filter((x) => x.id !== id); });
 };
@@ -100,7 +102,7 @@ export function place(s: State, today: string, id: string, slot: number, v: Draf
   const done = doneOn ? { doneOn } : {};
   if (was && was.home === v.home) { retext(s, was.x, v.t); if (was.p) Object.assign(was.x, { list: v.list, min: v.min }); }
   else {
-    drop(s, id);
+    drop(s, today, id);
     if (s.projects.focus?.tid === id) s.projects.focus = null;
     if (v.home === BACKLOG) s.backlog.push({ id, t: v.t, ...done });
     else if (target) { const x: PTask = { id, t: v.t, list: v.list, min: v.min, ...done }; target.tasks.push(x); carry(s, x); }
@@ -117,7 +119,7 @@ export function place(s: State, today: string, id: string, slot: number, v: Draf
 // Deletes a task and hands back how to undo it. slot: opened from Today, so it goes from there too, done or not.
 export function remove(s: State, today: string, id: string | null, slot: number): (st: State) => void {
   const h = findTask(s, id), list = h ? (h.p ? h.p.tasks : s.backlog) : [], i = h ? (list as { id: string }[]).indexOf(h.x) : -1, back = keepLinks(s, today, slot);
-  if (id) drop(s, id);
+  if (id) drop(s, today, id);
   if (slot >= 0 && s.days[today]) { s.days[today].items[slot] = { t: '', d: false }; leaveSlot(s, today, slot); }
   settle(s, today); syncDayBacklog(s, today);
   return (st) => {

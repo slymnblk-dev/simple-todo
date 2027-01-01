@@ -68,7 +68,7 @@ const AddFirst = ({ day }: { day?: string }) => <Pressable style={d.add} onPress
 function Row({ b, tickable, note, strong }: { b: Block; tickable?: boolean; note?: string; strong?: boolean }) {
   return (
     <View style={d.row}>
-      {tickable ? <Pressable style={d.col} onPress={() => toggleBlock(b.id)} accessibilityRole="checkbox" accessibilityState={{ checked: b.d }} accessibilityLabel={(b.d ? 'Mark not done: ' : 'Mark done: ') + b.t}><View style={[d.small, b.d && d.smallOn]}>{b.d ? <Check size={14} color={C.pastTick} w={2.2} /> : null}</View></Pressable>
+      {tickable ? <Pressable style={d.col} onPress={() => toggleBlock(b.id)} accessibilityRole="checkbox" aria-checked={b.d} accessibilityLabel={(b.d ? 'Mark not done: ' : 'Mark done: ') + b.t}><View style={[d.small, b.d && d.smallOn]}>{b.d ? <Check size={14} color={C.pastTick} w={2.2} /> : null}</View></Pressable>
         : <Text style={[d.col, d.at]} numberOfLines={1}>{fmtTime(b.at)}</Text>}
       <Pressable style={d.name} onPress={() => edit(b)} accessibilityRole="button" accessibilityLabel={`Edit: ${b.t}`}>
         <Text style={[d.nameT, strong && { fontFamily: F.semi, color: C.ink }]} numberOfLines={2}>{b.t}</Text>
@@ -91,7 +91,7 @@ export function Cards({ height, day, on }: Props) {
     <View style={{ marginTop: 30, gap: 14 }}>
       {fold ? (
         <View style={d.fold}>
-          <Pressable style={d.foldHead} onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }}>
+          <Pressable style={d.foldHead} onPress={() => setOpen(!open)} accessibilityRole="button" aria-expanded={open}>
             <View style={d.foldTick}><Check size={15} /></View><Text style={d.foldT}>{`${did.length} done`}</Text>
             <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}><Ico d={ICON.down} size={16} color={C.mut} w={2.2} /></View>
           </Pressable>
@@ -109,7 +109,7 @@ function BlockCard({ b, size, isT, now, next, late, left }: { b: Block; size: nu
   const sub = now ? `${fmtMin(left)} left · ${times(b)}` : late ? `Planned for ${fmtTime(b.at)}` : times(b) + (next ? ' · up next' : '');
   return (
     <View {...hoverProps} style={[d.card, { minHeight: size }, first && { backgroundColor: C.cardOn }]}>
-      <Pressable style={d.check} onPress={() => (isT && !b.d ? tick(b) : toggleBlock(b.id))} accessibilityRole="checkbox" accessibilityState={{ checked: b.d }} accessibilityLabel={(b.d ? 'Mark not done: ' : 'Mark done: ') + b.t}>
+      <Pressable style={d.check} onPress={() => (isT && !b.d ? tick(b) : toggleBlock(b.id))} accessibilityRole="checkbox" aria-checked={b.d} accessibilityLabel={(b.d ? 'Mark not done: ' : 'Mark done: ') + b.t}>
         <View style={[d.ring, first && { borderWidth: 2, borderColor: C.amber }, b.d && { borderWidth: 0, backgroundColor: isT ? C.green : C.past }]}>{b.d ? <Check size={20} color={isT ? C.on : C.pastTick} /> : null}</View>
       </Pressable>
       <Pressable style={d.cardOpen} onPress={() => edit(b)} accessibilityRole="button" accessibilityLabel={`Edit: ${b.t}, ${fmtTime(b.at)}`}>

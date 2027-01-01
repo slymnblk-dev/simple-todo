@@ -15,9 +15,11 @@ type Flat = Record<string, Record<string, any>>;
 // Reminders, the open project and a running Focus belong to the device, so they are not in here
 const TABS = ['backlog', 'habits', 'garden', 'projects', 'week', 'goals', 'blocks'] as const;
 const val = (r: Rec | undefined, f: string): any => { try { return r?.[f] ? JSON.parse(r[f][1]) : undefined; } catch (e) { return undefined; } };
-const gone = (r?: Rec) => val(r, 'x') === 1;
+// Deleted. But a task that someone gave another place after that is still wanted
+const gone = (r?: Rec) => val(r, 'x') === 1 && !(r!.home && r!.home[0] > r!.x[0]);
 const idOf = (doc: string) => { try { return decodeURIComponent(doc.slice(2)); } catch (e) { return doc.slice(2); } };
 const docOf = (kind: 'd' | 't' | 'p' | 'h' | 'b', id: string) => `${kind}_${encodeURIComponent(id)}`;
+const EMPTY = JSON.stringify({ t: '', d: false }); // one of the three, not written yet
 const LOG = 'g:'; // a project's outreach: one field for each addition
 const DONE = 'f:'; // a day's finished project tasks: one field each, so two devices add up
 const each = (r: Rec | undefined, pre: string) => { const out: Record<string, any> = {}; for (const k in r) if (k.startsWith(pre)) { const e = val(r, k); if (e) out[k.slice(pre.length)] = e; } return out; };
@@ -39,7 +41,11 @@ export function flatten(s: State, recs: Recs, today: string, now: number): Flat 
     const day = s.days[k] || blankDay(), doc = docOf('d', k);
     if (isBlank(day) && !recs[doc]) continue;
     const f: Record<string, any> = (out[doc] = { b: day.bonus?.length ? day.bonus.map((x) => ({ t: x.t, d: x.d })) : null });
-    day.items.forEach((x, i) => { f[i] = { t: x.t, d: x.d, ...(x.from ? { from: x.from } : {}) }; });
+    day.items.forEach((x, i) => {
+      // past days drop their links by themselves, every device on its own: that's no change to send, it would undo ticks made elsewhere
+      const was: Item | undefined = k < today && !x.from ? val(recs[doc], String(i)) : undefined, from = x.from || (was?.t === x.t ? was.from : undefined);
+      f[i] = { t: x.t, d: x.d, ...(from ? { from } : {}) };
+    });
     for (const id in day.done) f[DONE + id] = day.done[id];
     if (k >= today) for (const g in recs[doc]) if (g.startsWith(DONE) && !(g in f)) f[g] = null; // unticked. A past day never loses any
   }
@@ -50,7 +56,7 @@ export function flatten(s: State, recs: Recs, today: string, now: number): Flat 
   tasks(BACKLOG, s.backlog);
   s.projects.items.forEach((p) => tasks(p.id, p.tasks));
   const po = order('p', s.projects.items.map((p) => p.id)), ho = order('h', s.habits.items.map((h) => h.id)), bo = order('b', s.blocks.map((b) => b.id));
-  s.blocks.forEach((b, i) => { out[docOf('b', b.id)] = { day: b.day, t: b.t, d: b.d, at: b.at, min: b.min, from: b.from ?? null, ord: bo[i], x: 0 }; });
+  s.blocks.forEach((b, i) => { const r = recs[docOf('b', b.id)]; out[docOf('b', b.id)] = { day: b.day, t: b.t, d: b.d, at: b.at, min: b.min, from: b.from ?? (b.day < today && val(r, 'day') === b.day ? val(r, 'from') : null) ?? null, /* past ones drop their link by themselves too */ ord: bo[i], x: 0 }; });
   s.projects.items.forEach((p, i) => {
     const f: Record<string, any> = (out[docOf('p', p.id)] = { name: p.name, ord: po[i], goal: p.goal ?? null, x: 0 });
     for (const k in p.log) f[LOG + k] = p.log[k];
@@ -73,8 +79,10 @@ export function track(s: State, recs: Recs, today: string, now: number): number 
   let n = 0;
   const put = (doc: string, f: string, v: any) => {
     const was = recs[doc]?.[f], json = JSON.stringify(v ?? null);
-    if (was ? was[1] === json : v === null || v === undefined || (f === 'x' && v === 0)) return;
-    (recs[doc] ||= {})[f] = [Math.max(now, was ? was[0] + 1 : 0), json, 1]; n++; // never older than what it replaces, even with a wrong clock
+    // a place that was always empty isn't sent: another device may have just written there
+    if (was ? was[1] === json : v === null || v === undefined || (f === 'x' && v === 0) || (doc[0] === 'd' && json === EMPTY)) return;
+    const after = f === 'x' && v === 1 ? Math.max(0, ...Object.values(recs[doc] || {}).map((x) => x[0] + 1)) : was ? was[0] + 1 : 0;
+    (recs[doc] ||= {})[f] = [Math.max(now, after), json, 1]; n++; // never older than what it replaces, even with a wrong clock
   };
   for (const doc in flat) for (const f in flat[doc]) put(doc, f, flat[doc][f]);
   for (const doc in recs) {
@@ -116,6 +124,13 @@ export function build(recs: Recs, mine: State, today: string): State {
   for (const { id, r } of of('t')) {
     const home = val(r, 'home'), x = { id, t: val(r, 't'), list: val(r, 'list') ?? undefined, min: val(r, 'min') ?? undefined, doneOn: val(r, 'doneOn') ?? undefined };
     if (home === BACKLOG) v.backlog.push(x); else v.projects.items.find((p) => p.id === home)?.tasks.push(x);
+  }
+  // a past day's golden fruits: two devices that finished different Backlog tasks add up
+  for (const { id, r } of of('t')) {
+    const k = val(r, 'doneOn'), t = val(r, 't'); if (!k || k >= today || val(r, 'home') !== BACKLOG || !t) continue;
+    const day: Day = (v.days[k] ||= blankDay());
+    if (day.items.some((x) => x.from === id || x.t === t) || day.bonus?.some((x) => x.t === t)) continue;
+    (day.bonus ||= []).push({ t, d: true });
   }
   for (const { id, r } of of('h')) {
     const log: Habit['log'] = {};
@@ -233,6 +248,22 @@ export function lateDone(s: State, recs: Recs, today: string): boolean {
   for (const k in all) if (k < today) for (const id in all[k].done) {
     if (s.days[k]?.done?.[id]) continue;
     ((s.days[k] ||= blankDay()).done ||= {})[id] = all[k].done![id]; any = true;
+  }
+  return any;
+}
+
+// Undo of "Delete project" puts back what it was then. What other devices added to it meanwhile comes along, or it would count as deleted
+export function lateTasks(s: State, recs: Recs, today: string): boolean {
+  let any = false;
+  for (const p of s.projects.items) {
+    const r = recs[docOf('p', p.id)]; if (!gone(r)) continue;
+    const log = each(r, LOG);
+    for (const k in log) if (!p.log?.[k]) { (p.log ||= {})[k] = log[k]; any = true; }
+    for (const doc in recs) {
+      const t = recs[doc], id = idOf(doc), doneOn = val(t, 'doneOn') ?? undefined;
+      if (doc[0] !== 't' || gone(t) || val(t, 'home') !== p.id || (doneOn && doneOn < today) || findTask(s, id)) continue;
+      p.tasks.push({ id, t: val(t, 't'), list: val(t, 'list') ?? 'today', min: val(t, 'min') ?? 25, ...(doneOn ? { doneOn } : {}) }); any = true;
+    }
   }
   return any;
 }

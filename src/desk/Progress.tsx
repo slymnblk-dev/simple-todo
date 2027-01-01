@@ -12,7 +12,8 @@ import { Card, Head, IconBtn, Month, Num } from './kit';
 export default function Progress({ height }: { height: number }) {
   const { s, today } = useGrow(), { pview, tabVisit } = useNav(), [q, setQ] = useState('');
   const [last, setLast] = useState(firstOfMonth(today)); // Calendar: the month on the right
-  useEffect(() => { setLast(firstOfMonth(today)); setQ(''); }, [today, pview, tabVisit]);
+  useEffect(() => { setLast(firstOfMonth(today)); }, [today, pview, tabVisit]);
+  useEffect(() => { setQ(''); }, [pview, tabVisit]);
   return (
     <View style={{ flexGrow: 1 }}>
       <Head title="Progress" sub={<Views />}>

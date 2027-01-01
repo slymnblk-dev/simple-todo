@@ -10,10 +10,10 @@ import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium';
 import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
 import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
 import { checkDay, loadState, update, useGrow } from './src/store';
-import { back, closeAll, getNav, goTab, setNav, useNav, type Tab } from './src/nav';
+import { back, closeAll, getNav, goTab, setNav, useNav, type Tab, plan } from './src/nav';
 import { st as ui, ToastHost, useKeyboard, useReveal } from './src/ui';
 import { C, F } from './src/theme';
-import { EDGE, PAD, SIDEBAR, useKeys, useRoomy, useWide } from './src/wide';
+import { EDGE, PAD, SIDEBAR, useBehind, useKeys, useRoomy, useWide } from './src/wide';
 import Menu, { type OnScroll } from './src/Menu';
 import Sidebar from './src/desk/Sidebar';
 import BlocksWide from './src/desk/Blocks';
@@ -102,15 +102,16 @@ function Main() {
   const scroll = useRef<ScrollViewInstance>(null), onScroll = useReveal(scroll, kb);
   const menu: OnScroll = useRef(null), seen = useRef({ y: 0, all: 0, box: 0 }); // tells the menu how far the page is scrolled
   const tell = (x: Partial<typeof seen.current>) => { Object.assign(seen.current, x); menu.current?.(seen.current.y, seen.current.all - seen.current.box); };
-  const covered = !!(nav.sheet || nav.detail || nav.task || nav.project || nav.block || nav.outreach || nav.photo || nav.ask); // a sheet is on top: screen readers skip what's behind
+  const sheet = !!(nav.sheet || nav.task || nav.project || nav.block || nav.outreach || nav.photo || nav.ask), covered = sheet || !!nav.detail; // a sheet is on top: screen readers skip what's behind
   const typing = kb > 0 && !covered;
   const wide = useWide(), roomy = useRoomy();
+  useBehind(['page', 'menu'], (wide ? sheet : covered) || nav.win || !!nav.recap || !!focusOf(s)); // on desktop a habit is a page, not a window
   useKeys((k) => {
     if (nav.win || focusOf(s)) return; // those screens have their own keys
     if (k === 'Escape') return back();
     if (k.toLowerCase() !== 'n' || covered || nav.recap) return;
     if (nav.tab === 'projects' && s.projects.items.length) { setNav(getNav().picker ? { project: { id: null } } : { ...(wide ? { plist: 'today' } : null), task: { id: null } }); return true; }
-    if (nav.tab === 'blocks') { setNav({ block: { id: null } }); return true; }
+    if (nav.tab === 'blocks') { setNav({ block: { id: null, ...(wide ? plan : null) } }); return true; }
     if (nav.tab === 'habits') { setNav({ sheet: { id: null } }); return true; }
   });
 
@@ -143,7 +144,7 @@ function Main() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       {/* ends above the keyboard; the bottom bar hides while you type */}
-      <ScrollView ref={scroll} onScroll={(e) => { onScroll(e); tell({ y: e.nativeEvent.contentOffset.y }); }} onContentSizeChange={(_w, all) => tell({ all })} onLayout={(e) => tell({ box: e.nativeEvent.layout.height })} scrollEventThrottle={16} style={[{ flex: 1, marginBottom: typing ? kb : 0 }, wide && [a.panel, s.settings.hideMenu && { marginLeft: EDGE }]]} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
+      <ScrollView nativeID="page" ref={scroll} onScroll={(e) => { onScroll(e); tell({ y: e.nativeEvent.contentOffset.y }); }} onContentSizeChange={(_w, all) => tell({ all })} onLayout={(e) => tell({ box: e.nativeEvent.layout.height })} scrollEventThrottle={16} style={[{ flex: 1, marginBottom: typing ? kb : 0 }, wide && [a.panel, s.settings.hideMenu && { marginLeft: EDGE }]]} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
         contentContainerStyle={wide ? a.page : { ...(roomy ? a.column : null), paddingTop: 30 + ins.top, paddingHorizontal: 24, paddingBottom: 32 + (typing ? 0 : navH) }}>
         {nav.tab === 'today' && <Today height={height} />}
         {nav.tab === 'blocks' && (wide ? <BlocksWide height={height} /> : <Blocks height={height} />)}

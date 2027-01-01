@@ -7,7 +7,7 @@ import { AppState, Platform } from 'react-native';
 import * as cloud from './cloud';
 import { freshState } from './logic';
 import { getState, getToday, replaceState, saveNow, subscribe, update } from './store';
-import { build, combine, lateBlocks, lateDone, lateGoals, latePhoto, merge, outbox, resend, sent, track, unsent, type Recs } from './syncLogic';
+import { build, combine, lateBlocks, lateDone, lateGoals, latePhoto, lateTasks, merge, outbox, resend, sent, track, unsent, type Recs } from './syncLogic';
 import { newId } from './tasks';
 import { toast } from './ui';
 
@@ -67,6 +67,7 @@ let noteT: ReturnType<typeof setTimeout> | undefined, sendT: ReturnType<typeof s
 function note() {
   clearTimeout(noteT); noteT = undefined;
   if (!lead || !meta.uid || !meta.joined) return;
+  if (lateTasks(getState(), recs, getToday())) { update(() => {}); clearTimeout(noteT); noteT = undefined; }
   if (track(getState(), recs, getToday(), Date.now())) { keep(); sendSoon(); }
 }
 const sendSoon = (ms = 900) => { clearTimeout(sendT); sendT = setTimeout(push, ms); };

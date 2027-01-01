@@ -7,7 +7,7 @@ import { slotOf } from '../moves';
 import { TASK_MAX } from '../projectLogic';
 import { useGrow } from '../store';
 import { setNav } from '../nav';
-import { Line, once, oneLine, Switch, useDraft, WRAP } from '../ui';
+import { again, Line, once, oneLine, Switch, useDraft, WRAP } from '../ui';
 import { C, F } from '../theme';
 import { useHover } from '../wide';
 import { AccountRows } from '../screens/Account';
@@ -80,7 +80,7 @@ export function BacklogWide() {
         {s.backlog.map((x) => <Later key={x.id} id={x.id} t={x.t} done={x.doneOn === today} note={x.doneOn === today ? 'Done' : slotOf(s, today, x.id) >= 0 ? 'Today' : ''} />)}
         {full ? null : (
           <View style={p.add}>
-            <TextInput ref={ref} value={draft} onChangeText={(v) => setDraft(oneLine(v))} onSubmitEditing={once(submit)} onBlur={() => { if (draft.trim()) once(submit)(); }} {...WRAP} submitBehavior="submit"
+            <TextInput ref={ref} value={draft} onChangeText={(v) => setDraft(oneLine(v))} onSubmitEditing={once(() => { submit(); again(ref, draft); })} onBlur={() => { if (draft.trim()) once(submit)(); }} {...WRAP} submitBehavior="submit"
               maxLength={TASK_MAX} placeholder={s.backlog.length ? 'Add another' : 'Something for later'} placeholderTextColor={C.placeholder} style={p.input} accessibilityLabel="Add a backlog task" />
           </View>
         )}
@@ -117,7 +117,7 @@ const p = StyleSheet.create({
   why: { marginTop: 14, fontFamily: F.body, fontSize: 16, lineHeight: 23, color: C.mut },
   list: { maxWidth: 760, gap: 12, marginTop: 30 },
   later: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 80, borderRadius: 20, backgroundColor: C.card, paddingHorizontal: 28, paddingVertical: 16 },
-  laterT: { flex: 1, fontFamily: F.medium, fontSize: 20, lineHeight: 27, color: C.ink },
+  laterT: { flex: 1, minWidth: 0, fontFamily: F.medium, fontSize: 20, lineHeight: 27, color: C.ink },
   note: { fontFamily: F.semi, fontSize: 15, color: C.green },
   add: { minHeight: 80, borderRadius: 20, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.line, justifyContent: 'center', paddingHorizontal: 27 },
   input: { fontFamily: F.body, fontSize: 20, lineHeight: 27, color: C.ink, padding: 0, margin: 0 },

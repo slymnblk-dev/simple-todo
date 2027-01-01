@@ -25,7 +25,7 @@ export default function Board({ height }: { height: number }) {
   return (
     <View style={{ flexGrow: 1 }}>
       <Head title={
-        <Pressable {...hoverProps} style={[b.name, hover && { backgroundColor: C.card }]} onPress={() => setNav({ picker: !picker })} accessibilityRole="button" accessibilityState={{ expanded: picker }} accessibilityLabel={`${p.name}, ${headLine(p, 'today', week)}. Switch project`}>
+        <Pressable {...hoverProps} style={[b.name, hover && { backgroundColor: C.card }]} onPress={() => setNav({ picker: !picker })} accessibilityRole="button" aria-expanded={picker} accessibilityLabel={`${p.name}, ${headLine(p, 'today', week)}. Switch project`}>
           <FillName key={p.id} text={p.name} share={total ? done / total : 0} size={32} lines={1} rest={C.ink} />
         </Pressable>
       } sub={goal ? <GoalLine key={p.id} p={p} today={today} /> : headLine(p, 'today', week)}>
@@ -59,7 +59,7 @@ function Task({ p, t, next }: { p: Project; t: PTask; next?: boolean }) {
   const { s, today } = useGrow(), [hover, hoverProps] = useHover(), { text, pts } = tagged(s, t.id, t.t), done = !!t.doneOn, note = NTH[slotOf(s, today, t.id)];
   return (
     <View {...hoverProps} style={[b.task, hover && { backgroundColor: C.cardOn }]}>
-      <Pressable style={b.check} onPress={() => toggleTask(t.id)} accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={(done ? 'Mark not done: ' : 'Mark done: ') + text}>
+      <Pressable style={b.check} onPress={() => toggleTask(t.id)} accessibilityRole="checkbox" aria-checked={done} accessibilityLabel={(done ? 'Mark not done: ' : 'Mark done: ') + text}>
         <View style={[b.ring, next && { borderWidth: 2, borderColor: C.amber }, done && { backgroundColor: C.green, borderColor: C.green }]}>{done ? <Check size={14} /> : null}</View>
       </Pressable>
       <Pressable style={b.open} onPress={() => setNav({ task: { id: t.id } })} accessibilityRole="button" accessibilityLabel={`Edit: ${text}`}>
@@ -120,7 +120,7 @@ const b = StyleSheet.create({
   menu: { position: 'absolute', left: -12, top: 54, width: 360, padding: 10, borderRadius: 18, backgroundColor: '#25362B', shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 50, shadowOffset: { width: 0, height: 18 } },
   choice: { flexDirection: 'row', alignItems: 'center', borderRadius: 12 },
   choiceIn: { flex: 1, minWidth: 0, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16, paddingVertical: 8 },
-  choiceT: { flex: 1, fontFamily: F.body, fontSize: 17, lineHeight: 22, color: C.soft },
+  choiceT: { flex: 1, minWidth: 0, fontFamily: F.body, fontSize: 17, lineHeight: 22, color: C.soft },
   new: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, paddingHorizontal: 14 },
   newT: { fontFamily: F.body, fontSize: 17, color: C.mut },
 });

@@ -123,3 +123,10 @@ test('Closed overnight: what an older version left ticked still gets into its da
   const s = seed(); s.projects.items[0].tasks[0].doneOn = T; newDay(s, '2026-12-28');
   assert.deepEqual(s.days[T].done, { t: ['Intro', 'Langobear', 'p'] }); assert.equal(s.projects.items[0].tasks.length, 0); assert.equal(s.days['2026-12-28'], undefined);
 });
+test('Finished history: flying west (the date goes back a day) keeps it, and a task deleted that day still leaves', () => {
+  const s = seed(), N = '2026-12-26', a = s.projects.items[0].tasks[0], b = { ...a, id: 'bb', t: 'Second', doneOn: undefined as string | undefined }; s.projects.items[0].tasks.push(b); a.doneOn = T; settle(s, T); assert.ok(s.days[T].done![a.id]);
+  newDay(s, N); assert.ok(!findTask(s, a.id)); newDay(s, T); assert.ok(s.days[T].done![a.id], 'still there');
+  b.doneOn = T; settle(s, T); assert.ok(s.days[T].done![b.id]);
+  const undo = remove(s, T, b.id, -1); settle(s, T); assert.ok(!s.days[T].done![b.id] && s.days[T].done![a.id]);
+  undo(s); settle(s, T); assert.ok(s.days[T].done![b.id]);
+});

@@ -57,14 +57,14 @@ export default function Menu({ tabs, covered, scroll }: { tabs: Tab[]; covered: 
   const size = 79 + ins.bottom, gone = { opacity: line.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) };
   const slide = { transform: [{ translateY: slid.interpolate({ inputRange: [0, 1], outputRange: [0, size + 4] }) }] };
   return (
-    <View pointerEvents="box-none" importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} style={m.box}>
+    <View nativeID="menu" pointerEvents="box-none" importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} style={m.box}>
       <Animated.View pointerEvents={away ? 'none' : 'auto'} style={[m.nav, roomy && m.roomy, { paddingBottom: 10 + ins.bottom }, slide]}>
         <Animated.View style={[m.edge, gone]} />
         {tabs.map((t) => {
           const on = nav.tab === t || (t === 'today' && nav.tab === 'profile');
           return (
             <Animated.View key={t} style={[{ flex: 1 }, gone]}>
-              <Pressable style={m.btn} onPress={() => { goTab(t); show(); }} onFocus={how ? show : undefined} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={NAMES[t]}>
+              <Pressable style={m.btn} onPress={() => { goTab(t); show(); }} onFocus={how ? show : undefined} accessibilityRole="tab" aria-selected={on} accessibilityLabel={NAMES[t]}>
                 <Svg width={30} height={30} viewBox="0 0 24 24" fill="none">
                   <Path d={ICON[t]} stroke={on ? C.ink : C.navOff} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
                 </Svg>
