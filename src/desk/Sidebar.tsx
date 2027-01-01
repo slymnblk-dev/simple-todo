@@ -38,7 +38,7 @@ export default function Sidebar({ tabs, covered }: { tabs: Tab[]; covered: boole
 function Item({ t, onPress, onFocus }: { t: Tab; onPress: () => void; onFocus: () => void }) {
   const { tab } = useNav(), { s } = useGrow(), [hover, hoverProps] = useHover(), on = tab === t, me = t === 'profile', color = on ? C.ink : hover ? C.soft : C.mut;
   return (
-    <Pressable {...hoverProps} style={[b.item, me && { marginTop: 'auto', paddingLeft: 7 }, on ? { backgroundColor: C.cardOn } : hover && { backgroundColor: C.panel }]} onPress={onPress} onFocus={onFocus} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={NAMES[t]}>
+    <Pressable {...hoverProps} style={[b.item, me && { marginTop: 'auto', paddingLeft: 7 }, on ? { backgroundColor: C.cardOn } : hover && { backgroundColor: C.panel }]} onPress={onPress} onFocus={onFocus} accessibilityRole="tab" aria-selected={on} accessibilityLabel={NAMES[t]}>
       {me ? <Face size={36} /> : <Ico d={ICON[t]} size={23} color={color} w={1.7} />}
       <Text style={[b.name, { color }, on && { fontFamily: F.semi }]} numberOfLines={1}>{me ? s.name.trim() || 'Profile' : NAMES[t]}</Text>
     </Pressable>

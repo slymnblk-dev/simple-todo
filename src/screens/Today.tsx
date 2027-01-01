@@ -117,7 +117,7 @@ export default function Today({ height }: { height: number }) {
   const tasks = (
     <>
       {active ? (
-        <Pressable style={t.summary} onPress={() => setShowThree((v) => !v)} accessibilityState={{ expanded: showThree }}>
+        <Pressable style={[t.summary, wide && t.sumWide]} onPress={() => setShowThree((v) => !v)} accessibilityState={{ expanded: showThree }}>
           <View style={t.dsCheck}><Check size={14} /></View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={t.dsTitle}>Your three · all done</Text>
@@ -160,11 +160,11 @@ export default function Today({ height }: { height: number }) {
             <Text style={t.bonusTitle}>Backlog</Text>
             {list.length ? <Text style={t.bonusCount}>{`${b} of ${list.length} · optional`}</Text> : null}
           </View>
-          <View>
+          <View style={wide && { gap: 10 }}>
             {list.map((x) => {
               const done = !!x.doneOn;
               return (
-                <View key={x.id} style={t.bRow}>
+                <View key={x.id} style={[t.bRow, wide && t.bCard]}>
                   <Pressable onPress={() => toggleBacklog(x.id)} style={t.bCheck}
                     accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={(done ? 'Mark backlog not done: ' : 'Mark backlog done: ') + x.t}>
                     <View style={[t.bRing, done && t.ringDone]}>{done ? <Check size={15} /> : null}</View>
@@ -175,7 +175,7 @@ export default function Today({ height }: { height: number }) {
               );
             })}
             {canAdd ? (
-              <View style={t.bRow}>
+              <View style={[t.bRow, wide && t.bCard]}>
                 <View style={t.bCheck}><View style={[t.bRing, { borderStyle: 'solid', opacity: 0.6 }]} /></View>
                 <TextInput ref={addRef} value={draft} onChangeText={(v) => setDraft(oneLine(v))} onSubmitEditing={once(submitDraft)} onBlur={() => { if (draft.trim()) once(submitDraft)(); }}
                   {...WRAP} submitBehavior="submit" maxLength={TASK_MAX} placeholder={list.length ? 'Add another' : 'Add a task for your backlog'} placeholderTextColor={C.placeholder}
@@ -223,6 +223,8 @@ const t = StyleSheet.create({
   hint: { marginTop: 8, fontFamily: F.body, fontSize: 13, color: C.mut },
   wide: { flexGrow: 1, flexDirection: 'row', gap: 40, marginTop: 28 },
   card: { flexDirection: 'row', alignItems: 'center', gap: 22, borderRadius: 20, backgroundColor: C.card, paddingVertical: 18, paddingLeft: 28, paddingRight: 18 },
+  sumWide: { minHeight: 72, marginTop: 0, borderRadius: 20, backgroundColor: C.card, paddingHorizontal: 28 },
+  bCard: { minHeight: 64, borderRadius: 16, backgroundColor: C.card, paddingLeft: 28, paddingRight: 22, paddingVertical: 8 },
   ringWide: { width: 48, height: 48, borderRadius: 24 },
   inputWide: { fontFamily: F.semi, fontSize: 29, lineHeight: 36, letterSpacing: -0.4 },
   plantBox: { width: '30%', alignItems: 'center', justifyContent: 'center', gap: 4 },
