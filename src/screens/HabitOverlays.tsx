@@ -15,8 +15,8 @@ import { useWide } from '../wide';
 
 /* ───────── Habit detail ───────── */
 type View3 = 'week' | 'month' | 'year';
-export function HabitDetail() { return useWide() ? null : <HabitPage />; } // desktop: Habits shows it as a page
-export function HabitPage() {
+export function HabitDetail() { return useWide() ? null : <HabitPage />; } // desktop: see desk/Habits.tsx
+function HabitPage() {
   const { detail } = useNav();
   const { s, today } = useGrow();
   const h = s.habits.items.find((x) => x.id === detail);
@@ -37,7 +37,6 @@ function DetailBody({ h, open, close, today, view, setView, month, setMonth, wee
   h: Habit; open: boolean; close: () => void; today: string; view: View3; setView: (v: View3) => void;
   month: string; setMonth: (m: string) => void; week: string; setWeek: (w: string) => void; year: number; setYear: (y: number) => void;
 }) {
-  const wide = useWide();
   const sx = hStats(h, today), unit = sx.weekly ? 'week' : 'day', list = sx.weekly ? WBADGES : BADGES;
   const next = list.find((b) => b > sx.best);
   const pb = sx.cur > 2 && sx.cur === sx.best;
@@ -72,27 +71,6 @@ function DetailBody({ h, open, close, today, view, setView, month, setMonth, wee
   const badge = next ? <Line left={`Next badge at ${next} ${unit}s`} right={`${next - sx.cur} to go`} pct={Math.min(100, Math.round((sx.cur / next) * 100))} color={C.amber} /> : null;
   const edit = () => setNav({ sheet: { id: h.id } });
 
-  // desktop: the streak next to the calendar
-  if (wide) return (
-    <View style={{ flex: 1 }}>
-      <View style={[d.head, { marginRight: 0 }]}>
-        <Pressable style={d.icon} onPress={close} accessibilityLabel="Back to Habits"><Ico d={ICON.left} size={24} color={C.mut} w={2} /></Pressable>
-        <Text style={[d.title, { fontSize: 22, lineHeight: 28 }]}>{h.name}</Text>
-        <Pressable style={d.edit} onPress={edit} accessibilityLabel="Edit habit"><Text style={d.editT}>Edit</Text></Pressable>
-      </View>
-      <View style={d.wide}>
-        <View style={{ width: 350, gap: 40 }}>
-          <View>
-            <Text style={d.huge}>{sx.cur}</Text>
-            <Text style={d.wideT}>{inRow}</Text>
-            <Text style={d.wideS}>{sub}</Text>
-          </View>
-          {badge}
-        </View>
-        <View style={{ flex: 1, maxWidth: 560 }}>{tabs}{grid}</View>
-      </View>
-    </View>
-  );
   return (
     <Sheet page open={open} onClose={close}>
       <View style={d.head}>
@@ -109,34 +87,34 @@ function DetailBody({ h, open, close, today, view, setView, month, setMonth, wee
 }
 
 // One day in the calendar: a soft tick when done, bright for today, just the number otherwise; ❄ = saved by a freeze
-function DayCell({ h, k, sx, today }: { h: Habit; k: string; sx: HStats; today: string }) {
-  const wide = useWide(), { width } = useWindowDimensions(), size = Math.min(40, Math.floor((width - 36) / 7) - 2);
+export function DayCell({ h, k, sx, today }: { h: Habit; k: string; sx: HStats; today: string }) {
+  const { width } = useWindowDimensions(), size = Math.min(40, Math.floor((width - 36) / 7) - 2);
   const fut = k > today, due = hDue(h, k), l = hLvl(h, k), isT = k === today, off = fut || !due;
-  const n = (t: string | number, style?: object) => <Text style={[d.num, wide && { fontSize: 17 }, style]}>{t}</Text>, num = fromKey(k).getDate();
+  const n = (t: string | number, style?: object) => <Text style={[d.num, style]}>{t}</Text>, num = fromKey(k).getDate();
   let body: React.ReactNode, style: object = {};
   if (sx.frozen.has(k)) { style = { backgroundColor: C.frost }; body = <Text style={{ color: C.frostText, fontSize: 15 }}>❄</Text>; }
-  else if (due && l >= 1) { style = { backgroundColor: isT ? C.green : C.past }; body = <Check size={wide ? 22 : 17} color={isT ? C.on : C.pastTick} w={isT ? 2.4 : 2} />; }
+  else if (due && l >= 1) { style = { backgroundColor: isT ? C.green : C.past }; body = <Check size={17} color={isT ? C.on : C.pastTick} w={isT ? 2.4 : 2} />; }
   else if (isT && due) { style = { borderWidth: 2, borderColor: C.ink }; body = n(l > 0 ? `${h.log[k]}/${hTarget(h)}` : num, { color: C.ink, fontFamily: F.bold }); }
   else if (due && l > 0) { style = { borderWidth: 1.5, borderColor: C.past }; body = n(num, { color: C.pastTick }); }
   else body = n(num, off ? { color: C.faint } : undefined);
-  const inner = <View style={[d.cell, { width: size, height: size }, wide && d.cellWide, style]}>{body}</View>;
+  const inner = <View style={[d.cell, { width: size, height: size }, style]}>{body}</View>;
   if (off) return inner;
   return <Pressable onPress={() => logHabit(h.id, k)} accessibilityLabel={`${h.name}, ${k}`} style={({ pressed }) => pressed && { transform: [{ scale: 0.9 }] }}>{inner}</Pressable>;
 }
 
 // Twelve small months; tap one to open it
 function Year({ h, y, sx, today, onOpen }: { h: Habit; y: number; sx: HStats; today: string; onOpen: (first: string) => void }) {
-  const wide = useWide(), dot = wide ? 12 : 8, step = wide ? 17 : 11.5, w = step * 6 + dot;
+  const dot = 8, step = 11.5, w = step * 6 + dot;
   const [room, setRoom] = useState(0), cols = room >= w * 4 + 48 ? 4 : 3; // three or four next to each other, never squeezed
   const rows = Array.from({ length: 12 / cols }, (_, r) => MON3.map((name, m) => ({ name, m })).slice(r * cols, (r + 1) * cols));
   return (
-    <View onLayout={(e) => setRoom(e.nativeEvent.layout.width)} style={[d.year, wide && { gap: 28 }]}>
+    <View onLayout={(e) => setRoom(e.nativeEvent.layout.width)} style={d.year}>
       {rows.map((row, r) => <View key={r} style={d.yearRow}>{row.map(({ name, m }) => {
         const first = `${y}-${String(m + 1).padStart(2, '0')}-01`, keys = monthKeys(first), now = first === firstOfMonth(today);
         const off = first > today || first < firstOfMonth(h.createdAt);
         return (
           <Pressable key={m} disabled={off} onPress={() => onOpen(first)} style={{ width: w, opacity: now ? 1 : off ? 0.45 : 0.8 }} accessibilityLabel={`Open ${fmtMonthYear(first)}`}>
-            <Text style={[d.yearT, wide && { fontSize: 14, lineHeight: 18 }, now && d.dayNow]}>{name}</Text>
+            <Text style={[d.yearT, now && d.dayNow]}>{name}</Text>
             <Svg width={w} height={step * 5 + dot}>
               {keys.map((k, i) => {
                 if (!k) return null;
@@ -198,12 +176,8 @@ export function HabitSheet() {
   }
 
   return (
-    <Sheet open={!!now} asking={ask} onClose={ask ? () => setAsk(false) : close} overlay={<Confirm open={ask} title="Delete this habit?" body="Its history goes with it. This can’t be undone." ok="Delete" onOk={remove} onCancel={() => setAsk(false)} />} footer={
-      <>
-        {isEdit ? <Pressable style={ui.quietDel} onPress={() => setAsk(true)}><Text style={ui.quietDelT}>Delete</Text></Pressable> : null}
-        <Pressable style={ui.main} onPress={once(saveHabit)}><Text style={ui.mainT}>{isEdit ? 'Save changes' : 'Add habit'}</Text></Pressable>
-      </>
-    }>
+    <Sheet open={!!now} asking={ask} onClose={ask ? () => setAsk(false) : close} overlay={<Confirm open={ask} title="Delete this habit?" body="Its history goes with it. This can’t be undone." ok="Delete" onOk={remove} onCancel={() => setAsk(false)} />} onDelete={isEdit ? () => setAsk(true) : undefined}
+      footer={<Pressable style={ui.main} onPress={once(saveHabit)}><Text style={ui.mainT}>{isEdit ? 'Save changes' : 'Add habit'}</Text></Pressable>}>
       <TextInput ref={nameRef} value={name} onChangeText={(v) => { setName(oneLine(v)); setErr(''); }} maxLength={40} placeholder="Name your habit" placeholderTextColor={C.placeholder}
         style={ui.bigIn} accessibilityLabel="Habit name" {...WRAP} submitBehavior="submit" onSubmitEditing={once(saveHabit)} />
       {err ? <Text style={ui.err}>{err}</Text> : null}
@@ -245,7 +219,7 @@ export function HabitSheet() {
 /* ───────── Weekly recap ───────── */
 export function Recap() {
   const { recap: mon } = useNav();
-  const { s, today } = useGrow();
+  const { s, today } = useGrow(), wide = useWide();
   const a = useRef(new Animated.Value(0)).current;
   useEffect(() => { if (mon) { a.setValue(0); Animated.timing(a, { toValue: 1, duration: 450, easing: Easing.bezier(0.2, 0.9, 0.2, 1), useNativeDriver: true }).start(); play('recap'); } }, [mon]);
   if (!mon) return null;
@@ -254,18 +228,18 @@ export function Recap() {
   return (
     <Modal transparent visible statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={close}>
       <Pressable style={[ui.scrim, { alignItems: 'center', justifyContent: 'center', padding: 16 }]} onPress={close}>
-        <Animated.View style={[r_.card, { opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [60, 0] }) }] }]}>
+        <Animated.View style={[r_.card, wide && r_.cardWide, { opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [60, 0] }) }] }]}>
           <Pressable onPress={() => {}} style={{ gap: 14 }}>
             <Text style={r_.kicker}>{r.kicker}</Text>
             <Text style={r_.title}>{r.title}</Text>
             <View style={[r_.row, { marginTop: 6 }]}>
-              <View style={{ width: 104 }} />
+              <View style={{ width: wide ? 170 : 104 }} />
               <View style={r_.rowCells}>{WD.map((x, i) => <Text key={i} style={r_.day}>{x}</Text>)}</View>
             </View>
             <ScrollView style={{ flexGrow: 0, maxHeight: 300, marginTop: -8 }} contentContainerStyle={{ gap: 10 }} showsVerticalScrollIndicator={false}>
               {s.habits.items.map((h) => (
                 <View key={h.id} style={r_.row}>
-                  <Text style={r_.rowName}>{h.name}</Text>
+                  <Text style={[r_.rowName, wide && { width: 170, fontSize: 15 }]}>{h.name}</Text>
                   <View style={r_.rowCells}>
                     {[0, 1, 2, 3, 4, 5, 6].map((i) => {
                       const k = shiftK(mon, i), l = hLvl(h, k), due = hDue(h, k);
@@ -285,12 +259,6 @@ export function Recap() {
 }
 
 const d = StyleSheet.create({
-  wide: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 80, paddingTop: 24 },
-  huge: { fontFamily: F.display, fontSize: 200, lineHeight: 184, letterSpacing: -10, color: C.ink },
-  wideT: { fontFamily: F.semi, fontSize: 24, color: C.ink, marginTop: 22 },
-  wideS: { fontFamily: F.body, fontSize: 16, color: C.mut, marginTop: 4 },
-  edit: { height: 44, justifyContent: 'center', paddingHorizontal: 10, marginRight: -10 },
-  editT: { fontFamily: F.medium, fontSize: 16, color: C.mut },
   head: { flexDirection: 'row', alignItems: 'center', minHeight: 44, marginLeft: -12, marginRight: -10 },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   title: { flex: 1, minWidth: 0, fontFamily: F.semi, fontSize: 17, lineHeight: 22, color: C.ink },
@@ -298,7 +266,6 @@ const d = StyleSheet.create({
   dayL: { flex: 1, textAlign: 'center', fontFamily: F.body, fontSize: 12, color: C.mut },
   dayNow: { fontFamily: F.bold, color: C.ink },
   cell: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  cellWide: { width: 54, height: 54, borderRadius: 27 },
   num: { fontFamily: F.body, fontSize: 14, color: C.mut },
   frozen: { marginTop: 14, fontFamily: F.body, fontSize: 13, color: C.mut },
   year: { gap: 12, marginTop: 2 },
@@ -317,6 +284,7 @@ const e = StyleSheet.create({
 });
 const r_ = StyleSheet.create({
   card: { width: '100%', maxWidth: 400, borderRadius: 30, backgroundColor: C.sheet, paddingVertical: 26, paddingHorizontal: 22 },
+  cardWide: { maxWidth: 540, backgroundColor: C.dialog, borderRadius: 24, paddingVertical: 30, paddingHorizontal: 32 },
   kicker: { fontFamily: F.semi, fontSize: 13, color: C.mut },
   title: { fontFamily: F.display, fontSize: 32, lineHeight: 34, letterSpacing: -0.6, color: '#F3F5EF' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },

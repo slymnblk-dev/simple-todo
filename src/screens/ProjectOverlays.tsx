@@ -13,7 +13,7 @@ import { removeTask, saveMove } from '../tasks';
 import { Bar, Confirm, Ico, once, oneLine, Pick, Sheet, st, Switch, useKept, WRAP } from '../ui';
 import { FillName } from './Projects';
 import { C, F, ICON } from '../theme';
-import { useKeys, useWide, WEB } from '../wide';
+import { EDGE, useKeys, useWide, WEB } from '../wide';
 
 /* ───────── Add a task, or edit one and choose where it lives ───────── */
 const NTH = ['first', 'second', 'third'];
@@ -59,12 +59,8 @@ export function TaskSheet() {
   const stuck = home === NONE || spot < 0;
   const counts = goalOn(s, isNew ? current(s.projects) : s.projects.items.find((p) => p.id === home)); // its project has a weekly goal
   return (
-    <Sheet open={!!now} onClose={close} footer={
-      <>
-        {isNew ? null : <Pressable style={st.quietDel} onPress={() => { const x = task!; close(); removeTask(x.id, x.slot); }}><Text style={st.quietDelT}>Delete</Text></Pressable>}
-        <Pressable style={st.main} onPress={once(save)}><Text style={st.mainT}>{isNew ? 'Add task' : 'Save'}</Text></Pressable>
-      </>
-    }>
+    <Sheet open={!!now} onClose={close} onDelete={isNew ? undefined : () => { const x = task!; close(); removeTask(x.id, x.slot); }}
+      footer={<Pressable style={st.main} onPress={once(save)}><Text style={st.mainT}>{isNew ? 'Add task' : 'Save'}</Text></Pressable>}>
       <View>
         <TextInput ref={ref} value={t} onChangeText={(v) => { setT(oneLine(v)); setErr(''); }} {...WRAP} submitBehavior="submit" onSubmitEditing={once(save)} maxLength={TASK_MAX}
           placeholder="What needs doing?" placeholderTextColor={C.placeholder} style={st.bigIn} accessibilityLabel="Task" />
@@ -117,12 +113,7 @@ export function ProjectSheet() {
     <Sheet open={!!now} asking={ask} onClose={ask ? () => setAsk(false) : close} overlay={
       <Confirm open={ask} title="Delete this project?" body={n ? `Its ${n === 1 ? 'task goes' : `${n} tasks go`} with it.` : 'It has no tasks.'} ok="Delete" onCancel={() => setAsk(false)}
         onOk={() => { const id = project?.id; setAsk(false); close(); if (id) deleteProject(id); }} />
-    } footer={
-      <>
-        {project?.id ? <Pressable style={st.quietDel} onPress={() => setAsk(true)}><Text style={st.quietDelT}>Delete</Text></Pressable> : null}
-        <Pressable style={st.main} onPress={once(save)}><Text style={st.mainT}>{project?.id ? 'Save' : 'Create project'}</Text></Pressable>
-      </>
-    }>
+    } onDelete={project?.id ? () => setAsk(true) : undefined} footer={<Pressable style={st.main} onPress={once(save)}><Text style={st.mainT}>{project?.id ? 'Save' : 'Create project'}</Text></Pressable>}>
       <View>
         <TextInput ref={ref} value={name} onChangeText={(v) => { setName(oneLine(v)); setErr(''); }} {...WRAP} submitBehavior="submit" onSubmitEditing={once(save)} maxLength={40}
           placeholder="Name your project" placeholderTextColor={C.placeholder} style={st.bigIn} accessibilityLabel="Project name" />
@@ -147,7 +138,7 @@ export function FocusScreen() {
   const x = focusOf(s); if (!x) return null;
   return (
     <Modal visible statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={stopFocus}>
-      <FocusBody key={x.id} />
+      <View style={{ flex: 1, backgroundColor: C.bg }}><FocusBody key={x.id} /></View>
     </Modal>
   );
 }
@@ -174,7 +165,7 @@ function FocusBody() {
   // done: every letter fills, a short pause, then the next one (also after a restart in between)
   useEffect(() => { if (!done) return; const h = setTimeout(nextFocus, 1600); return () => clearTimeout(h); }, [done]);
   const at = Math.max(now, f.start || 0), left = minutesLeft(f, x.min, at), share = focusShare(f, x.min, at), paused = f.start === null;
-  const size = focusSize(x.t, wide ? 128 : 58, width - (wide ? 144 : 48), height - ins.top - ins.bottom - 310);
+  const size = focusSize(x.t, wide ? 220 : 58, width - (wide ? 2 * EDGE + 128 : 48), height - ins.top - ins.bottom - 310);
   // three seconds in, everything but the name, the line and the minutes fades; a tap brings it back
   const running = !paused && share < 1 && !done;
   const [shown, setShown] = useState(true), [touch, setTouch] = useState(0), [reader, setReader] = useState(false);
@@ -199,6 +190,10 @@ function FocusBody() {
     wake();
   });
   const pct = Math.floor(share * (wide ? 1200 : 400)) / (wide ? 12 : 4); // about a pixel at a time
+  const time = done ? 'Done' : share >= 1 ? 'Time’s up. Finish when you’re ready.' : `${left} min left${paused ? ' · paused' : ''}`;
+  const pause = share < 1 ? <Pressable style={[o.quiet, wide && o.quietWide]} onPress={pauseFocus} accessibilityRole="button"><Text style={o.quietT}>{paused ? 'Resume' : 'Pause'}</Text></Pressable> : null;
+  const skip = p && nextOpen(p, x.id, s.settings.week) ? <Pressable style={[o.quiet, wide && o.quietWide]} onPress={nextFocus} accessibilityRole="button"><Text style={o.quietT}>Skip</Text></Pressable> : null;
+  const finish = <Pressable style={[o.big, wide && { width: 180, height: 50, marginLeft: 6 }]} onPress={finishFocusTask} accessibilityRole="button"><Text style={st.mainT}>Done</Text></Pressable>;
   return (
     <View ref={root} {...(WEB ? { tabIndex: -1 as const } : null)} style={[o.focus, WEB && ({ outlineStyle: 'none' } as object), { paddingTop: 22 + ins.top, paddingBottom: 26 + ins.bottom }, wide && o.focusWide]} onStartShouldSetResponderCapture={() => { if (shown) setTouch((n) => n + 1); return false; }}>
       <Animated.View style={[o.fTop, { opacity: fade }]}>
@@ -210,18 +205,24 @@ function FocusBody() {
         <View style={{ marginTop: wide ? 44 : 30, marginBottom: 16 }}>
           {done ? <Bar pct={100} from={pct} h={3} /> : <View style={o.track}><View style={[o.line, { width: `${pct}%` }]} /></View>}
         </View>
-        <Text style={[o.left, wide && { fontSize: 22, lineHeight: 30 }]}>{done ? 'Done' : share >= 1 ? 'Time’s up. Finish when you’re ready.' : `${left} min left${paused ? ' · paused' : ''}`}</Text>
+        {wide ? null : <Text style={o.left}>{time}</Text>}
       </ScrollView>
-      <Animated.View style={{ opacity: fade }}>
-        <View style={[{ gap: 6, opacity: done ? 0 : 1 }, wide && { flexDirection: 'row', alignItems: 'center', gap: 12 }]} pointerEvents={done ? 'none' : 'auto'}>
-          <Pressable style={[o.big, wide && { width: 220 }]} onPress={finishFocusTask} accessibilityRole="button"><Text style={st.mainT}>Done</Text></Pressable>
-          <View style={[{ flexDirection: 'row' }, wide && { width: 220 }]}>
-            {share < 1 ? <Pressable style={o.quiet} onPress={pauseFocus} accessibilityRole="button"><Text style={o.quietT}>{paused ? 'Resume' : 'Pause'}</Text></Pressable> : null}
-            {p && nextOpen(p, x.id, s.settings.week) ? <Pressable style={o.quiet} onPress={nextFocus} accessibilityRole="button"><Text style={o.quietT}>Skip</Text></Pressable> : null}
-          </View>
-          {wide ? <Text style={[st.label, { fontSize: 15, marginLeft: 'auto' }]}>{share < 1 ? `Space to ${paused ? 'resume' : 'pause'} · Enter when done` : 'Enter when done'}</Text> : null}
+      {wide ? (
+        <View style={o.wFoot}>
+          <Text style={o.wLeft}>{time}</Text>
+          <Animated.View style={[o.wKeys, { opacity: done ? 0 : fade }]} pointerEvents={done ? 'none' : 'auto'}>
+            <Text style={[st.label, { fontSize: 15, marginRight: 12 }]}>{share < 1 ? `Space to ${paused ? 'resume' : 'pause'} · Enter when done` : 'Enter when done'}</Text>
+            {skip}{pause}{finish}
+          </Animated.View>
         </View>
-      </Animated.View>
+      ) : (
+        <Animated.View style={{ opacity: fade }}>
+          <View style={{ gap: 6, opacity: done ? 0 : 1 }} pointerEvents={done ? 'none' : 'auto'}>
+            {finish}
+            <View style={{ flexDirection: 'row' }}>{pause}{skip}</View>
+          </View>
+        </Animated.View>
+      )}
       {/* while faded, the first tap only brings the buttons back */}
       {shown ? null : <Pressable style={StyleSheet.absoluteFill} onPress={wake} accessibilityLabel="Show the buttons" />}
     </View>
@@ -233,7 +234,10 @@ const o = StyleSheet.create({
   threeT: { fontFamily: F.medium, fontSize: 17, color: C.ink },
   big: { height: 54, borderRadius: 16, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
   focus: { flex: 1, backgroundColor: C.bg, paddingHorizontal: 24 },
-  focusWide: { paddingTop: 40, paddingBottom: 48, paddingHorizontal: 72 },
+  focusWide: { margin: EDGE, borderRadius: 22, backgroundColor: C.panel, paddingTop: 30, paddingBottom: 44, paddingHorizontal: 64 },
+  wFoot: { flexDirection: 'row', alignItems: 'center', gap: 24, minHeight: 50 },
+  wLeft: { flex: 1, fontFamily: F.semi, fontSize: 26, lineHeight: 34, color: C.ink },
+  wKeys: { flexDirection: 'row', alignItems: 'center' },
   fTop: { flexDirection: 'row', alignItems: 'center', height: 44, marginRight: -10 },
   x: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   fMid: { flexGrow: 1, justifyContent: 'center', paddingVertical: 20 },
@@ -241,5 +245,6 @@ const o = StyleSheet.create({
   line: { height: 3, borderRadius: 9, backgroundColor: C.green },
   left: { fontFamily: F.body, fontSize: 17, lineHeight: 24, color: C.mut },
   quiet: { flex: 1, height: 48, alignItems: 'center', justifyContent: 'center' },
+  quietWide: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', paddingHorizontal: 16 },
   quietT: { fontFamily: F.semi, fontSize: 15, color: C.mut },
 });

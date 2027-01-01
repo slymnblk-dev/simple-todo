@@ -14,7 +14,7 @@ import { Check, hideToast, Ico, once, oneLine, useDraft, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
 import { useHover, useWide } from '../wide';
 import { Face } from './Profile';
-import { HoverBtn } from './Projects';
+import { Head, HoverBtn } from '../desk/kit';
 
 const clamp = (lo: number, v: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const LABEL = ['First', 'Second', 'Third'];
@@ -32,10 +32,13 @@ export default function Today({ height }: { height: number }) {
   const [showThree, setShowThree] = useState(false);
   const refs = useRef<(TextInputInstance | null)[]>([]);
   const addRef = useRef<TextInputInstance | null>(null);
-  const first = firstUsedKey(s) || today, wide = useWide(), narrow = useWindowDimensions().width < 350;
+  const first = firstUsedKey(s) || today, wide = useWide(), { width } = useWindowDimensions(), narrow = width < 350;
 
   // spacing shrinks on shorter screens
   const gapTop = clamp(4, (height - 700) / 3, 32), rowPad = clamp(13, (height - 560) / 13, 21);
+
+  // desktop: three cards fill the page, and the plant takes what's left
+  const card = clamp(112, (height - 290) / 3, 240), plant = clamp(190, (height - 290) * 0.62, 360);
 
   // the score number slides up when it changes
   const bump = useRef(new Animated.Value(1)).current, lastN = useRef(n);
@@ -95,13 +98,13 @@ export default function Today({ height }: { height: number }) {
         <Text style={t.title}>{fmtWeekday(today)}</Text>
         <Text style={t.sub}>{`${fmtShort(today)} · Day ${daysBetween(first, today) + 1}`}</Text>
       </View>
-      {wide ? null : <Pressable style={t.me} onPress={() => goTab('profile')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Profile"><Face size={40} /></Pressable>}
+      <Pressable style={t.me} onPress={() => goTab('profile')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Profile"><Face size={40} /></Pressable>
     </View>
   );
   const score = (
-    <View style={[t.plantRow, wide && { gap: 44, paddingTop: 0 }]}>
-    <Plant leaves={n} fruits={fruits} width={wide ? 230 : active || narrow ? 122 : 140} />
-    <View style={[t.scoreCol, wide && { flex: 0, flexBasis: 'auto', width: 190 }]}>
+    <View style={t.plantRow}>
+    <Plant leaves={n} fruits={fruits} width={active || narrow ? 122 : 140} />
+    <View style={t.scoreCol}>
       <Animated.View style={{ flexDirection: 'row', alignItems: 'baseline', opacity: bump, transform: [{ translateY: bump.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}>
         <Text style={[t.count, narrow && { fontSize: 66 }]} numberOfLines={1}>{n}</Text>
         <Text style={[t.of, narrow && { fontSize: 26 }]} numberOfLines={1}>of 3</Text>
@@ -124,22 +127,22 @@ export default function Today({ height }: { height: number }) {
       ) : null}
 
       {!active || showThree ? (
-        <View style={{ marginTop: active ? 8 : wide ? 0 : gapTop }}>
+        <View style={[{ marginTop: active ? 8 : wide ? 0 : gapTop }, wide && { gap: 14 }]}>
           {day.items.map((x, i) => {
             const empty = !x.t.trim(), done = x.d && !empty, isNext = i === nextIdx, can = places && !empty;
             const { text, pts } = tagged(s, x.from, x.t), h = findTask(s, x.from), from = h && (h.home === BACKLOG ? s.settings.backlog : s.settings.projects) ? h.name : '';
             return (
-              <Row key={i} style={[t.row, { paddingVertical: wide ? 22 : rowPad }, i > 0 && t.sep]} name={text} onMove={wide && can ? () => move(i) : undefined}>
+              <Row key={i} style={wide ? [t.card, { minHeight: active ? 92 : card }, isNext && { backgroundColor: C.cardOn }] : [t.row, { paddingVertical: rowPad }, i > 0 && t.sep]} name={text} onMove={wide && can ? () => move(i) : undefined}>
                 <Pressable onPress={() => toggle(i)} onLongPress={can ? () => hold(i) : undefined} disabled={empty}
-                  accessibilityActions={can ? [{ name: 'move', label: 'Move' }] : []} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'move') hold(i); }} hitSlop={4} style={t.check}
+                  accessibilityActions={can ? [{ name: 'move', label: 'Move' }] : []} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'move') hold(i); }} hitSlop={4} style={[t.check, wide && { width: 50, height: 50, marginLeft: 0 }]}
                   accessibilityRole="checkbox" accessibilityState={{ checked: done, disabled: empty }} accessibilityLabel={(done ? 'Mark not done: ' : 'Mark done: ') + (text || 'empty priority')}>
-                  <View style={[t.ring, isNext && t.ringNext, done && t.ringDone]}>{done ? <Check size={17} /> : null}</View>
+                  <View style={[t.ring, wide && t.ringWide, isNext && t.ringNext, done && t.ringDone]}>{done ? <Check size={wide ? 20 : 17} /> : null}</View>
                 </Pressable>
                 <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-                  <Text style={t.label} numberOfLines={1}>{LABEL[i]}{from ? <> · <Text style={t.from}>{from}</Text></> : isNext ? ' · up next' : ''}</Text>
+                  <Text style={[t.label, wide && { fontSize: 14 }]} numberOfLines={1}>{LABEL[i]}{from ? <> · <Text style={t.from}>{from}</Text></> : isNext ? ' · up next' : ''}</Text>
                   <TextInput ref={(r) => { refs.current[i] = r; }} value={typing === i ? x.t : text} onChangeText={(v) => setText(i, oneLine(v))} onFocus={() => setTyping(i)} onBlur={() => { setTyping((v) => (v === i ? -1 : v)); tidy(i); }}
                     {...WRAP} onSubmitEditing={() => next(i)} submitBehavior="submit" maxLength={TASK_MAX} placeholder={PH[i]} placeholderTextColor={C.placeholder}
-                    style={[t.input, wide && { fontSize: 20 }, done && { color: C.mut }]} accessibilityLabel={`Priority ${i + 1}`} />
+                    style={[t.input, wide && [t.inputWide, (active || width < 1250 || text.length > 70) && { fontSize: 22, lineHeight: 28 }], done && { color: C.mut }]} accessibilityLabel={`Priority ${i + 1}`} />
                   {/* a text field would answer a hold with "select text": until you type in it, this takes the touch */}
                   {can && !wide && typing !== i ? <Pressable style={t.touch} onPress={() => refs.current[i]?.focus()} onLongPress={() => hold(i)} accessible={false} focusable={false} importantForAccessibility="no" aria-hidden /> : null}
                 </View>
@@ -153,7 +156,7 @@ export default function Today({ height }: { height: number }) {
 
       {active ? (
         <View style={{ gap: 6, marginTop: 4 }}>
-          <View style={t.bonusHead}>
+          <View style={[t.bonusHead, wide && { marginTop: 14, marginBottom: 4 }]}>
             <Text style={t.bonusTitle}>Backlog</Text>
             {list.length ? <Text style={t.bonusCount}>{`${b} of ${list.length} · optional`}</Text> : null}
           </View>
@@ -184,13 +187,17 @@ export default function Today({ height }: { height: number }) {
       ) : null}
     </>
   );
-  // desktop: the plant on one side, your three on the other
+  // desktop: your three as big cards, and the plant next to them
   if (wide) return (
-    <View style={{ flex: 1 }}>
-      {head}
+    <View style={{ flexGrow: 1 }}>
+      <Head title={fmtWeekday(today)} sub={`${fmtShort(today)} · Day ${daysBetween(first, today) + 1}`} />
       <View style={t.wide}>
-        {score}
-        <View style={{ flex: 1, maxWidth: 430, gap: 14 }}>{tasks}</View>
+        <View style={{ flex: 1, minWidth: 0 }}>{tasks}</View>
+        <View style={t.plantBox}>
+          <Plant leaves={n} fruits={fruits} width={plant} />
+          <Text style={t.ofWide}>{`${n} of 3${active && b > 0 ? ` · +${b} backlog` : ''}`}</Text>
+          <Text style={[t.status, { textAlign: 'center' }]}>{statusText(day, active ? list.length : 0)}</Text>
+        </View>
       </View>
     </View>
   );
@@ -214,7 +221,12 @@ const t = StyleSheet.create({
   pts: { fontFamily: F.bold, fontSize: 15, color: C.gold, marginLeft: 10 },
   touch: { position: 'absolute', left: 0, right: 0, top: -10, bottom: -10 },
   hint: { marginTop: 8, fontFamily: F.body, fontSize: 13, color: C.mut },
-  wide: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 90, paddingBottom: 30 },
+  wide: { flexGrow: 1, flexDirection: 'row', gap: 40, marginTop: 28 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 22, borderRadius: 20, backgroundColor: C.card, paddingVertical: 18, paddingLeft: 28, paddingRight: 18 },
+  ringWide: { width: 48, height: 48, borderRadius: 24 },
+  inputWide: { fontFamily: F.semi, fontSize: 29, lineHeight: 36, letterSpacing: -0.4 },
+  plantBox: { width: '30%', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  ofWide: { fontFamily: F.bold, fontSize: 18, lineHeight: 26, color: C.ink, marginTop: 18 },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   me: { marginTop: 3 },
   title: { fontFamily: F.display, fontSize: 34, lineHeight: 36, letterSpacing: -1.2, color: C.ink },

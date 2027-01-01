@@ -55,34 +55,37 @@ export function PhotoSheet() {
 
 export default function Profile() {
   const { settings, backlog } = useNav();
-  const wide = useWide();
-  if (wide) return backlog ? <View style={{ width: '100%', maxWidth: 620 }}><BacklogPage /></View> : (
-    <View style={p.wide}><View style={{ flex: 1.25 }}><Main /></View><View style={{ flex: 1, paddingTop: 6 }}><Settings /></View></View>
-  );
   return settings ? <Settings /> : backlog ? <BacklogPage /> : <Main />;
 }
 
+export function Name({ big }: { big?: boolean }) {
+  const { s } = useGrow();
+  return (
+    <TextInput {...WRAP} value={s.name} onChangeText={(v) => update((x) => { x.name = oneLine(v); })} onBlur={() => update((x) => { x.name = x.name.replace(/\s+/g, ' ').trim(); })}
+      maxLength={24} placeholder="Your name" placeholderTextColor={C.placeholder} style={[p.name, big && { fontSize: 32, lineHeight: 40, letterSpacing: -1.1 }]} accessibilityLabel="Your name" />
+  );
+}
+
 function Main() {
-  const { s, today } = useGrow(), wide = useWide();
+  const { s, today } = useGrow();
   const st = stats(s, today), first = firstUsedKey(s);
   const next = nextMilestone(st), { width } = useWindowDimensions();
   const digits = String(Math.max(st.cur, st.best, st.total)).length, num = Math.min(52, Math.floor(((width - 48) / 3 - 8) / (digits * 0.64))); // always on one line
   return (
     <View>
-      {wide ? null : <Pressable style={p.back} onPress={() => goTab('today')} accessibilityRole="button"><Ico d={ICON.left} size={20} color={C.mut} w={2} /><Text style={p.backT}>Today</Text></Pressable>}
-      <View style={[p.who, !wide && { marginTop: 14 }]}>
+      <Pressable style={p.back} onPress={() => goTab('today')} accessibilityRole="button"><Ico d={ICON.left} size={20} color={C.mut} w={2} /><Text style={p.backT}>Today</Text></Pressable>
+      <View style={[p.who, { marginTop: 14 }]}>
         <Pressable onPress={() => setNav({ photo: true })} hitSlop={6} accessibilityRole="button" accessibilityLabel="Change your photo"><Face size={60} /></Pressable>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <TextInput {...WRAP} value={s.name} onChangeText={(v) => update((x) => { x.name = oneLine(v); })} onBlur={() => update((x) => { x.name = x.name.replace(/\s+/g, ' ').trim(); })}
-            maxLength={24} placeholder="Your name" placeholderTextColor={C.placeholder} style={p.name} accessibilityLabel="Your name" />
+          <Name />
           <Text style={p.whoSub}>{first ? `Growing since ${fmtShort(first)}` : `${st.total} ${st.total === 1 ? 'day' : 'days'} won`}</Text>
         </View>
-        {wide ? null : <Pressable style={p.gear} onPress={() => setNav({ settings: true })} accessibilityLabel="Settings"><Ico d={ICON.gear} size={23} color={C.mut} w={1.7} /></Pressable>}
+        <Pressable style={p.gear} onPress={() => setNav({ settings: true })} accessibilityLabel="Settings"><Ico d={ICON.gear} size={23} color={C.mut} w={1.7} /></Pressable>
       </View>
 
       <View style={p.stats}>
         {[[st.cur, 'day streak'], [st.best, 'best streak'], [st.total, 'days won']].map(([n, l]) => (
-          <View key={String(l)} style={{ flex: 1, gap: 6 }}><Text allowFontScaling={false} numberOfLines={1} style={[p.statN, { fontSize: num }, wide && { fontSize: 64, lineHeight: 70, letterSpacing: -2.6 }]}>{n}</Text><Text style={p.statL}>{l}</Text></View>
+          <View key={String(l)} style={{ flex: 1, gap: 6 }}><Text allowFontScaling={false} numberOfLines={1} style={[p.statN, { fontSize: num }]}>{n}</Text><Text style={p.statL}>{l}</Text></View>
         ))}
       </View>
 
@@ -104,9 +107,9 @@ function Main() {
 }
 
 const TIMES = ['07:00', '08:00', '09:00', '10:00'];
-function Settings() {
-  const { s } = useGrow();
-  const st = s.settings, wide = useWide(), sync = useSync();
+// What the switches do, for the phone's Settings and the desktop's Profile
+export function useSettings() {
+  const { s } = useGrow(), st = s.settings, wide = useWide(), sync = useSync();
   const [armed, setArmed] = useState(false);
   const armT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -120,10 +123,10 @@ function Settings() {
     if (k === 'blocks') toast(on ? 'Time blocks tab added' : 'Time blocks tab hidden');
     if (k === 'projects') toast(on ? 'Projects tab added' : 'Projects tab hidden · your projects are kept');
     if (k === 'week') toast(on ? '“This week” list added to Projects' : '“This week” hidden · its tasks are under Later');
-    if (k === 'goals') toast(on ? 'Weekly goals on · hold a project in the list to set one' : 'Weekly goals hidden · your numbers are kept');
+    if (k === 'goals') toast(on ? wide ? 'Weekly goals on · edit a project to set one' : 'Weekly goals on · hold a project in the list to set one' : 'Weekly goals hidden · your numbers are kept');
     if (k === 'habits') toast(on ? 'Habits tab added' : 'Habits tab hidden · your habits are kept');
     if (k === 'garden') toast(on ? 'Garden tab added' : 'Garden tab hidden · your history is kept');
-    if (k === 'backlog') toast(on ? 'Backlog on · add tasks from Profile' : 'Backlog off · your tasks are kept');
+    if (k === 'backlog') toast(on ? wide ? 'Backlog added' : 'Backlog on · add tasks from Profile' : 'Backlog off · your tasks are kept');
     if (k === 'morning' || k === 'evening') reminders();
   };
   async function flipAlert() {
@@ -143,34 +146,37 @@ function Settings() {
     goTab('today'); toast('Today cleared');
   }
 
+  const hide = () => update((x) => { x.settings.hideMenu = !x.settings.hideMenu; });
+  const version = `Version ${Constants.expoConfig?.version ?? '–'} · ${sync.on ? 'your tasks are also in your account' : `your data stays on this ${wide ? 'computer' : 'device'}`}`;
+  return { st, flip, flipAlert, hide, reminders, clearToday, clearText: armed ? 'Tap again to clear today' : 'Clear today', version };
+}
+
+function Settings() {
+  const { st, flip, flipAlert, hide, reminders, clearToday, clearText, version } = useSettings();
   const row = (name: string, right: React.ReactNode) => (
     <View style={p.setRow}><Text style={p.setName}>{name}</Text>{right}</View>
   );
   return (
     <View style={{ gap: 0 }}>
-      {wide ? null : (
-        <>
-          <Pressable style={p.back} onPress={() => setNav({ settings: false })} accessibilityRole="button"><Ico d={ICON.left} size={20} color={C.mut} w={2} /><Text style={p.backT}>Profile</Text></Pressable>
-          <Text style={p.title}>Settings</Text>
-    
-          <Text style={[p.group, { marginTop: 22 }]}>Reminders</Text>
-          <View>
-            {row('Morning plan', <Switch on={st.morning} onPress={() => flip('morning')} label="Morning plan" />)}
-            {st.morning ? (
-              <View style={p.times}>
-                {TIMES.map((t) => (
-                  <Pressable key={t} style={[p.time, st.time === t && { backgroundColor: C.ink, borderColor: C.ink }]} onPress={() => { update((x) => { x.settings.time = t; }); reminders(); }}>
-                    <Text style={[p.timeT, st.time === t && { color: C.on }]}>{t}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            ) : null}
-            {row('Evening review', <Switch on={st.evening} onPress={() => flip('evening')} label="Evening review" />)}
-          </View>
-        </>
-      )}
+      <Pressable style={p.back} onPress={() => setNav({ settings: false })} accessibilityRole="button"><Ico d={ICON.left} size={20} color={C.mut} w={2} /><Text style={p.backT}>Profile</Text></Pressable>
+      <Text style={p.title}>Settings</Text>
 
-      <Text style={[p.group, wide && { marginTop: 0 }]}>Show in the app</Text>
+      <Text style={[p.group, { marginTop: 22 }]}>Reminders</Text>
+      <View>
+        {row('Morning plan', <Switch on={st.morning} onPress={() => flip('morning')} label="Morning plan" />)}
+        {st.morning ? (
+          <View style={p.times}>
+            {TIMES.map((t) => (
+              <Pressable key={t} style={[p.time, st.time === t && { backgroundColor: C.ink, borderColor: C.ink }]} onPress={() => { update((x) => { x.settings.time = t; }); reminders(); }}>
+                <Text style={[p.timeT, st.time === t && { color: C.on }]}>{t}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        {row('Evening review', <Switch on={st.evening} onPress={() => flip('evening')} label="Evening review" />)}
+      </View>
+
+      <Text style={p.group}>Show in the app</Text>
       <View>
         {row('Time blocks', <Switch on={st.blocks} onPress={() => flip('blocks')} label="Time blocks tab" />)}
         {st.blocks ? (
@@ -188,13 +194,13 @@ function Settings() {
         {row('Habits', <Switch on={st.habits} onPress={() => flip('habits')} label="Habits tab" />)}
         {row('Garden', <Switch on={st.garden} onPress={() => flip('garden')} label="Garden tab" />)}
         {row('Backlog', <Switch on={st.backlog} onPress={() => flip('backlog')} label="Backlog" />)}
-        {wide || st.blocks || st.projects || st.habits || st.garden ? ( // with only Today there is no menu
+        {st.blocks || st.projects || st.habits || st.garden ? ( // with only Today there is no menu
           <>
-            {row('Hide the menu', <Switch on={st.hideMenu} onPress={() => update((x) => { x.settings.hideMenu = !x.settings.hideMenu; })} label="Hide the menu" />)}
+            {row('Hide the menu', <Switch on={st.hideMenu} onPress={hide} label="Hide the menu" />)}
             {st.hideMenu ? (
               <View style={{ paddingLeft: 18, marginTop: -6, paddingBottom: 8 }}>
                 <Pick size={16} value={st.menuHow} onChange={(v) => update((x) => { x.settings.menuHow = v; })} options={[['line', 'Line'], ['scroll', 'Scroll']]} />
-                <Text style={p.whoSub}>{st.menuHow === 'line' ? `Shrinks to a small line after 2 seconds. ${wide ? 'Move the mouse there' : 'Tap it'} to open.` : 'Hides as you scroll down, comes back as you scroll up.'}</Text>
+                <Text style={p.whoSub}>{st.menuHow === 'line' ? 'Shrinks to a small line after 2 seconds. Tap it to open.' : 'Hides as you scroll down, comes back as you scroll up.'}</Text>
               </View>
             ) : null}
           </>
@@ -203,10 +209,8 @@ function Settings() {
 
       <Text style={p.group}>Account</Text>
       <AccountRows />
-      {/* a closed browser can't send reminders */}
-      {wide ? <View style={p.setRow}><Text style={p.setName}>Reminders</Text><Text style={p.value}>Set on your phone</Text></View> : null}
-      <Pressable style={[p.link, { marginTop: wide ? 0 : 10 }]} onPress={clearToday}><Text style={p.danger}>{armed ? 'Tap again to clear today' : 'Clear today'}</Text></Pressable>
-      <Text style={[p.foot, wide && { textAlign: 'left' }]}>{`Version ${Constants.expoConfig?.version ?? '–'} · ${sync.on ? 'your tasks are also in your account' : `your data stays on this ${wide ? 'computer' : 'device'}`}`}</Text>
+      <Pressable style={[p.link, { marginTop: 10 }]} onPress={clearToday}><Text style={p.danger}>{clearText}</Text></Pressable>
+      <Text style={p.foot}>{version}</Text>
     </View>
   );
 }
@@ -245,7 +249,6 @@ function BacklogPage() {
 }
 
 const p = StyleSheet.create({
-  wide: { flexDirection: 'row', gap: 120 },
   who: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   face: { overflow: 'hidden', backgroundColor: C.field, alignItems: 'center', justifyContent: 'center' },
   letter: { fontFamily: F.display, color: C.mut, textAlign: 'center', letterSpacing: 0 },

@@ -8,7 +8,6 @@ import type { Project } from '../projectLogic';
 import { getNav, setNav, useNav } from '../nav';
 import { once, Sheet, st } from '../ui';
 import { C, F } from '../theme';
-import { useWide } from '../wide';
 
 const FILL: Record<Kind, object> = { past: { backgroundColor: C.dotPast }, today: { backgroundColor: C.dotToday }, new: { backgroundColor: C.gold }, empty: { backgroundColor: C.dotEmpty }, next: { borderWidth: 1.5, borderColor: C.gold } };
 let still = false; // the phone asks for less motion
@@ -25,14 +24,18 @@ function Dot({ kind, size }: { kind: Kind; size: number }) {
   return <Animated.View style={[{ width: size, height: size, borderRadius: size / 2 }, FILL[kind], { transform: [{ scale: z }] }]} />;
 }
 
-export function GoalGrid({ p, today }: { p: Project; today: string }) {
-  const { fresh } = useNav(), wide = useWide(), size = wide ? 15 : 11.2;
+// wide: desktop shows the week as one long line of dots, 50 in a row
+const ORDER: Kind[] = ['past', 'today', 'new', 'next', 'empty'];
+export function GoalGrid({ p, today, wide }: { p: Project; today: string; wide?: boolean }) {
+  const { fresh } = useNav(), size = 11.2;
   const f = fresh && fresh.pid === p.id && fresh.mon === monOf(today) ? fresh : null, counts = weekCounts(p, today), goal = p.goal!.n;
   useEffect(() => { look(); return () => { if (getNav().fresh) setNav({ fresh: null }); }; }, []); // next time they are green
+  const grid = dots(counts, goal, dow(today), f?.before), line = ORDER.flatMap((x) => grid.flat().filter((y) => y === x));
+  const rows = wide ? [line.slice(0, 50), line.slice(50)].filter((l) => l.length).map((l) => [...l, ...Array<null>(50 - l.length).fill(null)]) : grid;
   return (
-    <Pressable style={({ pressed }) => [g.grid, wide && g.wide, pressed && { opacity: 0.7 }]} hitSlop={{ top: 16, bottom: 4 }} onPress={() => setNav({ outreach: true })} accessibilityRole="button" accessibilityLabel={`${sum(counts)} of ${goal} outreach this week. Add outreach`}>
-      {dots(counts, goal, dow(today), f?.before).map((row, r) => (
-        <View key={r} style={g.row} importantForAccessibility="no-hide-descendants" aria-hidden>{row.map((kind, k) => <Dot key={k} kind={kind} size={size} />)}</View>
+    <Pressable style={({ pressed }) => [g.grid, wide && g.long, pressed && { opacity: 0.7 }]} hitSlop={{ top: 16, bottom: 4 }} onPress={() => setNav({ outreach: true })} accessibilityRole="button" accessibilityLabel={`${sum(counts)} of ${goal} outreach this week. Add outreach`}>
+      {rows.map((row, r) => (
+        <View key={r} style={g.row} importantForAccessibility="no-hide-descendants" aria-hidden>{row.map((kind, k) => kind ? <Dot key={k} kind={kind} size={wide ? 13 : size} /> : <View key={k} style={{ width: 13 }} />)}</View>
       ))}
     </Pressable>
   );
@@ -75,7 +78,7 @@ export function GoalHint({ pts }: { pts: number }) {
 
 const g = StyleSheet.create({
   grid: { marginTop: 47, gap: 6.2 },
-  wide: { width: '100%', maxWidth: 620 },
+  long: { marginTop: 22, gap: 8 },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   line: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 14 },
   t: { fontFamily: F.body, fontSize: 15, lineHeight: 20, color: C.mut },

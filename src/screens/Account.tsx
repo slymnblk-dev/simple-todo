@@ -7,7 +7,7 @@ import { setNav, useNav } from '../nav';
 import { Plant } from '../Plant';
 import { Confirm, st as ui, ToastHost } from '../ui';
 import { C, F } from '../theme';
-import { WEB } from '../wide';
+import { EDGE, WEB } from '../wide';
 
 const HERE = WEB ? 'computer' : 'phone', THERE = WEB ? 'phone' : 'computer';
 const SAY = { synced: 'Just now', syncing: 'Syncing…', offline: 'Waiting for internet', trouble: 'Trying again soon' };
@@ -60,8 +60,8 @@ export function Hello({ done }: { done: () => void }) {
   useEffect(warmUp, []);
   const skip = () => { AsyncStorage.setItem(SEEN, '1').catch(() => {}); done(); };
   return (
-    <View style={a.hello}>
-      <Plant leaves={1} fruits={[]} width={240} />
+    <View style={{ flex: 1, backgroundColor: C.bg }}><View style={a.hello}>
+      <Plant leaves={1} fruits={[]} width={220} />
       <View style={{ width: 430 }}>
         <Text style={a.grow} accessibilityRole="header">Grow</Text>
         <Text style={a.why}>Sign in to see the same tasks on your phone and your computer.</Text>
@@ -69,7 +69,7 @@ export function Hello({ done }: { done: () => void }) {
         <Pressable style={a.skip} onPress={skip} accessibilityRole="button"><Text style={a.skipT}>Use without an account</Text></Pressable>
       </View>
       <ToastHost bottom={38} />
-    </View>
+    </View></View>
   );
 }
 
@@ -84,8 +84,8 @@ const a = StyleSheet.create({
   link: { minHeight: 48, justifyContent: 'center' },
   out: { fontFamily: F.medium, fontSize: 15, color: C.mut },
   del: { fontFamily: F.medium, fontSize: 15, color: C.danger },
-  hello: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 150, backgroundColor: C.bg },
-  grow: { fontFamily: F.display, fontSize: 116, lineHeight: 124, letterSpacing: -5.5, color: C.ink },
+  hello: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 130, margin: EDGE, borderRadius: 22, backgroundColor: C.panel },
+  grow: { fontFamily: F.display, fontSize: 96, lineHeight: 104, letterSpacing: -4.4, color: C.ink },
   why: { fontFamily: F.body, fontSize: 21, lineHeight: 30, color: C.mut, marginTop: 22, marginBottom: 40 },
   google: { flexGrow: 0, width: '100%', height: 58, maxHeight: 58 },
   skip: { height: 48, marginTop: 10, alignItems: 'center', justifyContent: 'center' },

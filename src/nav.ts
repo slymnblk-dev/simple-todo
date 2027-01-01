@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { PList } from './projectLogic';
 import type { Fresh } from './goals';
 
-export type Tab = 'today' | 'blocks' | 'projects' | 'habits' | 'garden' | 'profile';
+export type Tab = 'today' | 'blocks' | 'projects' | 'habits' | 'garden' | 'backlog' | 'profile'; // backlog: only desktop, the phone has it under Profile
 export type Nav = {
   tab: Tab;
   win: boolean;
@@ -16,7 +16,7 @@ export type Nav = {
   plist: PList;              // Projects: which list is showing
   task: { id: string | null; slot?: number } | null; // task window: null id = new; slot = opened from Today's three
   project: { id: string | null } | null; // project sheet, null id = new
-  block: { id: string | null } | null; // time block window: null id = new
+  block: { id: string | null; day?: string; at?: number } | null; // time block window: null id = new, at this day and time
   outreach: boolean;         // window to add outreach to a weekly goal
   fresh: Fresh | null;       // weekly goal: what was added since the page opened
   photo: boolean;            // window to change your photo

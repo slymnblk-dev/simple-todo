@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, useWindowDimensions } from 'react-native';
 
 export const WEB = Platform.OS === 'web';
-export const RAIL = 88, SIDE = 40, END = 88; // icon rail, and the room left and right of a page
+export const SIDEBAR = 232, EDGE = 14, PAD = 44; // the named menu, the gap around the page's panel, and the room inside it
 export function useWide() { const { width } = useWindowDimensions(); return WEB && width >= 1080; }
 // A window too small for the desktop layout but bigger than a phone: phone layout in a centred column, sheets as small windows
 export function useRoomy() { const { width } = useWindowDimensions(); return WEB && width >= 640; }

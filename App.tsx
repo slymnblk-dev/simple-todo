@@ -13,8 +13,14 @@ import { checkDay, loadState, update, useGrow } from './src/store';
 import { back, closeAll, getNav, goTab, setNav, useNav, type Tab } from './src/nav';
 import { st as ui, ToastHost, useKeyboard, useReveal } from './src/ui';
 import { C, F } from './src/theme';
-import { END, RAIL, SIDE, useKeys, useRoomy, useWide } from './src/wide';
+import { EDGE, PAD, SIDEBAR, useKeys, useRoomy, useWide } from './src/wide';
 import Menu, { type OnScroll } from './src/Menu';
+import Sidebar from './src/desk/Sidebar';
+import Week from './src/desk/Week';
+import Board from './src/desk/Board';
+import HabitCards from './src/desk/Habits';
+import GardenWide from './src/desk/Garden';
+import { BacklogWide, ProfileWide } from './src/desk/Profile';
 import Today from './src/screens/Today';
 import Win from './src/screens/Win';
 import Projects from './src/screens/Projects';
@@ -103,7 +109,7 @@ function Main() {
     if (nav.win || focusOf(s)) return; // those screens have their own keys
     if (k === 'Escape') return back();
     if (k.toLowerCase() !== 'n' || covered || nav.recap) return;
-    if (nav.tab === 'projects' && s.projects.items.length) { setNav(getNav().picker ? { project: { id: null } } : { task: { id: null } }); return true; }
+    if (nav.tab === 'projects' && s.projects.items.length) { setNav(getNav().picker ? { project: { id: null } } : { ...(wide ? { plist: 'today' } : null), task: { id: null } }); return true; }
     if (nav.tab === 'blocks') { setNav({ block: { id: null } }); return true; }
     if (nav.tab === 'habits') { setNav({ sheet: { id: null } }); return true; }
   });
@@ -120,6 +126,9 @@ function Main() {
   // a tab switched off while on it
   const hidden = nav.tab !== 'today' && nav.tab !== 'profile' && !s.settings[nav.tab];
   useEffect(() => { if (hidden) goTab('today'); }, [hidden]);
+  // the Backlog has its own page on desktop, and is part of Profile in a small window
+  const moved = wide ? nav.tab === 'profile' && nav.backlog : nav.tab === 'backlog';
+  useEffect(() => { if (moved) { goTab(wide ? 'backlog' : 'profile'); if (!wide) setNav({ backlog: true }); } }, [moved]);
   // Focus ended some other way (its tab switched off, its task deleted elsewhere): let go of it, and its alert
   const focusing = !!focusOf(s), left = !focusing && !!s.projects.focus;
   useEffect(() => { if (left) update((x) => { x.projects.focus = null; }); }, [left]);
@@ -128,26 +137,27 @@ function Main() {
   const alerts = JSON.stringify(s.settings.blocks && s.settings.blockAlert ? clean(s, s.blocks.filter((b) => !b.d)) : []);
   useEffect(() => { setBlockAlerts(JSON.parse(alerts)); }, [alerts]);
 
-  const tabs = (['today', 'blocks', 'projects', 'habits', 'garden', 'profile'] as Tab[]).filter((t) => (t === 'today' ? true : t === 'profile' ? wide : s.settings[t])); // on the phone, Profile opens from Today's corner
+  const tabs = (['today', 'blocks', 'projects', 'habits', 'garden', 'backlog', 'profile'] as Tab[]).filter((t) => (t === 'today' ? true : t === 'profile' ? wide : s.settings[t] && (wide || t !== 'backlog'))); // on the phone, Profile opens from Today's corner
   const bar = wide || tabs.length > 1; // with only Today there's nowhere to go
   const navH = wide || !bar ? 24 + (wide ? 0 : ins.bottom) : 80 + ins.bottom;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       {/* ends above the keyboard; the bottom bar hides while you type */}
-      <ScrollView ref={scroll} onScroll={(e) => { onScroll(e); tell({ y: e.nativeEvent.contentOffset.y }); }} onContentSizeChange={(_w, all) => tell({ all })} onLayout={(e) => tell({ box: e.nativeEvent.layout.height })} scrollEventThrottle={16} style={{ flex: 1, marginBottom: typing ? kb : 0, marginLeft: wide ? RAIL : 0 }} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
+      <ScrollView ref={scroll} onScroll={(e) => { onScroll(e); tell({ y: e.nativeEvent.contentOffset.y }); }} onContentSizeChange={(_w, all) => tell({ all })} onLayout={(e) => tell({ box: e.nativeEvent.layout.height })} scrollEventThrottle={16} style={[{ flex: 1, marginBottom: typing ? kb : 0 }, wide && [a.panel, s.settings.hideMenu && { marginLeft: EDGE }]]} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
         contentContainerStyle={wide ? a.page : { ...(roomy ? a.column : null), paddingTop: 30 + ins.top, paddingHorizontal: 24, paddingBottom: 32 + (typing ? 0 : navH) }}>
         {nav.tab === 'today' && <Today height={height} />}
-        {nav.tab === 'blocks' && <Blocks height={height} />}
-        {nav.tab === 'projects' && <Projects height={height} />}
-        {nav.tab === 'habits' && <Habits />}
-        {nav.tab === 'garden' && <Garden height={height} />}
-        {nav.tab === 'profile' && <Profile />}
+        {nav.tab === 'blocks' && (wide ? <Week height={height} /> : <Blocks height={height} />)}
+        {nav.tab === 'projects' && (wide ? <Board height={height} /> : <Projects height={height} />)}
+        {nav.tab === 'habits' && (wide ? <HabitCards /> : <Habits />)}
+        {nav.tab === 'garden' && (wide ? <GardenWide /> : <Garden height={height} />)}
+        {nav.tab === 'backlog' && wide && <BacklogWide />}
+        {nav.tab === 'profile' && (wide ? <ProfileWide /> : <Profile />)}
       </ScrollView>
 
       {/* what scrolls up stays out of the clock and battery icons */}
       <View pointerEvents="none" style={[a.top, { height: ins.top }]} />
 
-      {!typing && bar && <Menu tabs={tabs} covered={covered} scroll={menu} />}
+      {wide ? <Sidebar tabs={tabs} covered={covered} /> : !typing && bar && <Menu tabs={tabs} covered={covered} scroll={menu} />}
 
       <ToastHost bottom={(kb || navH) + 14} />
       <Win open={nav.win} />
@@ -167,8 +177,9 @@ function Main() {
 
 const a = StyleSheet.create({
   column: { width: '100%', maxWidth: 520, alignSelf: 'center' },
-  // desktop: one roomy page next to the row of icons
-  page: { flexGrow: 1, width: '100%', alignSelf: 'center', maxWidth: 1500, paddingTop: 40, paddingBottom: 56, paddingLeft: SIDE, paddingRight: END },
+  // desktop: the page on a panel next to the menu
+  panel: { backgroundColor: C.panel, borderRadius: 22, marginLeft: SIDEBAR, marginTop: EDGE, marginRight: EDGE, marginBottom: EDGE },
+  page: { flexGrow: 1, width: '100%', alignSelf: 'center', maxWidth: 1800, paddingTop: 34, paddingBottom: 40, paddingHorizontal: PAD },
   failed: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: C.bg },
   failedT: { fontFamily: F.display, fontSize: 28, letterSpacing: -0.8, color: C.ink },
   failedS: { fontFamily: F.body, fontSize: 15, color: C.mut, marginTop: 8, marginBottom: 28 },

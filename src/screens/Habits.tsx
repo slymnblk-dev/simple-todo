@@ -10,8 +10,6 @@ import { setNav, useNav } from '../nav';
 import { play, tap } from '../feedback';
 import { Check, Ico, toast } from '../ui';
 import { C, F, ICON } from '../theme';
-import { useHover, useWide } from '../wide';
-import { HabitPage } from './HabitOverlays';
 
 // Log a habit for a day: count habits step +1 today, others toggle. Shared with the detail sheet.
 export function logHabit(id: string, k: string) {
@@ -84,16 +82,12 @@ function WeekBar({ pct, label, value }: { pct: number; label: string; value: str
 }
 
 export default function Habits() {
-  const { s, today } = useGrow(), { detail } = useNav(), wide = useWide();
+  const { s, today } = useGrow();
   const items = s.habits.items;
   const [week, setWeek] = useState(monOf(today));
   useEffect(() => { setWeek(monOf(today)); }, [today]);
 
-  // weekly recap: once a week, Sunday evening or the first visit after
-  useEffect(() => {
-    const mon = shouldRecap(getState(), today, new Date().getHours());
-    if (mon) { update((st) => { st.ui.recapSeen = mon; }); const t = setTimeout(() => setNav({ recap: mon }), 350); return () => clearTimeout(t); }
-  }, []);
+  useRecap(today);
 
   const head = (
     <View style={h.head}>
@@ -104,16 +98,10 @@ export default function Habits() {
       </View>
     </View>
   );
-  if (wide && detail && items.some((x) => x.id === detail)) return <HabitPage />;
   if (!items.length) return (
     <View style={{ gap: 18 }}>
       {head}
-      <View style={h.empty}>
-        <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>{[1, 1, 0, 1, 0, 0, 0].map((on, i) => <View key={i} style={[h.emptyDot, on ? { backgroundColor: C.green, borderColor: C.green } : null]} />)}</View>
-        <Text style={h.emptyTitle}>Build a habit</Text>
-        <Text style={h.emptyText}>Small things you repeat: water, reading, a run three times a week. Tick them off and watch the circles fill in.</Text>
-        <Pressable style={h.emptyBtn} onPress={() => setNav({ sheet: { id: null } })}><Text style={h.emptyBtnText}>Add your first habit</Text></Pressable>
-      </View>
+      <NoHabits />
     </View>
   );
 
@@ -127,12 +115,7 @@ export default function Habits() {
       </View>
       <View>
         <WeekBar pct={Math.max(sc.pct, 1.5)} label={isNow ? 'This week' : 'That week'} value={sc.due ? `${sc.pct}%` : '–'} />
-        {wide ? (
-          <View style={{ marginTop: 44 }}>
-            <View style={h.wHead}>{[0, 1, 2, 3, 4, 5, 6].map((d) => { const isT = shiftK(week, d) === today; return <Text key={d} style={[h.wDay, isT && h.dayNow]}>{isT ? 'Today' : WD[d]}</Text>; })}</View>
-            {items.map((x, i) => <WideRow key={x.id} x={x} sep={i > 0} week={week} today={today} open={() => open(x)} />)}
-          </View>
-        ) : items.length < 5 ? (
+        {items.length < 5 ? (
           // 1–4 habits: roomy rows, today's circle is the button
           <View style={{ marginTop: 32 }}>
             {items.map((x, i) => (
@@ -179,18 +162,20 @@ export default function Habits() {
   );
 }
 
-// Desktop: one line per habit, with the whole week next to its name
-function WideRow({ x, sep, week, today, open }: { x: Habit; sep: boolean; week: string; today: string; open: () => void }) {
-  const [hover, hoverProps] = useHover();
+// Weekly recap: once a week, Sunday evening or the first visit after
+export function useRecap(today: string) {
+  useEffect(() => {
+    const mon = shouldRecap(getState(), today, new Date().getHours());
+    if (mon) { update((st) => { st.ui.recapSeen = mon; }); const t = setTimeout(() => setNav({ recap: mon }), 350); return () => clearTimeout(t); }
+  }, []);
+}
+export function NoHabits() {
   return (
-    <View style={[h.wRow, sep && { borderTopWidth: 1, borderTopColor: C.line }]}>
-      <View {...hoverProps} style={{ flex: 1, minWidth: 0 }}>
-        <Pressable onPress={open} accessibilityRole="button" style={{ minHeight: 56, justifyContent: 'center' }}><Text style={[h.name, { fontSize: 21, lineHeight: 27 }, hover && { color: C.green }]}>{x.name}</Text></Pressable>
-      </View>
-      {[0, 1, 2, 3, 4, 5, 6].map((d) => {
-        const k = shiftK(week, d), isT = k === today, c = weekCell(x, k, today, true), count = isT && hTarget(x) > 1 && c.lvl < 1;
-        return <View key={d} style={h.wCell}><Dot kind={c.kind} lvl={c.lvl} size={40} now={isT} count={count} onPress={c.tap ? () => logHabit(x.id, k) : undefined} label={`${x.name}, ${isT ? 'today' : k}`} /></View>;
-      })}
+    <View style={h.empty}>
+      <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>{[1, 1, 0, 1, 0, 0, 0].map((on, i) => <View key={i} style={[h.emptyDot, on ? { backgroundColor: C.green, borderColor: C.green } : null]} />)}</View>
+      <Text style={h.emptyTitle}>Build a habit</Text>
+      <Text style={h.emptyText}>Small things you repeat: water, reading, a run three times a week. Tick them off and watch the circles fill in.</Text>
+      <Pressable style={h.emptyBtn} onPress={() => setNav({ sheet: { id: null } })}><Text style={h.emptyBtnText}>Add your first habit</Text></Pressable>
     </View>
   );
 }
@@ -207,10 +192,6 @@ function WeekNav({ week, setWeek, items, today }: { week: string; setWeek: (k: s
 }
 
 const h = StyleSheet.create({
-  wHead: { flexDirection: 'row', justifyContent: 'flex-end', height: 34 },
-  wDay: { width: 80, textAlign: 'center', fontFamily: F.body, fontSize: 14, color: C.mut },
-  wRow: { flexDirection: 'row', alignItems: 'center', minHeight: 96 },
-  wCell: { width: 80, alignItems: 'center' },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { fontFamily: F.display, fontSize: 34, lineHeight: 38, letterSpacing: -1.2, color: C.ink },
   headBtns: { flexDirection: 'row', alignItems: 'center', marginRight: -8 },

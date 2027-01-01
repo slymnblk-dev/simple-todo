@@ -96,7 +96,8 @@ export function useReveal(ref: React.RefObject<ScrollViewInstance | null>, kb: n
 /* ───────── Bottom sheet ───────── */
 // Drawn inside the app's own window (not a Modal), so it can rise above the keyboard. Render it at the root, after the screens.
 // page: fills the whole screen instead
-export function Sheet({ open, onClose, children, page, footer, overlay, asking }: { open: boolean; onClose: () => void; children: React.ReactNode; page?: boolean; footer?: React.ReactNode; overlay?: React.ReactNode; asking?: boolean }) {
+// footer: the main button. onDelete: a red word in front of it
+export function Sheet({ open, onClose, children, page, footer, onDelete, overlay, asking }: { open: boolean; onClose: () => void; children: React.ReactNode; page?: boolean; footer?: React.ReactNode; onDelete?: () => void; overlay?: React.ReactNode; asking?: boolean }) {
   const ins = useSafeAreaInsets(), kb = useKeyboard(), roomy = useRoomy(), wide = roomy && !page, { height } = useWindowDimensions();
   const y = useRef(new Animated.Value(600)).current, fade = useRef(new Animated.Value(0)).current, lift = useRef(new Animated.Value(0)).current;
   const [shown, setShown] = useState(open);
@@ -132,12 +133,17 @@ export function Sheet({ open, onClose, children, page, footer, overlay, asking }
   if (!shown) return null;
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 20 }]} pointerEvents={open ? 'auto' : 'none'} accessibilityViewIsModal>
-      <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}><Pressable style={[st.scrim, wide && { backgroundColor: 'rgba(8,14,10,0.72)' }]} onPress={onClose} accessibilityLabel="Close" /></Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}><Pressable style={[st.scrim, wide && { backgroundColor: 'rgba(6,10,8,0.68)' }]} onPress={onClose} accessibilityLabel="Close" /></Animated.View>
       <Animated.View style={[st.sheetRoom, wide && st.dialogRoom, { paddingTop: page ? 0 : ins.top + 12, paddingBottom: lift }]} pointerEvents="box-none" importantForAccessibility={asking ? 'no-hide-descendants' : 'auto'}>
         <Animated.View {...pan.panHandlers} style={[st.sheet, page && [st.page, { paddingTop: ins.top }], wide && [st.dialog, { opacity: fade }], { transform: [{ translateY: y }] }]}>
-          <ScrollView ref={scroll} onScroll={(e) => { at.current = e.nativeEvent.contentOffset.y; onScroll(e); }} scrollEventThrottle={16} style={{ flexGrow: page ? 1 : 0, flexShrink: 1, marginHorizontal: wide ? -30 : -24 }} contentContainerStyle={[{ paddingHorizontal: wide ? 30 : 24, paddingBottom: footer ? 14 : 28 + ins.bottom }, page && st.pageIn]}
+          <ScrollView ref={scroll} onScroll={(e) => { at.current = e.nativeEvent.contentOffset.y; onScroll(e); }} scrollEventThrottle={16} style={{ flexGrow: page ? 1 : 0, flexShrink: 1, marginHorizontal: wide ? -32 : -24 }} contentContainerStyle={[{ paddingHorizontal: wide ? 32 : 24, paddingBottom: footer ? 14 : 28 + ins.bottom }, page && st.pageIn]}
             keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView>
-          {footer ? <View style={[st.footer, { paddingBottom: (wide ? 28 : 20) + (kb ? 0 : ins.bottom) }]}>{footer}</View> : null}
+          {footer ? (
+            <View style={[st.footer, { paddingBottom: (wide ? 30 : 20) + (kb ? 0 : ins.bottom) }]}>
+              {onDelete ? <Pressable style={st.quietDel} onPress={onDelete}><Text style={st.quietDelT}>Delete</Text></Pressable> : null}
+              {wide ? <><Pressable style={st.cancel} onPress={onClose} accessibilityRole="button"><Text style={st.cancelT}>Cancel</Text></Pressable><View style={st.mainBox}>{footer}</View></> : footer}
+            </View>
+          ) : null}
         </Animated.View>
       </Animated.View>
       {overlay}
@@ -147,13 +153,14 @@ export function Sheet({ open, onClose, children, page, footer, overlay, asking }
 /* ───────── Confirm ───────── */
 // no: a second answer in place of Cancel (tapping outside still cancels). calm: nothing gets lost, so no red
 export function Confirm({ open, title, body, ok, onOk, onCancel, no, calm }: { open: boolean; title: string; body: string; ok: string; onOk: () => void; onCancel: () => void; no?: { label: string; onPress: () => void }; calm?: boolean }) {
+  const wide = useRoomy();
   useEffect(() => { if (open) Keyboard.dismiss(); }, [open]);
   useKeys((k) => { if (k === 'Escape') { onCancel(); return true; } }, open); // only the question, not the window behind it
   if (!open) return null;
   return (
     <View style={StyleSheet.absoluteFill}>
       <Pressable style={[st.scrim, st.center]} onPress={onCancel}>
-        <Pressable style={st.confirm} onPress={() => {}}>
+        <Pressable style={[st.confirm, wide && st.confirmWide]} onPress={() => {}}>
           <Text style={[st.sheetTitle, { fontSize: 21 }]}>{title}</Text>
           <Text style={st.confirmBody}>{body}</Text>
           <View style={st.cfRow}>
@@ -179,10 +186,11 @@ export function Switch({ on, onPress, label, off }: { on: boolean; onPress: () =
 }
 // Plain text choices: the chosen one is white and bolder
 export function Pick<T extends string | number>({ value, options, onChange, size = 17, gap = 24, off = {} }: { value: T; options: [T, string][]; off?: Record<string, string>; onChange: (v: T) => void; size?: number; gap?: number }) {
+  const chips = useRoomy(); // in a big window the chosen one also lies on a soft plate
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: gap }} accessibilityRole="radiogroup">
+    <View style={chips ? st.chips : { flexDirection: 'row', flexWrap: 'wrap', columnGap: gap }} accessibilityRole="radiogroup">
       {options.map(([v, label]) => { const why = off[String(v)]; return ( // off: choices that can't be picked now, and why
-        <Pressable key={String(v)} onPress={() => onChange(v)} disabled={!!why} accessibilityRole="radio" aria-checked={v === value} accessibilityState={{ checked: v === value, disabled: !!why }} hitSlop={{ left: gap / 2, right: gap / 2 }} style={st.pick}>
+        <Pressable key={String(v)} onPress={() => onChange(v)} disabled={!!why} accessibilityRole="radio" aria-checked={v === value} accessibilityState={{ checked: v === value, disabled: !!why }} hitSlop={chips ? undefined : { left: gap / 2, right: gap / 2 }} style={[st.pick, chips && [st.chip, v === value && { backgroundColor: C.segOn }]]}>
           <Text numberOfLines={1} style={[st.pickT, { fontSize: size }, v === value && st.pickOn, !!why && { color: C.faint }]}>{why ? `${label} · ${why}` : label}</Text>
         </Pressable>
       ); })}
@@ -254,7 +262,12 @@ export const st = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center', padding: 24 },
   sheetRoom: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
   dialogRoom: { justifyContent: 'center', alignItems: 'center' },
-  dialog: { width: 500, borderRadius: 28, paddingTop: 30, paddingHorizontal: 30, overflow: 'hidden' },
+  dialog: { width: 480, backgroundColor: C.dialog, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderRadius: 24, paddingTop: 30, paddingHorizontal: 32, overflow: 'hidden' },
+  cancel: { height: 50, paddingHorizontal: 18, marginLeft: 'auto', alignItems: 'center', justifyContent: 'center' },
+  cancelT: { fontFamily: F.semi, fontSize: 16, color: C.mut },
+  mainBox: { flexDirection: 'row', width: 170 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -12 },
+  chip: { minHeight: 38, paddingHorizontal: 12, borderRadius: 12, marginVertical: 3 },
   sheet: { flexShrink: 1, minHeight: 0, backgroundColor: C.sheet, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 26, paddingHorizontal: 24 },
   page: { flex: 1, backgroundColor: C.bg, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   pageIn: { flexGrow: 1, width: '100%', maxWidth: 520, alignSelf: 'center', paddingTop: 12 },
@@ -262,6 +275,7 @@ export const st = StyleSheet.create({
   sheetTitle: { fontFamily: F.display, fontSize: 24, color: C.ink, letterSpacing: -0.3 },
   // confirm
   confirm: { width: '100%', maxWidth: 340, backgroundColor: C.sheet, borderRadius: 24, padding: 20, gap: 8 },
+  confirmWide: { maxWidth: 400, backgroundColor: C.dialog, paddingVertical: 28, paddingHorizontal: 30 },
   confirmBody: { fontFamily: F.body, fontSize: 14.5, lineHeight: 21, color: C.soft, marginBottom: 8 },
   cfRow: { flexDirection: 'row', gap: 10 },
   cfBtn: { flex: 1, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
