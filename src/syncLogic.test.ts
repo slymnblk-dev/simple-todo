@@ -1,17 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { blankDay, freshState, PHOTO_MAX, readState, shiftK, syncDayBacklog, type State } from './logic.ts';
-import { BACKLOG, findTask, leaveSlot, NONE, place, remove, settle, tickBlock, tickSlot, unlinkPast } from './moves.ts';
-import { choices, pruneBlocks } from './blockLogic.ts';
-import { pruneProjects } from './projectLogic.ts';
+import { BACKLOG, findTask, leaveSlot, newDay, NONE, place, remove, settle, tickBlock, tickSlot } from './moves.ts';
+import { choices } from './blockLogic.ts';
 import { addOutreach, forget, tickTask, weekCounts } from './goalLogic.ts';
-import { pruneBacklog } from './logic.ts';
-import { build, combine, lateBlocks, lateGoals, latePhoto, merge, outbox, resend, sent, track, unsent, type Recs } from './syncLogic.ts';
+import { build, combine, lateBlocks, lateDone, lateGoals, latePhoto, merge, outbox, resend, sent, track, unsent, type Recs } from './syncLogic.ts';
 
 const T = '2026-12-25';
 const clone = <X,>(v: X): X => JSON.parse(JSON.stringify(v));
 // what must be equal on every device
-const shared = (s: State) => { const { morning, time, evening, blockAlert, ...tabs } = s.settings; return { days: Object.fromEntries(Object.entries(s.days).filter(([, d]) => d.bonus || d.items.some((x) => x.t || x.d)).sort()), name: s.name, photo: s.photo || '', tabs, habits: s.habits.items.map((h) => ({ ...h, log: Object.fromEntries(Object.entries(h.log).filter(([, n]) => n > 0).sort()) })), backlog: s.backlog, projects: s.projects.items, blocks: s.blocks }; };
+const shared = (s: State) => { const { morning, time, evening, blockAlert, ...tabs } = s.settings; return { days: Object.fromEntries(Object.entries(s.days).filter(([, d]) => d.bonus || d.done || d.items.some((x) => x.t || x.d)).sort()), name: s.name, photo: s.photo || '', tabs, habits: s.habits.items.map((h) => ({ ...h, log: Object.fromEntries(Object.entries(h.log).filter(([, n]) => n > 0).sort()) })), backlog: s.backlog, projects: s.projects.items, blocks: s.blocks }; };
 const same = (a: State, b: State, m?: string) => assert.deepEqual(clone(shared(a)), clone(shared(b)), m);
 
 class Server { docs: Record<string, Record<string, string>> = {}; }
@@ -23,9 +21,10 @@ class Dev {
   pull() { let c = false; for (const d in this.server.docs) c = merge(this.recs, d, this.server.docs[d]) || c; if (c) { this.s = build(this.recs, this.s, this.today); track(this.s, this.recs, this.today, this.now); } }
   push() { const l = outbox(this.recs); for (const { doc, f } of l) Object.assign((this.server.docs[doc] ||= {}), f); sent(this.recs, l); }
   sync() { this.pull(); this.push(); }
-  roll(k: string) { this.today = k; pruneBacklog(this.s, k); pruneProjects(this.s.projects, k); unlinkPast(this.s, k); pruneBlocks(this.s, k); track(this.s, this.recs, k, this.now); }
+  roll(k: string) { this.today = k; newDay(this.s, k); track(this.s, this.recs, k, this.now); }
 }
-const full = (): State => readState({
+const full = (): State => { const s = raw(); settle(s, T); return s; }; // as the app has it after opening
+const raw = (): State => readState({
   days: { '2026-12-20': { items: [{ t: 'a', d: true }, { t: 'b', d: true }, { t: 'c', d: true }], bonus: [{ t: 'z', d: true }] }, [T]: { items: [{ t: 'Call', d: false, from: 'b' }, { t: 'Walk', d: true }, { t: '', d: false }] } },
   name: 'Me', settings: { projects: true, backlog: true, morning: true }, ui: { swiped: true },
   habits: { items: [{ id: 'h', name: 'Read', freq: { type: 'days', n: 3, days: [0, 2] }, target: 2, createdAt: '2026-12-01', log: { '2026-12-02': 2, '2026-12-03': 1 } }] },
@@ -190,4 +189,39 @@ test('Random use on three devices, offline and online, wrong clocks and new days
     same(devs[0].s, devs[1].s, `seed ${seed}`); same(devs[0].s, devs[2].s, `seed ${seed}`);
     devs.forEach((d) => assert.equal(unsent(d.recs), false, `seed ${seed}: quiet at the end`));
   }
+});
+
+/* ───────── Finished project tasks stay in the history ───────── */
+const N = '2026-12-26', old = (v: Server) => { for (const d in v.docs) for (const f in v.docs[d]) if (f.startsWith('f:')) delete v.docs[d][f]; };
+const doneOf = (s: State, k: string) => Object.entries(s.days[k]?.done || {}).map(([id, x]) => `${id} ${x[0]} ${x[1]}`).sort();
+const tick = (id: string, on = true) => (s: State) => tickTask(s, findTask(s, id)!.x, on ? T : undefined);
+test('Two devices offline finish different tasks: the day keeps both, also when they meet the next day', () => {
+  const v = new Server(), a = new Dev(v), b = new Dev(v);
+  a.do(1, (s) => { s.projects.items = [{ id: 'p', name: 'Site', tasks: ['t', 'u', 'w'].map((id) => ({ id, t: id.toUpperCase(), list: 'today', min: 25 })) }]; }); a.sync(); b.sync();
+  a.do(10, tick('t')); b.do(11, tick('u')); b.do(12, tick('w'));
+  a.sync(); b.do(13, tick('w', false)); // unticked again the same day
+  a.roll(N); b.roll(N); b.sync(); a.sync(); b.sync(); same(a.s, b.s);
+  assert.deepEqual(doneOf(a.s, T), ['t T Site', 'u U Site']); assert.deepEqual(a.s.projects.items[0].tasks.map((x) => x.id), ['w']);
+  assert.equal(unsent(a.recs) || unsent(b.recs), false);
+});
+test('Unticked on the other device the same day: gone on both', () => {
+  const v = new Server(), a = new Dev(v), b = new Dev(v);
+  a.do(1, (s) => Object.assign(s, full())); a.sync(); b.sync(); assert.deepEqual(doneOf(b.s, T), ['u Logo Site']);
+  b.do(5, tick('u', false)); b.sync(); a.sync(); assert.deepEqual(doneOf(a.s, T), []); same(a.s, b.s);
+  a.roll(N); a.sync(); assert.deepEqual(doneOf(a.s, T), []);
+});
+test('Old finished tasks come back once, also those of a device that stays on an older version', () => {
+  const v = new Server(), a = new Dev(v), b = new Dev(v);
+  a.do(1, (s) => Object.assign(s, full())); a.do(2, tick('t')); a.sync(); old(v); // what 2.13 leaves online
+  b.today = N; for (const d in v.docs) merge(b.recs, d, v.docs[d]);
+  b.s = build(b.recs, freshState(), N); for (const k in b.s.days) delete b.s.days[k].done; // the save as 2.13 made it
+  assert.equal(lateDone(b.s, b.recs, N), true); assert.deepEqual(doneOf(b.s, T), ['t Intro Site', 'u Logo Site']); assert.equal(lateDone(b.s, b.recs, N), false);
+  track(b.s, b.recs, N, 50); b.push(); const c = new Dev(v); c.today = N; c.sync(); assert.deepEqual(doneOf(c.s, T), doneOf(b.s, T)); assert.equal(unsent(c.recs), false);
+  b.do(60, (s) => { s.projects.items = []; }); b.sync(); c.sync(); assert.equal(doneOf(c.s, T).length, 2, 'the project is deleted later: its history stays'); same(b.s, c.s);
+});
+test('First sign-in: the history of both is put together, the same task once', () => {
+  const v = new Server(), a = new Dev(v); a.do(1, (s) => Object.assign(s, full())); a.sync(); a.roll(N); a.sync();
+  const mine = raw(); mine.projects.items = [{ id: 'P2', name: 'site', tasks: [{ id: 'x1', t: 'logo', list: 'today', min: 25, doneOn: T }, { id: 'x2', t: 'Font', list: 'today', min: 25, doneOn: T }] }]; newDay(mine, N);
+  const recs: Recs = {}; for (const d in v.docs) merge(recs, d, v.docs[d]);
+  const { s } = combine(mine, recs, N, true, () => 'z'); assert.deepEqual(doneOf(s, T).map((x) => x.slice(0, 2)), ['u ', 'x2']);
 });

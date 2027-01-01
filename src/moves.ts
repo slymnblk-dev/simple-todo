@@ -1,8 +1,8 @@
 /* One home per task (the Backlog or a project); Today's three only borrow it. Pure logic.
    A borrowed priority keeps the task's id in `from`: ticking either one ticks both. */
-import { backlogWaiting, BMAX, blankDay, syncDayBacklog, type BacklogItem, type Item, type State } from './logic.ts';
-import type { PList, Project, PTask } from './projectLogic.ts';
-import { BLOCK, type Block } from './blockLogic.ts';
+import { backlogWaiting, BMAX, blankDay, pruneBacklog, syncDayBacklog, type BacklogItem, type Item, type State } from './logic.ts';
+import { pruneProjects, type PList, type Project, type PTask } from './projectLogic.ts';
+import { BLOCK, pruneBlocks, type Block } from './blockLogic.ts';
 import { carry, retext, tickTask } from './goalLogic.ts';
 
 export const NONE = '-', BACKLOG = 'backlog'; // a home: one of these two, or a project's id
@@ -28,6 +28,25 @@ export function settle(s: State, today: string) {
     else l[i] = x.d ? { t: x.t, d: true } : { t: '', d: false };
   });
   settleBlocks(s, today);
+  keepDone(s, today);
+}
+// A day keeps its finished project tasks (not the ones it borrowed: those are in its three), because the tasks themselves leave the next day.
+// Today follows every change; a past day is history and only gains. A project that is gone leaves what it had.
+function keepDone(s: State, today: string) {
+  for (const k in s.days) {
+    const d = s.days[k]; if (k < today || !d.done) continue;
+    for (const id in d.done) if (findTask(s, id) || s.projects.items.some((p) => p.id === d.done![id][2])) delete d.done[id];
+    if (!Object.keys(d.done).length) delete d.done;
+  }
+  for (const p of s.projects.items) for (const x of p.tasks) {
+    const k = x.doneOn; if (!k || !x.t.trim() || (k < today && s.days[k]?.done?.[x.id]) || s.days[k]?.items.some((i) => i.from === x.id)) continue;
+    ((s.days[k] ||= blankDay()).done ||= {})[x.id] = [x.t, p.name, p.id];
+  }
+}
+// A new day (or a save from an earlier one): what was finished goes into the history, the rest moves along
+export function newDay(s: State, today: string) {
+  keepDone(s, today);
+  pruneBacklog(s, today); pruneProjects(s.projects, today); unlinkPast(s, today); pruneBlocks(s, today); settle(s, today);
 }
 // Time blocks follow their task the same way
 const slotNo = (from?: string) => (from?.[0] === '#' ? +from.slice(1) : -1);

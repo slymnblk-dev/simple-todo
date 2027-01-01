@@ -3,10 +3,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
-import { pruneProjects } from './projectLogic';
-import { settle, unlinkPast } from './moves';
-import { pruneBlocks } from './blockLogic';
-import { freshState, keyOf, pruneBacklog, readState, type State } from './logic';
+import { newDay, settle } from './moves';
+import { freshState, keyOf, readState, type State } from './logic';
 
 const KEY = 'grow.v1';
 let state: State = freshState();
@@ -19,7 +17,7 @@ function open(raw: string | null) {
   let s: State | null = null;
   try { s = readState(JSON.parse(raw || 'null'), todayKey); } catch (e) {}
   if (!s) return false;
-  pruneBacklog(s, todayKey); pruneProjects(s.projects, todayKey); unlinkPast(s, todayKey); pruneBlocks(s, todayKey); settle(s, todayKey); state = s;
+  newDay(s, todayKey); state = s;
   return true;
 }
 // False when there was nothing (readable) to load. 'failed' when the phone didn't answer: then nothing may be written, the save is still there
@@ -65,7 +63,7 @@ export const getToday = () => todayKey;
 export function checkDay() {
   const k = keyOf(new Date());
   if (k === todayKey) return false;
-  todayKey = k; pruneBacklog(state, k); pruneProjects(state.projects, k); unlinkPast(state, k); pruneBlocks(state, k); save(); emit(); return true;
+  todayKey = k; newDay(state, k); save(); emit(); return true;
 }
 
 export const subscribe = (l: () => void) => { listeners.add(l); return () => listeners.delete(l); };

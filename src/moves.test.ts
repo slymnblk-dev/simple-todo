@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { backlogToday, bonusDone, doneCount, freshState, readState, type State } from './logic.ts';
-import { BACKLOG, findTask, freeSlot, keepLinks, NONE, place, remove, settle, slotOf, tickSlot, unlinkPast, type Draft } from './moves.ts';
+import { BACKLOG, findTask, freeSlot, keepLinks, newDay, NONE, place, remove, settle, slotOf, tickSlot, unlinkPast, type Draft } from './moves.ts';
 
 const T = '2026-12-25';
 const D = (o: Partial<Draft>): Draft => ({ t: 'Call', home: BACKLOG, list: 'today', min: 25, on: false, ...o });
@@ -104,4 +104,22 @@ test('links survive a restart; past days keep only the words', () => {
 test('Undo after another device already brought the task back: it’s there once', () => {
   const s = readState({ days: {}, backlog: [{ id: 'a', t: 'A' }] }, '2026-12-25')!, undo = remove(s, '2026-12-25', 'a', -1);
   s.backlog.push({ id: 'a', t: 'A' }); undo(s); assert.equal(s.backlog.length, 1);
+});
+
+test('A day keeps its finished project tasks: unticked or deleted today they go, later they stay', () => {
+  const s = seed(), done = (k = T) => Object.values(s.days[k]?.done || {}).map((x) => `${x[0]} · ${x[1]}`), go = (f: () => void) => { f(); settle(s, T); };
+  const x = s.projects.items[0].tasks[0];
+  go(() => { x.doneOn = T; }); assert.deepEqual(done(), ['Intro · Langobear']);
+  go(() => { x.t = 'Opening'; s.projects.items[0].name = 'Bear'; }); assert.deepEqual(done(), ['Opening · Bear']);
+  go(() => { x.doneOn = undefined; }); assert.equal(s.days[T].done, undefined);
+  go(() => { x.doneOn = T; }); const undo = remove(s, T, 't', -1); assert.deepEqual(done(), []);
+  go(() => undo(s)); assert.equal(done().length, 1);
+  go(() => { s.days[T].items[1] = { t: 'Opening', d: true, from: 't' }; }); assert.deepEqual(done(), [], 'one of the three already');
+  go(() => { s.days[T].items[1] = { t: '', d: false }; }); assert.equal(done().length, 1);
+  go(() => { s.projects.items.shift(); }); assert.equal(done().length, 1, 'a finished project leaves its history');
+  newDay(s, '2026-12-26'); assert.equal(done().length, 1); assert.deepEqual(readState(JSON.parse(JSON.stringify(s)), '2026-12-26')!.days[T].done, s.days[T].done);
+});
+test('Closed overnight: what an older version left ticked still gets into its day', () => {
+  const s = seed(); s.projects.items[0].tasks[0].doneOn = T; newDay(s, '2026-12-28');
+  assert.deepEqual(s.days[T].done, { t: ['Intro', 'Langobear', 'p'] }); assert.equal(s.projects.items[0].tasks.length, 0); assert.equal(s.days['2026-12-28'], undefined);
 });

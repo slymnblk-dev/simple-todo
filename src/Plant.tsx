@@ -41,6 +41,8 @@ function Fruit({ f, state }: { f: (typeof FRUITS)[number]; state: FruitState }) 
   );
 }
 
+// The drawing, as wide as w: where the stem's tip and the pot's foot are
+export const PLANT = { w: 166, top: 7.5, bottom: 264 };
 export function Plant({ leaves, fruits, width = 140 }: { leaves: number; fruits: FruitState[]; width?: number }) {
   return (
     <Svg width={width} height={(width * 268) / 166} viewBox="44 56 166 268" accessibilityLabel={`Plant with ${leaves} of 3 leaves`}>

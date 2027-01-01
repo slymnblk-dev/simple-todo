@@ -16,6 +16,8 @@
       /* fields grow with their text and show a calm focus line instead of the browser's */
       input, textarea { outline: none !important; }
       textarea { field-sizing: content; }
+      /* they grow with their text: Windows would still draw a small scroll bar */
+      @supports (field-sizing: content) { textarea { overflow: hidden !important; } }
       [role]:focus-visible { outline: 2px solid #62B67F; outline-offset: 2px; }
     </style>
   </head>

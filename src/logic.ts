@@ -5,7 +5,8 @@ import { freshProjects, readProjects, type Projects } from './projectLogic.ts';
 import { readBlocks, type Block } from './blockLogic.ts';
 
 export type Item = { t: string; d: boolean; from?: string }; // from: the backlog or project task it was borrowed from
-export type Day = { items: Item[]; bonus?: Item[] };
+export type Day = { items: Item[]; bonus?: Item[]; done?: Record<string, Done> }; // done: a project's finished tasks, by task id
+export type Done = [text: string, project: string, id: string]; // the project's name back then, and its id
 export type Freq = { type: 'daily' | 'weekly' | 'days'; n: number; days: number[] };
 export type Habit = { id: string; name: string; freq: Freq; target: number; createdAt: string; log: Record<string, number> };
 export type Settings = { morning: boolean; time: string; evening: boolean; backlog: boolean; habits: boolean; garden: boolean; projects: boolean; week: boolean; goals: boolean; blocks: boolean; blockAlert: boolean; hideMenu: boolean; menuHow: 'line' | 'scroll' }; // the menu: each device has its own choice
@@ -38,7 +39,8 @@ export function readState(v: any, todayKey: string): State | null {
   for (const k of Object.keys(v.days)) {
     const x = v.days[k]; if (!KEY.test(k) || !Array.isArray(x?.items)) continue;
     const bonus = arr(x.bonus).map((b) => ({ t: item(b).t, d: !!b?.d })).filter((b) => b.t);
-    days[k] = { items: [0, 1, 2].map((i) => item(x.items[i])), ...(bonus.length ? { bonus } : {}) };
+    const done = Object.entries(obj(x.done)).filter(([, v]) => Array.isArray(v) && typeof v[0] === 'string' && v[0]).map(([id, v]): [string, Done] => [id, [v[0], String(v[1] ?? ''), String(v[2] ?? '')]]);
+    days[k] = { items: [0, 1, 2].map((i) => item(x.items[i])), ...(bonus.length ? { bonus } : {}), ...(done.length ? { done: Object.fromEntries(done) } : {}) };
   }
   const settings = { ...DEFAULT_SETTINGS }, was = obj(v.settings);
   for (const k of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) if (typeof was[k] === typeof DEFAULT_SETTINGS[k]) (settings as any)[k] = was[k];

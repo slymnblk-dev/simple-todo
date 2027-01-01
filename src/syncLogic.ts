@@ -1,11 +1,11 @@
 /* Sync · pure logic (no React, no storage, no internet).
    The saved data is cut into small records (one per day, task, project, habit, time block, and one for you), and every
    field of a record remembers when it changed. Two devices are combined field by field: the newest change wins. */
-import { blankDay, DEFAULT_SETTINGS, doneCount, freshState, isPhoto, pruneBacklog, readState, syncDayBacklog, type Day, type Habit, type Item, type State } from './logic.ts';
-import { pruneProjects, tidyText, type PTask } from './projectLogic.ts';
+import { blankDay, DEFAULT_SETTINGS, doneCount, freshState, isPhoto, readState, syncDayBacklog, type Day, type Done, type Habit, type Item, type State } from './logic.ts';
+import { tidyText, type PTask } from './projectLogic.ts';
 import { readGoal, readLog } from './goalLogic.ts';
-import { BACKLOG, findTask, settle, unlinkPast } from './moves.ts';
-import { BLOCK, keepFrom, pruneBlocks, readBlocks, type Block } from './blockLogic.ts';
+import { BACKLOG, findTask, newDay, settle } from './moves.ts';
+import { BLOCK, keepFrom, readBlocks, type Block } from './blockLogic.ts';
 
 export type Field = [t: number, json: string, unsent?: 1]; // when it changed, its value, still to be sent
 export type Rec = Record<string, Field>;
@@ -19,11 +19,12 @@ const gone = (r?: Rec) => val(r, 'x') === 1;
 const idOf = (doc: string) => { try { return decodeURIComponent(doc.slice(2)); } catch (e) { return doc.slice(2); } };
 const docOf = (kind: 'd' | 't' | 'p' | 'h' | 'b', id: string) => `${kind}_${encodeURIComponent(id)}`;
 const LOG = 'g:'; // a project's outreach: one field for each addition
-const logOf = (r: Rec) => { const out: Record<string, any> = {}; for (const k in r) if (k.startsWith(LOG)) { const e = val(r, k); if (e) out[k.slice(LOG.length)] = e; } return out; };
-const isBlank = (d: Day) => !d.bonus?.length && d.items.every((x) => !x.t && !x.d);
+const DONE = 'f:'; // a day's finished project tasks: one field each, so two devices add up
+const each = (r: Rec | undefined, pre: string) => { const out: Record<string, any> = {}; for (const k in r) if (k.startsWith(pre)) { const e = val(r, k); if (e) out[k.slice(pre.length)] = e; } return out; };
+const isBlank = (d: Day) => !d.bonus?.length && !Object.keys(d.done || {}).length && d.items.every((x) => !x.t && !x.d);
 
 /* ───────── The saved data as records ───────── */
-export function flatten(s: State, recs: Recs, now: number): Flat {
+export function flatten(s: State, recs: Recs, today: string, now: number): Flat {
   const out: Flat = {};
   // keeps the order of a list; only what really moved gets a new place
   const order = (kind: 't' | 'p' | 'h' | 'b', ids: string[]) => {
@@ -39,6 +40,8 @@ export function flatten(s: State, recs: Recs, now: number): Flat {
     if (isBlank(day) && !recs[doc]) continue;
     const f: Record<string, any> = (out[doc] = { b: day.bonus?.length ? day.bonus.map((x) => ({ t: x.t, d: x.d })) : null });
     day.items.forEach((x, i) => { f[i] = { t: x.t, d: x.d, ...(x.from ? { from: x.from } : {}) }; });
+    for (const id in day.done) f[DONE + id] = day.done[id];
+    if (k >= today) for (const g in recs[doc]) if (g.startsWith(DONE) && !(g in f)) f[g] = null; // unticked. A past day never loses any
   }
   const tasks = (home: string, l: { id: string; t: string; doneOn?: string; list?: string; min?: number }[]) => {
     const o = order('t', l.map((x) => x.id));
@@ -66,7 +69,7 @@ export function flatten(s: State, recs: Recs, now: number): Flat {
 
 // Finds what changed on this device since the records were last up to date. Returns how many fields.
 export function track(s: State, recs: Recs, today: string, now: number): number {
-  const flat = flatten(s, recs, now);
+  const flat = flatten(s, recs, today, now);
   let n = 0;
   const put = (doc: string, f: string, v: any) => {
     const was = recs[doc]?.[f], json = JSON.stringify(v ?? null);
@@ -106,10 +109,10 @@ export function build(recs: Recs, mine: State, today: string): State {
   const v = { days: {} as any, name: '', photo: undefined as unknown, settings: {} as any, habits: { items: [] as any[] }, backlog: [] as any[], projects: { items: [] as any[] }, blocks: [] as any[], ui: {} as any };
   const of = (kind: string) => Object.keys(recs).filter((k) => k.startsWith(kind + '_') && !gone(recs[k])).map((k) => ({ id: idOf(k), r: recs[k], ord: +val(recs[k], 'ord') || 0 })).sort((a, b) => a.ord - b.ord || (a.id < b.id ? -1 : 1));
   for (const { id, r } of of('d')) {
-    const day: Day = { items: [0, 1, 2].map((i): Item => val(r, String(i)) || { t: '', d: false }), bonus: val(r, 'b') || undefined };
+    const day: Day = { items: [0, 1, 2].map((i): Item => val(r, String(i)) || { t: '', d: false }), bonus: val(r, 'b') || undefined, done: each(r, DONE) };
     if (!isBlank(day)) v.days[id] = day;
   }
-  for (const { id, r } of of('p')) v.projects.items.push({ id, name: val(r, 'name'), tasks: [], goal: val(r, 'goal') ?? undefined, log: logOf(r) });
+  for (const { id, r } of of('p')) v.projects.items.push({ id, name: val(r, 'name'), tasks: [], goal: val(r, 'goal') ?? undefined, log: each(r, LOG) });
   for (const { id, r } of of('t')) {
     const home = val(r, 'home'), x = { id, t: val(r, 't'), list: val(r, 'list') ?? undefined, min: val(r, 'min') ?? undefined, doneOn: val(r, 'doneOn') ?? undefined };
     if (home === BACKLOG) v.backlog.push(x); else v.projects.items.find((p) => p.id === home)?.tasks.push(x);
@@ -127,7 +130,7 @@ export function build(recs: Recs, mine: State, today: string): State {
   v.ui = { recapSeen: val(me, 'recapSeen') ?? undefined, swiped: val(me, 'swiped'), held: val(me, 'held') };
   const s = readState(v, today)!;
   s.projects.cur = mine.projects.cur; s.projects.focus = mine.projects.focus;
-  pruneBacklog(s, today); pruneProjects(s.projects, today); unlinkPast(s, today); pruneBlocks(s, today); settle(s, today);
+  newDay(s, today);
   if (s.days[today]) { syncDayBacklog(s, today); if (isBlank(s.days[today])) delete s.days[today]; }
   return s;
 }
@@ -164,7 +167,10 @@ export function combine(mine: State, recs: Recs, today: string, phone: boolean, 
   const words = (d?: Day) => (d ? d.items.filter((x) => x.t.trim()).length : 0);
   for (const k in mine.days) if (k !== today) {
     const a = mine.days[k], b = s.days[k];
+    const done: Record<string, Done> = { ...b?.done }; // what both finished that day, the same one once
+    for (const id in a.done) if (!Object.values(done).some((x) => same(x[0], a.done![id][0]) && same(x[1], a.done![id][1]))) done[id] = a.done[id];
     if (!b || doneCount(a) > doneCount(b) || (doneCount(a) === doneCount(b) && words(a) > words(b))) s.days[k] = { ...a, items: a.items.map((x) => ({ ...x })) };
+    if (Object.keys(done).length) s.days[k].done = done;
   }
   // today
   const link = (x: Item): Item => { const id = x.from && (now[x.from] || x.from); return { t: x.t, d: x.d, ...(id && findTask(s, id) ? { from: id } : {}) }; };
@@ -206,7 +212,7 @@ export function lateGoals(s: State, recs: Recs): boolean {
   let any = false;
   for (const p of s.projects.items) {
     const r = recs[docOf('p', p.id)]; if (!r || p.goal || p.log) continue;
-    const goal = readGoal(val(r, 'goal')), log = readLog(logOf(r));
+    const goal = readGoal(val(r, 'goal')), log = readLog(each(r, LOG));
     if (goal) p.goal = goal; if (log) p.log = log; any ||= !!(goal || log);
   }
   return any;
@@ -218,6 +224,17 @@ export function lateBlocks(s: State, recs: Recs, today: string): boolean {
     .filter((b) => b.day >= keepFrom(today) && b.day < today && !s.blocks.some((x) => x.id === b.id));
   s.blocks.unshift(...readBlocks(late));
   return late.length > 0;
+}
+
+// The same for finished project tasks, which versions before 2.14 didn't keep: brings back every one the records still know
+export function lateDone(s: State, recs: Recs, today: string): boolean {
+  let any = false;
+  const all = build(recs, s, today).days;
+  for (const k in all) if (k < today) for (const id in all[k].done) {
+    if (s.days[k]?.done?.[id]) continue;
+    ((s.days[k] ||= blankDay()).done ||= {})[id] = all[k].done![id]; any = true;
+  }
+  return any;
 }
 
 /* ───────── What to send ───────── */
