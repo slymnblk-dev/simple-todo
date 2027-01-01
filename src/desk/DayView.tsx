@@ -1,78 +1,78 @@
-// Desktop: Time blocks, one day. Timeline: the hours, and next to them what's on now. Cards: one big card for each block.
+// Desktop: Time blocks, one day. Day: what's on now in big letters, and next to it the whole day as a list. Cards: one big card for each block.
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { blocksOf, clean, doneLine, fmtMin, fmtTime, type Block } from '../blockLogic';
-import { fmtShort, fmtWeekday } from '../logic';
+import { fmtWeekday } from '../logic';
 import { useGrow } from '../store';
 import { setNav } from '../nav';
 import { toggleBlock } from '../blocks';
 import { focusBlock } from '../projects';
-import { MarkDone, nextLine, nowText, tick, useNowBlock } from '../screens/Blocks';
-import { FillName } from '../screens/Projects';
-import { focusSize } from '../screens/ProjectOverlays';
+import { MarkDone, nowText, tick, useNowBlock } from '../screens/Blocks';
 import { Check, Ico } from '../ui';
 import { C, F, ICON } from '../theme';
-import { EDGE, PAD, SIDEBAR, useHover } from '../wide';
-import { Card, HoverBtn } from './kit';
-import { Hours, type Now } from './Week';
+import { useHover } from '../wide';
+import { Empty, Hero, HoverBtn, Split, useRoom } from './kit';
+import type { Now } from './Week';
 
 type Props = { height: number; day: string; on: Now };
-const TOP = 173, GAP = 44, TEXT = 76; // what's above and below the page, between the two halves, and the biggest letters
+const TOP = 173; // what's above and below the cards
 const edit = (b: Block) => setNav({ block: { id: b.id } });
 const times = (b: Block) => `${fmtTime(b.at)} – ${fmtTime(Math.min(1440, b.at + b.min))}`;
 const useDay = (day: string) => { const { s, today } = useGrow(); return { s, today, past: day < today, l: clean(s, blocksOf(s, day)).sort((a, b) => a.at - b.at) }; };
 
-/* ───────── Timeline ───────── */
-export function Timeline({ height, day, on }: Props) {
-  const { s, today, l } = useDay(day), { width } = useWindowDimensions(), high = Math.max(528, height - TOP);
-  const room = ((Math.min(1800, width - (s.settings.hideMenu ? EDGE : SIDEBAR) - EDGE) - 2 * PAD - GAP) * 0.45) - 80;
-  return (
-    <View style={d.split}>
-      <View style={{ flex: 55, minWidth: 0 }}><Hours high={high} days={[day]} blocks={l} on={on} /></View>
-      <Card style={[d.panel, { minHeight: high }]}>{day === today ? <NowPanel l={l} now={on.now} room={room} /> : <DayPanel l={l} day={day} room={room} />}</Card>
-    </View>
-  );
+/* ───────── Day ───────── */
+export function Day({ day, now }: { day: string; now: number }) {
+  const { today, past, l } = useDay(day);
+  if (!l.length) return past ? <Empty over={fmtWeekday(day)} text={'Nothing\nplanned'} /> : <First day={day} today={today} />;
+  return day === today ? <Today l={l} now={now} /> : <Other l={l} day={day} past={past} />;
 }
-function NowPanel({ l, now, room }: { l: Block[]; now: number; room: number }) {
-  const { v, b, left, done, finish, share } = useNowBlock(l, now), text = nowText(v);
-  const head = b ? `${fmtMin(left)} left · until ${fmtTime(v.until!)}` : v.next ? `Now · until ${fmtTime(v.next.at)}` : v.kind === 'free' ? 'Now' : 'Today';
-  const name = <FillName text={text} share={share} quick={done} size={focusSize(text, TEXT, room, 250)} />;
-  // the timeline shows them all: here only what comes next, and what still waits for a tick
-  const rest = v.kind === 'done' ? [] : [...v.missed.map((x) => <Row key={x.id} b={x} tickable note={`Planned for ${fmtTime(x.at)}`} />), ...v.later.slice(0, 3).map((x, i) => <Row key={x.id} b={x} strong={!i} />)];
+const First = ({ day, today }: { day: string; today: string }) => <Empty over={day === today ? 'Today' : fmtWeekday(day)} text={'What’s\nfirst?'} btn="Add a block" onPress={() => setNav({ block: { id: null, ...(day === today ? {} : { day }) } })} />;
+function Today({ l, now }: { l: Block[]; now: number }) {
+  const { v, b, left, done, finish, share } = useNowBlock(l, now), on = b && !done ? b : undefined;
+  const over = b ? `${fmtMin(left)} left · until ${fmtTime(v.until!)}` : v.next ? `Now · until ${fmtTime(v.next.at)}` : v.kind === 'free' ? 'Now' : 'Today';
   return (
-    <>
-      <Text style={d.head}>{head}</Text>
-      {b ? <Pressable style={d.hero} onPress={() => { if (!done) edit(b); }} accessibilityRole="button" accessibilityLabel={`Edit: ${b.t}`}>{name}</Pressable> : <View style={d.hero}>{name}</View>}
-      <View style={d.under}>
-        {b ? <><MarkDone t={b.t} done={done} onPress={finish} />{done ? null : <Pressable style={d.focus} onPress={() => focusBlock(b.id, left)} accessibilityRole="button" accessibilityLabel={`Focus on ${b.t}`}><Text style={d.focusT}>Focus</Text></Pressable>}</>
-          : v.kind === 'empty' ? <AddFirst /> : <Text style={d.line}>{v.kind === 'done' ? doneLine(l) : nextLine(v, now)}</Text>}
-      </View>
-      {rest.length ? <View style={d.rest}>{rest}</View> : null}
-    </>
+    <Split right={<List l={l} now={now} on={on?.id} left={left} finish={finish} />}>
+      <Hero over={over} text={nowText(v)} share={share} quick={done} open={b ? () => { if (!done) edit(b); } : undefined} label={b ? `Edit: ${b.t}` : undefined}>
+        {b ? <><MarkDone filled t={b.t} done={done} onPress={finish} />{done ? null : <Pressable style={d.focus} onPress={() => focusBlock(b.id, left)} accessibilityRole="button" accessibilityLabel={`Focus on ${b.t}`}><Text style={d.focusT}>Focus</Text></Pressable>}</>
+          : <Text style={d.line}>{v.kind === 'done' ? doneLine(l) : v.next ? <>{`${fmtMin(Math.max(1, Math.ceil(v.next.at - now)))} until `}<Text style={{ fontFamily: F.semi }}>{v.next.t}</Text></> : `${v.missed.length} left for today`}</Text>}
+      </Hero>
+    </Split>
   );
 }
 // Another day: what's planned, or what came of it
-function DayPanel({ l, day, room }: { l: Block[]; day: string; room: number }) {
-  const { past } = useDay(day), n = l.filter((b) => b.d).length;
-  const text = l.length ? (past ? `${n} of ${l.length}\ndone` : fmtWeekday(day)) : past ? 'Nothing\nplanned' : 'What’s\nfirst?';
+function Other({ l, day, past }: { l: Block[]; day: string; past: boolean }) {
+  const n = l.filter((b) => b.d).length;
   return (
-    <>
-      <Text style={d.head}>{past || !l.length ? `${fmtWeekday(day)}, ${fmtShort(day)}` : `${l.length} ${l.length === 1 ? 'block' : 'blocks'} planned`}</Text>
-      <View style={d.hero}><FillName text={text} share={!l.length ? 0 : past && n === l.length ? 1 : null} size={focusSize(text, TEXT, room, 250)} /></View>
-      {l.length || past ? null : <View style={d.under}><AddFirst day={day} /></View>}
-      {l.length ? <View style={d.rest}>{l.map((b) => <Row key={b.id} b={b} tickable={past} note={past ? fmtTime(b.at) : undefined} />)}</View> : null}
-    </>
+    <Split right={<List l={l} now={past ? 1441 : -1} />}>
+      <Hero over={past ? fmtWeekday(day) : `${l.length} ${l.length === 1 ? 'block' : 'blocks'} planned`} text={past ? `${n} of ${l.length}\ndone` : fmtWeekday(day)} share={past && n === l.length ? 1 : null} />
+    </Split>
   );
 }
-const AddFirst = ({ day }: { day?: string }) => <Pressable style={d.add} onPress={() => setNav({ block: { id: null, ...(day ? { day } : {}) } })} accessibilityRole="button"><Text style={d.addT}>Add a block</Text></Pressable>;
-function Row({ b, tickable, note, strong }: { b: Block; tickable?: boolean; note?: string; strong?: boolean }) {
+// The whole day, in order. Everything can be ticked, and opens with a click
+function List({ l, now, on, left = 0, finish }: { l: Block[]; now: number; on?: string; left?: number; finish?: () => void }) {
+  const { high } = useRoom(), low = l.length * 70 > high; // a full day: closer together
+  return <View style={{ gap: low ? 2 : 6 }}>{l.map((b) => <Line key={b.id} b={b} low={low} on={b.id === on} gone={b.at + b.min <= now} time={b.id === on ? `${fmtMin(left)} left` : times(b)} onTick={b.id === on ? finish! : () => (finish && !b.d ? tick(b) : toggleBlock(b.id))} />)}</View>;
+}
+function Line({ b, low, on, gone, time, onTick }: { b: Block; low: boolean; on: boolean; gone: boolean; time: string; onTick: () => void }) {
+  const [hover, hoverProps] = useHover(), quiet = b.d || gone, under = useRoom().side < 400 && b.t.length > 24; // narrow: a long name gets the whole width, its time goes below
+  return (
+    <View {...hoverProps} style={[d.li, low && { minHeight: 52 }, on ? { backgroundColor: C.cardOn } : hover && { backgroundColor: C.card }]}>
+      <Pressable style={d.liTick} onPress={onTick} accessibilityRole="checkbox" aria-checked={b.d} accessibilityLabel={(b.d ? 'Mark not done: ' : 'Mark done: ') + b.t}><View style={[d.small, on && d.smallNow, b.d && d.smallOn]}>{b.d ? <Check size={14} color={C.pastTick} w={2.2} /> : null}</View></Pressable>
+      <Pressable style={[d.liOpen, under && d.liUnder]} onPress={() => edit(b)} accessibilityRole="button" accessibilityLabel={`Edit: ${b.t}, ${fmtTime(b.at)}`}>
+        <Text style={[d.liT, under && { flex: 0, flexBasis: 'auto' }, quiet && { color: C.mut }, on && { fontFamily: F.semi }]}>{b.t}</Text>
+        <Text style={[d.liAt, on && { fontFamily: F.semi, color: C.soft }]} numberOfLines={1}>{time}</Text>
+      </Pressable>
+    </View>
+  );
+}
+// A finished one among the cards
+function Row({ b }: { b: Block }) {
   return (
     <View style={d.row}>
-      {tickable ? <Pressable style={d.col} onPress={() => toggleBlock(b.id)} accessibilityRole="checkbox" aria-checked={b.d} accessibilityLabel={(b.d ? 'Mark not done: ' : 'Mark done: ') + b.t}><View style={[d.small, b.d && d.smallOn]}>{b.d ? <Check size={14} color={C.pastTick} w={2.2} /> : null}</View></Pressable>
-        : <Text style={[d.col, d.at]} numberOfLines={1}>{fmtTime(b.at)}</Text>}
+      <Pressable style={d.col} onPress={() => toggleBlock(b.id)} accessibilityRole="checkbox" aria-checked={b.d} accessibilityLabel={`Mark not done: ${b.t}`}><View style={[d.small, d.smallOn]}><Check size={14} color={C.pastTick} w={2.2} /></View></Pressable>
       <Pressable style={d.name} onPress={() => edit(b)} accessibilityRole="button" accessibilityLabel={`Edit: ${b.t}`}>
-        <Text style={[d.nameT, strong && { fontFamily: F.semi, color: C.ink }]} numberOfLines={2}>{b.t}</Text>
-        {note ? <Text style={d.note}>{note}</Text> : null}
+        <Text style={d.nameT} numberOfLines={2}>{b.t}</Text>
+        <Text style={d.note}>{times(b)}</Text>
       </Pressable>
     </View>
   );
@@ -86,7 +86,7 @@ export function Cards({ height, day, on }: Props) {
   // what's on first, then what's next; what was missed comes last, as on the phone
   const list = fold || isT ? [...left.filter((b) => !late(b)), ...left.filter(late), ...(fold ? [] : did)] : l;
   const size = Math.max(96, Math.min(134, (height - TOP + 14 - (fold ? 86 : 0) - (free ? 44 : 0)) / Math.max(1, list.length) - 14));
-  if (!l.length) return <View style={{ marginTop: 44, alignItems: 'flex-start' }}><Text style={d.big} accessibilityRole="header">{past ? 'Nothing planned' : 'What’s first?'}</Text>{past ? null : <View style={{ marginTop: 28 }}><AddFirst day={isT ? undefined : day} /></View>}</View>;
+  if (!l.length) return past ? <Empty over={fmtWeekday(day)} text={'Nothing\nplanned'} /> : <First day={day} today={today} />;
   return (
     <View style={{ marginTop: 30, gap: 14 }}>
       {fold ? (
@@ -95,7 +95,7 @@ export function Cards({ height, day, on }: Props) {
             <View style={d.foldTick}><Check size={15} /></View><Text style={d.foldT}>{`${did.length} done`}</Text>
             <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}><Ico d={ICON.down} size={16} color={C.mut} w={2.2} /></View>
           </Pressable>
-          {open ? <View style={{ paddingBottom: 14 }}>{did.map((b) => <Row key={b.id} b={b} tickable note={times(b)} />)}</View> : null}
+          {open ? <View style={{ paddingBottom: 14 }}>{did.map((b) => <Row key={b.id} b={b} />)}</View> : null}
         </View>
       ) : null}
       {isT && !left.length ? <Text style={d.all}>{`All done · ${doneLine(l)}`}</Text> : null}
@@ -122,26 +122,24 @@ function BlockCard({ b, size, isT, now, next, late, left }: { b: Block; size: nu
 }
 
 const d = StyleSheet.create({
-  split: { flexDirection: 'row', gap: GAP, marginTop: 30 },
-  panel: { flex: 45, minWidth: 0, alignSelf: 'flex-start', position: 'sticky' as any, top: 24, paddingVertical: 36, paddingHorizontal: 40 },
   head: { fontFamily: F.body, fontSize: 17, lineHeight: 24, color: C.mut },
-  hero: { marginTop: 16 },
-  under: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, marginTop: 28 },
-  add: { alignSelf: 'flex-start', height: 50, paddingHorizontal: 24, borderRadius: 15, justifyContent: 'center', backgroundColor: C.ink },
-  addT: { fontFamily: F.bold, fontSize: 16, color: C.on },
-  line: { fontFamily: F.medium, fontSize: 18, lineHeight: 25, color: C.ink },
-  focus: { height: 52, paddingHorizontal: 14, justifyContent: 'center' },
-  focusT: { fontFamily: F.semi, fontSize: 16, color: C.green },
-  rest: { marginTop: 'auto', paddingTop: 28 },
+  line: { flexShrink: 1, fontFamily: F.body, fontSize: 20, lineHeight: 28, color: C.ink },
+  focus: { height: 54, paddingHorizontal: 14, justifyContent: 'center' },
+  focusT: { fontFamily: F.semi, fontSize: 17, color: C.green },
+  li: { flexDirection: 'row', alignItems: 'center', minHeight: 64, borderRadius: 16, marginHorizontal: -18 },
+  liTick: { width: 64, alignSelf: 'stretch', paddingLeft: 18, justifyContent: 'center' },
+  liOpen: { flex: 1, minWidth: 0, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 16, paddingRight: 18, paddingVertical: 8 },
+  liUnder: { flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 2 },
+  liT: { flex: 1, minWidth: 0, fontFamily: F.body, fontSize: 19, lineHeight: 25, color: C.ink },
+  liAt: { flexShrink: 0, fontFamily: F.body, fontSize: 16, color: C.mut, fontVariant: ['tabular-nums'] },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
   col: { width: 68, minHeight: 32, justifyContent: 'center' },
-  at: { minHeight: 0, fontFamily: F.body, fontSize: 16, color: C.mut, fontVariant: ['tabular-nums'] },
   small: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: C.faint, alignItems: 'center', justifyContent: 'center' },
+  smallNow: { borderWidth: 2, borderColor: C.amber },
   smallOn: { borderWidth: 0, backgroundColor: C.past },
   name: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center', paddingVertical: 5 },
   nameT: { fontFamily: F.body, fontSize: 17, lineHeight: 23, color: C.soft },
   note: { fontFamily: F.body, fontSize: 13.5, lineHeight: 18, color: C.mut },
-  big: { fontFamily: F.display, fontSize: TEXT, lineHeight: TEXT * 1.1, letterSpacing: -TEXT * 0.04, color: C.ink },
   fold: { borderRadius: 20, backgroundColor: C.card, paddingHorizontal: 28 },
   foldHead: { flexDirection: 'row', alignItems: 'center', gap: 16, height: 72 },
   foldTick: { width: 26, height: 26, borderRadius: 13, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' },

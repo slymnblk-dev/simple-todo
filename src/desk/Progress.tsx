@@ -6,8 +6,8 @@ import { useGrow } from '../store';
 import { useNav } from '../nav';
 import { Check, Line, toast } from '../ui';
 import { C, F, ICON } from '../theme';
-import { FIRST, Find, Finished, HabitsChart, useCharts, Views, WeekdaysChart, WeeksChart } from '../Charts';
-import { Card, Head, IconBtn, Month, Num } from './kit';
+import { Find, Finished, HabitsChart, useCharts, Views, WeekdaysChart, WeeksChart } from '../Charts';
+import { Card, Head, Hero, IconBtn, Month, Num, Split } from './kit';
 
 export default function Progress({ height }: { height: number }) {
   const { s, today } = useGrow(), { pview, tabVisit } = useNav(), [q, setQ] = useState('');
@@ -30,16 +30,20 @@ export default function Progress({ height }: { height: number }) {
 function Overview({ height }: { height: number }) {
   const { s, today } = useGrow(), { won, habits } = useCharts(), g = gardenInfo(s, today), tight = useWindowDimensions().width < 1300;
   const high = Math.max(330, Math.min(640, height - 325)), card = [g_.card, { minHeight: high }, tight && { paddingHorizontal: 20 }]; // the cards fill the window
+  if (!won) return ( // no day won yet: nothing to draw, so the first streak stands big on the left
+    <Split right={habits.length ? <><Text style={[g_.part, { marginBottom: 26 }]}>Habits</Text><HabitsChart items={habits} gap={habits.length > 9 ? 20 : 30} /></> : null}>
+      <View style={g_.zero}><Text allowFontScaling={false} style={g_.zeroN}>{g.cur}</Text><Text style={g_.zeroT}>{'days in\na row'}</Text></View>
+      <Text style={g_.first}>Win today to start your first streak.</Text>
+    </Split>
+  );
+  const roomy = habits.length * 62 + 78 <= high; // big numbers while they fit
   return (
     <View style={{ marginTop: 30, gap: 34 }}>
       <View style={g_.nums}><Num n={g.cur} label={`${g.cur === 1 ? 'day' : 'days'} in a row`} size={84} /><Num n={g.best} label="best streak" size={84} /><Num n={g.total} label={`${g.total === 1 ? 'day' : 'days'} won`} size={84} /></View>
-      {won ? null : <Text style={g_.first}>{FIRST}</Text>}
-      <View style={[g_.cards, habits.length * 62 + 60 > high && { alignItems: 'flex-start' }]}>
-        {won ? <>
-          <Card style={[card, { flex: 1.25 }]}><Text style={g_.part}>Days won each week</Text><WeeksChart h={high - 146} gap={tight ? 5 : 9} /></Card>
-          <Card style={card}><Text style={g_.part}>Your weekdays</Text><WeekdaysChart h={high - 146} gap={tight ? 8 : 12} /></Card>
-        </> : null}
-        {habits.length ? <Card style={[card, !won && { maxWidth: 480 }]}><Text style={g_.part}>Habits</Text><HabitsChart items={habits} gap={habits.length > 5 ? 16 : 28} /></Card> : null}
+      <View style={[g_.cards, habits.length * 46 + 86 > high && { alignItems: 'flex-start' }]}>
+        <Card style={[card, { flex: 1.25 }]}><Text style={g_.part}>Days won each week</Text><WeeksChart h={high - 146} gap={tight ? 5 : 9} /></Card>
+        <Card style={card}><Text style={g_.part}>Your weekdays</Text><WeekdaysChart h={high - 146} gap={tight ? 8 : 12} /></Card>
+        {habits.length ? <Card style={[card, { justifyContent: 'flex-start' }, roomy && { gap: 14 }]}><Text style={g_.part}>Habits</Text><HabitsChart items={habits} big={roomy} gap={!roomy ? Math.max(10, Math.min(16, (high - 96 - habits.length * 36) / (habits.length - 1))) : Math.min(64, (high - 86 - habits.length * 46) / Math.max(1, habits.length - 1))} /></Card> : null}
       </View>
     </View>
   );
@@ -72,7 +76,10 @@ const g_ = StyleSheet.create({
   cards: { flexDirection: 'row', gap: 18 },
   card: { flex: 1, minWidth: 0, justifyContent: 'space-between', gap: 24 },
   part: { fontFamily: F.bold, fontSize: 17, lineHeight: 24, color: C.ink },
-  first: { fontFamily: F.body, fontSize: 16, lineHeight: 23, color: C.mut },
+  zero: { flexDirection: 'row', alignItems: 'flex-end', gap: 30 },
+  zeroN: { fontFamily: F.display, fontSize: 250, lineHeight: 232, letterSpacing: -10, color: C.ink, marginLeft: -8 },
+  zeroT: { fontFamily: F.body, fontSize: 24, lineHeight: 33, color: C.soft, marginBottom: 24 },
+  first: { fontFamily: F.body, fontSize: 20, lineHeight: 28, color: C.mut, marginTop: 40 },
   months: { flexDirection: 'row', gap: 18 },
   day: { alignItems: 'center', justifyContent: 'center' },
   today: { borderWidth: 2, borderColor: C.ink },

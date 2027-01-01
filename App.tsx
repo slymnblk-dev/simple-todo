@@ -148,7 +148,7 @@ function Main() {
         contentContainerStyle={wide ? a.page : { ...(roomy ? a.column : null), paddingTop: 30 + ins.top, paddingHorizontal: 24, paddingBottom: 32 + (typing ? 0 : navH) }}>
         {nav.tab === 'today' && <Today height={height} />}
         {nav.tab === 'blocks' && (wide ? <BlocksWide height={height} /> : <Blocks height={height} />)}
-        {nav.tab === 'projects' && (wide ? <Board height={height} /> : <Projects height={height} />)}
+        {nav.tab === 'projects' && (wide ? <Board /> : <Projects height={height} />)}
         {nav.tab === 'habits' && (wide ? <HabitCards /> : <Habits />)}
         {nav.tab === 'garden' && (wide ? <ProgressWide height={height} /> : <Progress height={height} />)}
         {nav.tab === 'backlog' && wide && <BacklogWide />}

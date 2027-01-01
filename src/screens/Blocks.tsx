@@ -50,11 +50,11 @@ export function useNowBlock(l: Block[], now: number) {
   return { v, b, left, done, finish, share: done || v.kind === 'done' ? 1 : b ? blockShare(b, v.until!, at) : 0 };
 }
 export const nowText = (v: NowView) => stack(v.cur ? v.cur.t : v.kind === 'empty' ? 'What’s first?' : v.kind === 'done' ? 'All done' : 'Free time');
-export const nextLine = (v: NowView, now: number) => (v.next ? `${fmtMin(Math.max(1, Math.ceil(v.next.at - now)))} until the next one` : `${v.missed.length} left for today`);
-export function MarkDone({ t, done, onPress }: { t: string; done: boolean; onPress: () => void }) {
+const nextLine = (v: NowView, now: number) => (v.next ? `${fmtMin(Math.max(1, Math.ceil(v.next.at - now)))} until the next one` : `${v.missed.length} left for today`);
+export function MarkDone({ t, done, filled, onPress }: { t: string; done: boolean; filled?: boolean; onPress: () => void }) {
   return (
-    <Pressable style={({ pressed }) => [k.finish, done && k.finished, pressed && !done && { backgroundColor: C.sheet }]} onPress={onPress} accessibilityRole="button" accessibilityLabel={done ? `Done: ${t}` : `Mark done: ${t}`}>
-      {done ? <Check size={18} /> : null}<Text style={[k.finishT, done && { color: C.on }]}>{done ? 'Done' : 'Mark as done'}</Text>
+    <Pressable style={({ pressed }) => [k.finish, filled && k.filled, done && k.finished, pressed && !done && !filled && { backgroundColor: C.sheet }]} onPress={onPress} accessibilityRole="button" accessibilityLabel={done ? `Done: ${t}` : `Mark done: ${t}`}>
+      {done ? <Check size={18} /> : null}<Text style={[k.finishT, filled && k.filledT, done && { color: C.on }]}>{done ? 'Done' : 'Mark as done'}</Text>
     </Pressable>
   );
 }
@@ -214,6 +214,8 @@ const k = StyleSheet.create({
   hero: { marginTop: 22 },
   under: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52, marginTop: 30 },
   finish: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minWidth: 172, minHeight: 52, paddingHorizontal: 22, borderRadius: 16, borderWidth: 1.5, borderColor: C.faint },
+  filled: { minHeight: 54, paddingHorizontal: 26, backgroundColor: C.ink, borderColor: C.ink }, // desktop
+  filledT: { fontFamily: F.bold, fontSize: 17, color: C.on },
   finished: { backgroundColor: C.green, borderColor: C.green },
   finishT: { fontFamily: F.semi, fontSize: 16, color: C.ink },
   left: { fontFamily: F.medium, fontSize: 17, lineHeight: 24, color: C.ink },

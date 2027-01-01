@@ -157,7 +157,7 @@ test('hiding the menu: off for everyone until chosen, and only the two known way
   assert.deepEqual(of({ hideMenu: true, menuHow: 'other' }), [true, 'line']);
 });
 
-test('Time blocks on desktop: opens on the timeline until another view is chosen', () => {
+test('Time blocks on desktop: opens on the day until another view is chosen', () => {
   const of = (settings: object) => readState({ days: {}, settings }, T)!.settings.blockView;
-  assert.deepEqual([of({}), of({ blocks: true, menuHow: 'line' }), of({ blockView: 'cards' }), of({ blockView: 'week' }), of({ blockView: 'month' }), of({ blockView: 3 })], ['timeline', 'timeline', 'cards', 'week', 'timeline', 'timeline']);
+  assert.deepEqual([of({}), of({ blocks: true, menuHow: 'line' }), of({ blockView: 'cards' }), of({ blockView: 'week' }), of({ blockView: 'timeline' }), of({ blockView: 3 })], ['day', 'day', 'cards', 'week', 'day', 'day']);
 });

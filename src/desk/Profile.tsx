@@ -7,7 +7,7 @@ import { slotOf } from '../moves';
 import { TASK_MAX } from '../projectLogic';
 import { useGrow } from '../store';
 import { setNav } from '../nav';
-import { again, Line, once, oneLine, Switch, useDraft, WRAP } from '../ui';
+import { again, Bar, Check, once, oneLine, Switch, useDraft, WRAP } from '../ui';
 import { C, F } from '../theme';
 import { useHover } from '../wide';
 import { AccountRows } from '../screens/Account';
@@ -15,9 +15,9 @@ import { Face, Name, useSettings } from '../screens/Profile';
 import { AddBtn, Card, Head, k, Num } from './kit';
 
 export function ProfileWide() {
+  const { width, height } = useWindowDimensions(), narrow = width < 1250;
   const { s, today } = useGrow(), { st: on, flip, hide, clearToday, clearText, version } = useSettings();
-  const st = stats(s, today), first = firstUsedKey(s), next = nextMilestone(st), big = Math.max(st.cur, st.best, st.total) > 999 ? 44 : 60;
-  const { width, height } = useWindowDimensions();
+  const st = stats(s, today), first = firstUsedKey(s), next = nextMilestone(st), week = Math.min(st.week, 5), big = Math.max(st.cur, st.best, st.total) > 999 ? (narrow ? 32 : 44) : narrow ? 48 : 60;
   const row = (name: string, label: string, v: boolean, go: () => void, sub?: boolean) => (
     <View style={[p.row, sub && p.sub]}><Text style={[p.name, sub && p.subT]}>{name}</Text><Switch on={v} onPress={go} label={label} /></View>
   );
@@ -28,15 +28,18 @@ export function ProfileWide() {
         <View style={{ flex: 1, minWidth: 0 }}><Name big /><Text style={k.sub}>{first ? `Growing since ${fmtShort(first)}` : `${st.total} ${st.total === 1 ? 'day' : 'days'} won`}</Text></View>
       </View>
       <View style={[p.cols, height > 860 && { flexGrow: 0 }]}>
-        <View style={p.left}>
-          <Card style={p.nums}><Num n={st.cur} label="day streak" size={big} /><Num n={st.best} label="best streak" size={big} /><Num n={st.total} label="days won" size={big} /></Card>
-          <Card style={p.goal}><Line strong left="Weekly goal" right={`${Math.min(st.week, 5)} of 5 days`} pct={Math.min(st.week, 5) * 20} /></Card>
-          {next ? <Card style={p.goal}><Line strong {...next} color={C.amber} /></Card> : null}
-        </View>
+        <Card style={[p.left, narrow && { paddingHorizontal: 22 }]}>
+          <View style={p.nums}><Num n={st.cur} label="day streak" size={big} /><Num n={st.best} label="best streak" size={big} /><Num n={st.total} label="days won" size={big} /></View>
+          <View>
+            <View style={p.line}><Text style={p.lineT}>This week</Text><Text style={p.value}>{`${week} of 5 days`}</Text></View>
+            <View style={p.days}>{[0, 1, 2, 3, 4].map((i) => <View key={i} style={[p.day, i < week && p.dayOn]}>{i < week ? <Check size={20} color={C.pastTick} /> : null}</View>)}</View>
+          </View>
+          {next ? <View><View style={p.line}><Text style={p.lineT}>{next.left}</Text><Text style={p.value}>{next.right}</Text></View><Bar pct={next.pct} h={8} color={C.amber} track={C.pot} /></View> : null}
+        </Card>
         <View style={p.right}>
           <Card>
             <Text style={p.group}>Show in the app</Text>
-            <View style={[p.two, width < 1250 && { gap: 30 }]}>
+            <View style={[p.two, narrow && { gap: 30 }]}>
               <View style={{ flex: 1 }}>
                 {row('Time blocks', 'Time blocks tab', on.blocks, () => flip('blocks'))}
                 {row('Projects', 'Projects tab', on.projects, () => flip('projects'))}
@@ -101,10 +104,14 @@ function Later({ id, t, note, done }: { id: string; t: string; note: string; don
 const p = StyleSheet.create({
   who: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   cols: { flexGrow: 1, flexDirection: 'row', gap: 18, marginTop: 28 },
-  left: { width: '37%', gap: 18 },
+  left: { width: '37%', justifyContent: 'space-between', gap: 36, paddingVertical: 34, paddingHorizontal: 30 },
   right: { flex: 1, minWidth: 0, gap: 18 },
-  nums: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 32 },
-  goal: { flexGrow: 1, justifyContent: 'center' },
+  nums: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+  line: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 12 },
+  lineT: { flexShrink: 1, fontFamily: F.semi, fontSize: 17, color: C.ink },
+  days: { flexDirection: 'row', gap: 10 },
+  day: { flex: 1, height: 58, borderRadius: 14, borderWidth: 1.5, borderColor: C.segOn, alignItems: 'center', justifyContent: 'center' },
+  dayOn: { borderColor: C.past, backgroundColor: C.past },
   group: { fontFamily: F.body, fontSize: 14, color: C.mut, marginBottom: 8 },
   two: { flexDirection: 'row', gap: 56 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, minHeight: 52 },
@@ -115,10 +122,10 @@ const p = StyleSheet.create({
   foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 20 },
   danger: { fontFamily: F.medium, fontSize: 15, color: C.danger },
   why: { marginTop: 14, fontFamily: F.body, fontSize: 16, lineHeight: 23, color: C.mut },
-  list: { maxWidth: 760, gap: 12, marginTop: 30 },
-  later: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 80, borderRadius: 20, backgroundColor: C.card, paddingHorizontal: 28, paddingVertical: 16 },
-  laterT: { flex: 1, minWidth: 0, fontFamily: F.medium, fontSize: 20, lineHeight: 27, color: C.ink },
+  list: { gap: 12, marginTop: 26 },
+  later: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 91, borderRadius: 20, backgroundColor: C.card, paddingHorizontal: 32, paddingVertical: 16 },
+  laterT: { flex: 1, minWidth: 0, fontFamily: F.semi, fontSize: 25, lineHeight: 32, letterSpacing: -0.3, color: C.ink },
   note: { fontFamily: F.semi, fontSize: 15, color: C.green },
-  add: { minHeight: 80, borderRadius: 20, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.line, justifyContent: 'center', paddingHorizontal: 27 },
-  input: { fontFamily: F.body, fontSize: 20, lineHeight: 27, color: C.ink, padding: 0, margin: 0 },
+  add: { minHeight: 91, borderRadius: 20, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.line, justifyContent: 'center', paddingHorizontal: 31 },
+  input: { fontFamily: F.body, fontSize: 25, lineHeight: 32, letterSpacing: -0.3, color: C.ink, padding: 0, margin: 0 },
 });

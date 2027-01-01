@@ -169,7 +169,7 @@ export function useRecap(today: string) {
     if (mon) { update((st) => { st.ui.recapSeen = mon; }); const t = setTimeout(() => setNav({ recap: mon }), 350); return () => clearTimeout(t); }
   }, []);
 }
-export function NoHabits() {
+function NoHabits() {
   return (
     <View style={h.empty}>
       <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>{[1, 1, 0, 1, 0, 0, 0].map((on, i) => <View key={i} style={[h.emptyDot, on ? { backgroundColor: C.green, borderColor: C.green } : null]} />)}</View>

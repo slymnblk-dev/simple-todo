@@ -8,16 +8,16 @@ import { setNav, useNav } from '../nav';
 import { Line } from '../ui';
 import { C, F, ICON } from '../theme';
 import { useHover } from '../wide';
-import { Dot, logHabit, NoHabits, useRecap } from '../screens/Habits';
+import { Dot, logHabit, useRecap } from '../screens/Habits';
 import { DayCell } from '../screens/HabitOverlays';
-import { AddBtn, Card, Head, IconBtn, k, Month, Num } from './kit';
+import { AddBtn, Card, Empty, Head, IconBtn, k, Month, Num } from './kit';
 
 const add = () => setNav({ sheet: { id: null } });
 export default function HabitCards() {
   const { s, today } = useGrow(), { detail } = useNav(), { width } = useWindowDimensions(), items = s.habits.items;
   useRecap(today);
   const one = items.find((x) => x.id === detail); if (one) return <OneHabit key={one.id} h={one} today={today} />;
-  if (!items.length) return <View><Head title="Habits" /><View style={{ marginTop: 70 }}><NoHabits /></View></View>;
+  if (!items.length) return <View><Head title="Habits" /><Empty over="Small things you repeat" text={'Build\na habit'} btn="Add your first habit" onPress={add} /></View>;
   const cols = width >= 1680 && items.length !== 4 ? 3 : 2, t = habitsToday(items, today);
   const rows = Array.from({ length: Math.ceil(items.length / cols) }, (_, r) => items.slice(r * cols, (r + 1) * cols));
   return (

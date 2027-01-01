@@ -4,9 +4,9 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { daysBetween, dow, fmtLong, fmtShort, isWon, shiftK, WD, WDN, weekLabel, type Habit } from './logic';
 import { bestOf, countOf, finished, habitShare, search, weekdays, weeksWon, type DidDay } from './progressLogic';
 import { useGrow } from './store';
-import { setNav, useNav, type PView } from './nav';
+import { goTab, setNav, useNav, type PView } from './nav';
 import { Bar, Check, Ico } from './ui';
-import { Pills } from './desk/kit';
+import { Empty, Hero, Pills, Split } from './desk/kit';
 import { C, F, ICON } from './theme';
 import { useHover, useWide, WEB } from './wide';
 
@@ -53,14 +53,15 @@ export function WeekdaysChart({ h, gap }: { h: number; gap: number }) {
   const { s, today } = useGrow(), [at, setAt] = useState(-1), l = weekdays(s, today), best = bestOf(l.map((x) => x.pct)), full = Math.max(50, l[best]?.pct || 0);
   return <Bars h={h} gap={gap} at={at} setAt={setAt} cols={l.map((x, i) => ({ share: (x.pct || 0) / full, top: x.pct === null ? '–' : `${x.pct}%`, shown: i === best, bright: i === best, under: WD[i], strong: i === dow(today), say: `${WDN[i]}: ${x.won} of ${x.of} won` }))} />;
 }
-export function HabitsChart({ items, gap }: { items: Habit[]; gap: number }) {
+// big: desktop, where there's room for the numbers
+export function HabitsChart({ items, gap, big }: { items: Habit[]; gap: number; big?: boolean }) {
   const { today } = useGrow();
   return (
     <View style={{ gap }}>
       {items.map((x) => { const n = habitShare(x, today); return (
-        <View key={x.id} style={{ gap: 8 }} accessible accessibilityLabel={`${x.name}: ${n === null ? 'nothing planned yet' : `done ${n}% of the time`}`}>
-          <View style={c.habit}><Text style={c.habitT} numberOfLines={1}>{x.name}</Text><Text style={c.habitN}>{n === null ? '–' : `${n}%`}</Text></View>
-          <Bar pct={n || 0} h={6} color={C.bar} track={C.fieldLine} />
+        <View key={x.id} style={{ gap: big ? 6 : 8 }} accessible accessibilityLabel={`${x.name}: ${n === null ? 'nothing planned yet' : `done ${n}% of the time`}`}>
+          <View style={c.habit}><Text style={c.habitT} numberOfLines={1}>{x.name}</Text>{big ? <Text style={c.habitBig}>{n ?? '–'}{n === null ? null : <Text style={c.habitPct}>%</Text>}</Text> : <Text style={c.habitN}>{n === null ? '–' : `${n}%`}</Text>}</View>
+          <Bar pct={n || 0} h={big ? 8 : 6} color={big && n === 100 ? C.green : C.bar} track={C.fieldLine} />
         </View>
       ); })}
     </View>
@@ -90,16 +91,20 @@ export function Find({ q, setQ, auto }: { q: string; setQ: (v: string) => void; 
 export function Finished({ q }: { q: string }) {
   const { s, today } = useGrow(), wide = useWide(), [days, setDays] = useState(PAGE);
   const all = finished(s), l = search(all, q), n = countOf(l), finding = !!q.trim();
-  if (!all.length) return <Text style={c.none}>What you finish shows up here.</Text>;
+  if (!all.length) return wide ? <Empty over="What you finish shows up here" text={'Nothing\nyet'} btn="Go to Today" onPress={() => goTab('today')} /> : <Text style={c.none}>What you finish shows up here.</Text>;
   const first = all[all.length - 1].key, things = n === 1 ? 'thing' : 'things';
+  const since = `since ${fmtShort(first)}${yearOf(first, today)}`, list = <>
+    {l.slice(0, days).map((d) => <Day key={d.key} d={d} today={today} />)}
+    {l.length > days ? <Pressable style={c.more} onPress={() => setDays(days + PAGE)} accessibilityRole="button"><Text style={c.moreT}>Show more</Text></Pressable> : null}
+  </>;
+  if (wide) return <Split top={l.length > 4 || n > 9} right={l.length ? list : null}><Hero text={String(n)} big={220}><Text style={c.big}>{finding ? `${things}\nfound` : `${things} finished\n${since}`}</Text></Hero></Split>;
   return (
-    <View style={wide && { maxWidth: 760 }}>
+    <View>
       <View style={c.count} accessible>
-        <Text allowFontScaling={false} style={[c.countN, wide && { fontSize: 72, lineHeight: 80, letterSpacing: -2.9 }]}>{n}</Text>
-        <Text style={[c.countT, wide && { fontSize: 18 }]}>{finding ? `${things} found` : `${things} ${wide ? 'finished ' : ''}since ${fmtShort(first)}${yearOf(first, today)}`}</Text>
+        <Text allowFontScaling={false} style={c.countN}>{n}</Text>
+        <Text style={c.countT}>{finding ? `${things} found` : `${things} ${since}`}</Text>
       </View>
-      {l.slice(0, days).map((d) => <Day key={d.key} d={d} today={today} />)}
-      {l.length > days ? <Pressable style={c.more} onPress={() => setDays(days + PAGE)} accessibilityRole="button"><Text style={c.moreT}>Show more</Text></Pressable> : null}
+      {list}
     </View>
   );
 }
@@ -130,12 +135,15 @@ const c = StyleSheet.create({
   habit: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
   habitT: { flex: 1, minWidth: 0, fontFamily: F.body, fontSize: 16, lineHeight: 22, color: C.ink },
   habitN: { fontFamily: F.body, fontSize: 15, color: C.mut },
+  habitBig: { fontFamily: F.display, fontSize: 30, lineHeight: 32, letterSpacing: -0.9, color: C.ink },
+  habitPct: { fontSize: 18, color: C.mut },
   find: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 44, borderRadius: 13, paddingHorizontal: 14, backgroundColor: C.card },
   findT: { flex: 1, minWidth: 0, fontFamily: F.body, fontSize: 16, color: C.ink, padding: 0, margin: 0 },
   none: { fontFamily: F.body, fontSize: 16, lineHeight: 23, color: C.mut, marginTop: 28 },
   count: { flexDirection: 'row', alignItems: 'baseline', gap: 12, marginTop: 22 },
   countN: { fontFamily: F.display, fontSize: 60, lineHeight: 68, letterSpacing: -2.4, color: C.ink },
   countT: { flexShrink: 1, fontFamily: F.body, fontSize: 16, color: C.mut },
+  big: { fontFamily: F.body, fontSize: 24, lineHeight: 33, color: C.soft },
   day: { fontFamily: F.body, fontSize: 14.5, lineHeight: 20, color: C.mut, marginBottom: 4 },
   did: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 40, paddingVertical: 6 },
   didT: { flex: 1, minWidth: 0, fontFamily: F.body, fontSize: 17, lineHeight: 23, color: C.ink },

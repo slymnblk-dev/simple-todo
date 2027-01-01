@@ -1,10 +1,13 @@
 // Desktop: the pieces every page is made of
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { WD } from '../logic';
+import { useGrow } from '../store';
 import { Ico, Weeks } from '../ui';
+import { FillName } from '../screens/Projects';
+import { focusSize } from '../screens/ProjectOverlays';
 import { C, F, ICON } from '../theme';
-import { useHover } from '../wide';
+import { EDGE, PAD, SIDEBAR, useHover } from '../wide';
 
 // The top of every page: its name, a few words next to it, and what you can do on the right
 export function Head({ title, sub, children }: { title: React.ReactNode; sub?: React.ReactNode; children?: React.ReactNode }) {
@@ -29,13 +32,58 @@ export function IconBtn({ d, label, off, onPress, size = 20 }: { d: string; labe
   const [hover, hoverProps] = useHover();
   return <Pressable {...hoverProps} style={[k.icon, hover && !off && { backgroundColor: C.cardOn }, off && { opacity: 0.3 }]} disabled={off} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}><Ico d={d} size={size} color={C.soft} w={2} /></Pressable>;
 }
-// A few views of one page, next to its name
-export function Pills<T extends string>({ value, options, tight, onChange }: { value: T; options: [T, string][]; tight?: boolean; onChange: (v: T) => void }) {
-  return <View style={k.pills} accessibilityRole="tablist">{options.map(([v, label]) => <Pill key={v} on={v === value} label={label} tight={tight} onPress={() => onChange(v)} />)}</View>;
+// A few views of one page, next to its name. With icons, only the chosen one is written out; the others say their name under the mouse
+export function Pills<T extends string>({ value, options, tight, onChange }: { value: T; options: [T, string, string?][]; tight?: boolean; onChange: (v: T) => void }) {
+  return <View style={k.pills} accessibilityRole="tablist">{options.map(([v, label, icon]) => <Pill key={v} on={v === value} label={label} icon={icon} tight={tight} onPress={() => onChange(v)} />)}</View>;
 }
-function Pill({ on, label, tight, onPress }: { on: boolean; label: string; tight?: boolean; onPress: () => void }) {
+function Pill({ on, label, icon, tight, onPress }: { on: boolean; label: string; icon?: string; tight?: boolean; onPress: () => void }) {
   const [hover, hoverProps] = useHover();
-  return <Pressable {...hoverProps} style={[k.pill, tight && { paddingHorizontal: 10 }, on ? { backgroundColor: C.cardOn } : hover && { backgroundColor: C.card }]} onPress={onPress} accessibilityRole="tab" aria-selected={on}><Text style={[k.pillT, on && { fontFamily: F.semi, color: C.ink }]}>{label}</Text></Pressable>;
+  return <Pressable {...hoverProps} style={[k.pill, tight && { paddingHorizontal: 10 }, on ? { backgroundColor: C.cardOn } : hover && { backgroundColor: C.card }]} onPress={onPress} accessibilityRole="tab" aria-selected={on} accessibilityLabel={label}>
+    {icon ? <Ico d={icon} size={18} color={on ? C.ink : hover ? C.soft : C.mut} /> : null}
+    {on || !icon ? <Text style={[k.pillT, on && { fontFamily: F.semi, color: C.ink }]}>{label}</Text> : hover ? <View pointerEvents="none" style={k.tip}><Text style={k.tipT}>{label}</Text></View> : null}
+  </Pressable>;
+}
+// A page in two halves: something big on the left, which stays while you scroll, and a list on the right
+export function useRoom() {
+  const { s } = useGrow(), { width, height } = useWindowDimensions(), tight = width < 1280;
+  const page = Math.min(1800, width - (s.settings.hideMenu ? EDGE : SIDEBAR) - EDGE) - 2 * PAD, gap = tight ? 36 : 70, side = Math.round(Math.min(640, page * 0.42));
+  return { page, gap, side, left: page - side - gap, high: Math.max(420, height - 164) };
+}
+export function Split({ children, right, top }: { children: React.ReactNode; right?: React.ReactNode; top?: boolean }) {
+  const { gap, side, high } = useRoom();
+  return (
+    <View style={{ flexDirection: 'row', gap }}>
+      <View style={[k.half, { minHeight: high }]}>{children}</View>
+      {right ? <View style={{ width: side, minHeight: high, justifyContent: top ? 'flex-start' : 'center' }}>{right}</View> : null}
+    </View>
+  );
+}
+// Letters as big as fits, measured, so a word never breaks in two
+let pen: { font: string; measureText: (t: string) => { width: number } } | null | undefined;
+export function fit(text: string, big: number, w: number, h: number) {
+  const z = focusSize(text, big, w, h);
+  if (pen === undefined) pen = (globalThis as any).document?.createElement('canvas').getContext('2d') || null;
+  if (!pen) return z;
+  pen.font = `100px ${F.display}`;
+  const widest = Math.max(...text.split(/\s/).map((x) => pen!.measureText(x).width / 100 - x.length * 0.04)) + 0.1; // in letters' heights, with the room FillName leaves at the end
+  return Math.max(24, Math.min(z, Math.floor(w / widest)));
+}
+// The big words, as big as fits. alone: nothing stands next to them
+export function Hero({ over, text, big = 150, share = null, quick, rest, alone, open, label, children }: { over?: string; text: string; big?: number; share?: number | null; quick?: boolean; rest?: string; alone?: boolean; open?: () => void; label?: string; children?: React.ReactNode }) {
+  const { page, left, high } = useRoom(), name = <FillName text={text} share={share} quick={quick} rest={rest} size={fit(text, big, alone ? page : left, high - 170)} />;
+  return (
+    <>
+      {over ? <Text style={k.over}>{over}</Text> : null}
+      {open ? <Pressable style={k.hero} onPress={open} accessibilityRole="button" accessibilityLabel={label}>{name}</Pressable> : <View style={k.hero} accessibilityRole="header">{name}</View>}
+      {children ? <View style={k.under}>{children}</View> : null}
+    </>
+  );
+}
+// A page with nothing in it yet
+export const Empty = ({ over, text, btn, onPress }: { over: string; text: string; btn?: string; onPress?: () => void }) => <Split><Hero alone over={over} text={text}>{btn ? <MainBtn label={btn} onPress={onPress!} /> : null}</Hero></Split>;
+export function MainBtn({ label, onPress }: { label: string; onPress: () => void }) {
+  const [hover, hoverProps] = useHover();
+  return <Pressable {...hoverProps} style={[k.main, hover && { backgroundColor: '#fff' }]} onPress={onPress} accessibilityRole="button"><Text style={k.mainT}>{label}</Text></Pressable>;
 }
 export const Card = ({ style, children }: { style?: StyleProp<ViewStyle>; children: React.ReactNode }) => <View style={[k.card, style]}>{children}</View>;
 export const Num = ({ n, label, size = 64 }: { n: number; label: string; size?: number }) => (
@@ -62,7 +110,7 @@ export function HoverBtn({ shown, label, name, onPress, color }: { shown: boolea
 }
 
 export const k = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
+  head: { flexDirection: 'row', alignItems: 'center', minHeight: 44, zIndex: 2 },
   title: { fontFamily: F.display, fontSize: 32, lineHeight: 40, letterSpacing: -1.1, color: C.ink },
   subBox: { flex: 1, minWidth: 0, marginLeft: 16, paddingTop: 7, flexDirection: 'row', alignItems: 'center' },
   sub: { fontFamily: F.body, fontSize: 16, lineHeight: 22, color: C.mut },
@@ -71,7 +119,15 @@ export const k = StyleSheet.create({
   addShort: { width: 42, paddingLeft: 0, paddingRight: 0, justifyContent: 'center' },
   addT: { fontFamily: F.bold, fontSize: 15, color: C.on },
   pills: { flexShrink: 0, flexDirection: 'row', gap: 4, marginTop: -7 },
-  pill: { height: 40, paddingHorizontal: 14, borderRadius: 12, justifyContent: 'center' },
+  pill: { flexDirection: 'row', gap: 8, height: 40, paddingHorizontal: 14, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  tip: { position: 'absolute', top: 44, left: '50%', transform: [{ translateX: '-50%' }], paddingHorizontal: 10, paddingVertical: 5, borderRadius: 9, backgroundColor: C.segOn, zIndex: 5 },
+  tipT: { fontFamily: F.medium, fontSize: 13.5, lineHeight: 18, color: C.ink },
+  half: { flex: 1, minWidth: 0, justifyContent: 'center', alignSelf: 'flex-start', position: 'sticky' as any, top: 0 },
+  over: { fontFamily: F.body, fontSize: 20, lineHeight: 28, color: C.mut },
+  hero: { marginTop: 16, alignSelf: 'flex-start', maxWidth: '100%' },
+  under: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, marginTop: 36 },
+  main: { height: 54, paddingHorizontal: 26, borderRadius: 16, justifyContent: 'center', backgroundColor: C.ink },
+  mainT: { fontFamily: F.bold, fontSize: 17, color: C.on },
   pillT: { fontFamily: F.body, fontSize: 16, color: C.mut },
   icon: { flexShrink: 0, width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   card: { backgroundColor: C.card, borderRadius: 20, paddingVertical: 24, paddingHorizontal: 28 },

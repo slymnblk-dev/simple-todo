@@ -1,4 +1,4 @@
-// Desktop: Time blocks. A day (by the hour with what's on now, or as big cards) or the whole week.
+// Desktop: Time blocks. A day (what's on now and the day's list, or big cards) or the whole week.
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { blocksOf, clean, keepFrom, minLeft, nowView } from '../blockLogic';
@@ -10,10 +10,10 @@ import { useMinutes } from '../screens/Blocks';
 import { C, F, ICON } from '../theme';
 import { AddBtn, Head, IconBtn, k, Pills } from './kit';
 import Week from './Week';
-import { Cards, Timeline } from './DayView';
+import { Cards, Day } from './DayView';
 
 const AHEAD = 26; // weeks you can look ahead
-const VIEWS: [BlockView, string][] = [['timeline', 'Timeline'], ['cards', 'Cards'], ['week', 'Week']];
+const VIEWS: [BlockView, string, string][] = [['day', 'Day', ICON.dayView], ['cards', 'Cards', ICON.cardsView], ['week', 'Week', ICON.weekView]];
 export default function BlocksWide({ height }: { height: number }) {
   const { s, today } = useGrow(), { tabVisit } = useNav(), now = useMinutes(), { width } = useWindowDimensions();
   const [day, setDay] = useState(today);
@@ -36,7 +36,7 @@ export default function BlocksWide({ height }: { height: number }) {
         <IconBtn d={ICON.right} label={week ? 'Next week' : 'Next day'} off={week ? mon >= monOf(high) : day >= high} onPress={() => go(week ? 7 : 1)} />
         <AddBtn label="Add a block" short={tight} onPress={add} />
       </Head>
-      {week ? <Week height={height} mon={mon} on={on} /> : view === 'cards' ? <Cards key={day} height={height} day={day} on={on} /> : <Timeline key={day} height={height} day={day} on={on} />}
+      {week ? <Week height={height} mon={mon} on={on} /> : view === 'cards' ? <Cards key={day} height={height} day={day} on={on} /> : <Day key={day} day={day} now={now} />}
     </View>
   );
 }

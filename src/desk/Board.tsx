@@ -1,24 +1,42 @@
 // Desktop: a project as a board. What is for today, for later, and what you finished today.
-import React from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { current, headLine, progress, tasksIn, type PList, type Project, type PTask } from '../projectLogic';
 import { goalOn, tagged } from '../goalLogic';
 import { slotOf } from '../moves';
 import { useGrow } from '../store';
 import { setNav, useNav } from '../nav';
-import { openProject, startFocus, toggleTask } from '../projects';
-import { Check, Ico } from '../ui';
+import { openProject, saveProject, startFocus, toggleTask } from '../projects';
+import { Check, Ico, once, oneLine, WRAP } from '../ui';
 import { C, F, ICON } from '../theme';
 import { PAD, useHover } from '../wide';
-import { FillName, FirstProject } from '../screens/Projects';
+import { FillName } from '../screens/Projects';
 import { GoalGrid, GoalLine } from '../screens/Goal';
-import { AddBtn, Head, HoverBtn, IconBtn } from './kit';
+import { AddBtn, fit, Head, HoverBtn, IconBtn, k as kit, MainBtn, Split, useRoom } from './kit';
 
 const add = (plist: PList) => setNav({ plist, task: { id: null } });
-export default function Board({ height }: { height: number }) {
+// No project yet: type its name right into the page
+function First() {
+  const [name, setName] = useState(''), [err, setErr] = useState(''), { page, high } = useRoom(), size = fit(name || 'Name it', 150, page, high - 220);
+  const save = once(() => setErr(saveProject(null, name) || ''));
+  return (
+    <View>
+      <Head title="Projects" />
+      <Split>
+        <Text style={kit.over}>What are you working on?</Text>
+        <TextInput value={name} onChangeText={(v) => { setName(oneLine(v)); setErr(''); }} {...WRAP} submitBehavior="submit" onSubmitEditing={save} maxLength={40} placeholder="Name it" placeholderTextColor={C.unfilled}
+          style={[b.first, { fontSize: size, lineHeight: Math.round(size * 1.2), letterSpacing: -size * 0.04 }]} accessibilityLabel="Project name" />
+        <Text style={b.why}>The name turns green, letter by letter, as you finish today’s tasks.</Text>
+        {err ? <Text style={b.err}>{err}</Text> : null}
+        <View style={{ flexDirection: 'row', marginTop: 30 }}><MainBtn label="Create project" onPress={save} /></View>
+      </Split>
+    </View>
+  );
+}
+export default function Board() {
   const { s, today } = useGrow(), { picker } = useNav(), [hover, hoverProps] = useHover(), narrow = useWindowDimensions().width < 1250;
   const p = current(s.projects), week = s.settings.week;
-  if (!p) return <View style={{ width: 520, alignSelf: 'center' }}><FirstProject height={height - 60} /></View>;
+  if (!p) return <First />;
   const goal = goalOn(s, p), { done, total } = progress(p), finished = p.tasks.filter((t) => t.doneOn);
   const lists: [PList, string][] = [['today', 'Today'], ...(week ? [['week', 'This week'] as [PList, string]] : []), ['later', 'Later']];
   const next = tasksIn(p, 'today', week).find((t) => !t.doneOn);
@@ -99,6 +117,9 @@ function Choice({ p, on }: { p: Project; on: boolean }) {
 }
 
 const b = StyleSheet.create({
+  first: { fontFamily: F.display, color: C.ink, padding: 0, margin: 0, marginTop: 12 },
+  why: { marginTop: 20, fontFamily: F.body, fontSize: 18, lineHeight: 26, color: C.mut },
+  err: { marginTop: 14, fontFamily: F.medium, fontSize: 16, color: C.danger },
   name: { flexShrink: 1, minWidth: 0, marginLeft: -12, paddingHorizontal: 12, paddingVertical: 2, borderRadius: 12, marginRight: -12 },
   cols: { flexDirection: 'row', gap: 20, marginTop: 30 },
   col: { flex: 1, minWidth: 0, gap: 10 },
